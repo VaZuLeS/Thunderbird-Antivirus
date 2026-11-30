@@ -1,4 +1,8 @@
 {
+  "authNoTrustedResult": { "message": "Sem resultado de uma fonte de confiança" },
+  "linkAuditUnlimitedEntries": { "message": "Número ilimitado de registos" },
+  "linkAuditUnlimitedDays": { "message": "Período de retenção ilimitado" },
+  "linkPreviousFinding": { "message": "Deteção anterior" },
   "protectionSeverity_low": { "message": "Risco baixo" },
   "protectionSeverity_unknown": { "message": "Risco desconhecido" },
   "protectionSeverity_caution": { "message": "Risco acrescido" },
@@ -12,8 +16,8 @@
   "linkAutoOpenBelow": { "message": "Abrir diretamente abaixo desta pontuação" },
   "linkOpeningOptionsHelp": { "message": "Deixe a pontuação em branco para mostrar sempre a caixa de diálogo da ligação." },
   "linkAuditRetentionTitle": { "message": "Conservação do registo de ligações" },
-  "linkAuditLimit": { "message": "Máximo de entradas (vazio = ilimitado)" },
-  "linkAuditDays": { "message": "Dias de conservação (vazio = ilimitado)" },
+  "linkAuditLimit": { "message": "Máximo de entradas" },
+  "linkAuditDays": { "message": "Dias de conservação" },
   "protectionManagedColors": { "message": "A organização define as cores dos níveis de risco." },
   "linkOpenedAutomatically": { "message": "Aberto automaticamente" },
   "providerSwitchHelp": {

@@ -196,7 +196,7 @@ const ThundyAttachmentDownload = (() => {
                     entry.hybrid_sha256?.toLowerCase?.() === resource.digest) : [];
             const findings = attachmentIncidentEvidence(item,matching.length === 1 ? matching[0] : null,resource.digest,source,observedAt);
             const presentation = typeof ThundySeverity === 'undefined' ? null : ThundySeverity.presentation({
-                ...rules,score:result.score,malicious:result.malicious,incomplete:currentState !== 'complete' && currentState !== 'checked'
+                ...rules,score:result.score,malicious:result.malicious,incomplete:(currentState ?? result.state) !== 'complete'
             },saved.managed?.severityColors);
             const details = {name:safeFilename(resource.file.name),threshold:policy.invalid ? null : policy.threshold,managed:policy.managed === true,operation:target.operation,...result,...rules,currentState,source,observedAt,
                 report:showReport && !!item?.report,approvalConfigured:!!saved.approval,presentation,findings};

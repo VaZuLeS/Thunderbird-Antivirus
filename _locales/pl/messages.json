@@ -1,4 +1,8 @@
 {
+  "authNoTrustedResult": { "message": "Brak wyniku z zaufanego źródła" },
+  "linkAuditUnlimitedEntries": { "message": "Nieograniczona liczba wpisów" },
+  "linkAuditUnlimitedDays": { "message": "Nieograniczony okres przechowywania" },
+  "linkPreviousFinding": { "message": "Wcześniejsze wykrycie" },
   "protectionSeverity_low": { "message": "Niskie ryzyko" },
   "protectionSeverity_unknown": { "message": "Nieznane ryzyko" },
   "protectionSeverity_caution": { "message": "Podwyższone ryzyko" },
@@ -12,8 +16,8 @@
   "linkAutoOpenBelow": { "message": "Otwieraj bezpośrednio poniżej tego wyniku" },
   "linkOpeningOptionsHelp": { "message": "Pozostaw pole puste, aby zawsze wyświetlać okno odnośnika." },
   "linkAuditRetentionTitle": { "message": "Przechowywanie dziennika odnośników" },
-  "linkAuditLimit": { "message": "Maksymalna liczba wpisów (puste = bez limitu)" },
-  "linkAuditDays": { "message": "Liczba dni przechowywania (puste = bez limitu)" },
+  "linkAuditLimit": { "message": "Maksymalna liczba wpisów" },
+  "linkAuditDays": { "message": "Liczba dni przechowywania" },
   "protectionManagedColors": { "message": "Twoja organizacja ustala kolory poziomów ryzyka." },
   "linkOpenedAutomatically": { "message": "Otwarto automatycznie" },
   "providerSwitchHelp": {

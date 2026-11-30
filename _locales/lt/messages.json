@@ -1,4 +1,8 @@
 {
+  "authNoTrustedResult": { "message": "Nėra rezultato iš patikimo šaltinio" },
+  "linkAuditUnlimitedEntries": { "message": "Neribotas įrašų skaičius" },
+  "linkAuditUnlimitedDays": { "message": "Neribota saugojimo trukmė" },
+  "linkPreviousFinding": { "message": "Ankstesnis aptikimas" },
   "protectionSeverity_low": { "message": "Maža rizika" },
   "protectionSeverity_unknown": { "message": "Nežinoma rizika" },
   "protectionSeverity_caution": { "message": "Padidėjusi rizika" },
@@ -12,8 +16,8 @@
   "linkAutoOpenBelow": { "message": "Atverti tiesiogiai, jei balas mažesnis už šį" },
   "linkOpeningOptionsHelp": { "message": "Palikite balą tuščią, kad visada būtų rodomas nuorodos dialogas." },
   "linkAuditRetentionTitle": { "message": "Nuorodų žurnalo saugojimas" },
-  "linkAuditLimit": { "message": "Didžiausias įrašų skaičius (tuščia = neribota)" },
-  "linkAuditDays": { "message": "Saugojimo dienos (tuščia = neribota)" },
+  "linkAuditLimit": { "message": "Didžiausias įrašų skaičius" },
+  "linkAuditDays": { "message": "Saugojimo dienos" },
   "protectionManagedColors": { "message": "Rizikos lygių spalvas nustato jūsų organizacija." },
   "linkOpenedAutomatically": { "message": "Atverta automatiškai" },
   "providerSwitchHelp": {

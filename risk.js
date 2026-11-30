@@ -107,7 +107,7 @@ function checkLists(email, senderDomain) {
 // Comments and quoted values may contain result-looking text. Reject malformed
 // quoting/comments conservatively; conflicting results never produce a pass.
 function parseAuthenticationResults(headers) {
-    const methods = { spf: [], dkim: [], dmarc: [] };
+    const methods = { spf: [], dkim: [], dmarc: [], arc: [] };
     for (const header of headers || []) {
         if (typeof header !== 'string') continue;
         let clean = '', depth = 0, quoted = false, escaped = false;
@@ -125,9 +125,9 @@ function parseAuthenticationResults(headers) {
         // Accept standalone method clauses for pure-function callers. Real mail
         // headers are selected at the separate trusted-authserv-id boundary.
         for (const clause of clean.split(';')) {
-            const match = clause.trim().match(/^(spf|dkim|dmarc)(?:\/\d+)?\s*=\s*(pass|fail|softfail|neutral|none|temperror|permerror)(?=\s|$)/i);
+            const match = clause.trim().match(/^(spf|dkim|dmarc|arc)(?:\/\d+)?\s*=\s*(pass|fail|softfail|neutral|none|temperror|permerror|policy)(?=\s|$)/i);
             if (match) methods[match[1].toLowerCase()].push(match[2].toLowerCase());
-            else { const invalid = clause.trim().match(/^(spf|dkim|dmarc)(?:\/\d+)?\s*=/i); if (invalid) methods[invalid[1].toLowerCase()].push('unknown'); }
+            else { const invalid = clause.trim().match(/^(spf|dkim|dmarc|arc)(?:\/\d+)?\s*=/i); if (invalid) methods[invalid[1].toLowerCase()].push('unknown'); }
         }
     }
     return methods;
@@ -142,7 +142,9 @@ function scoreContribution(reasons, points, label = reasons.at(-1)) {
 function evaluateAuthHeaders(authHeaders, score, reasons) {
     const results = parseAuthenticationResults(authHeaders);
     let authStatus = 'neutral';
-    for (const [method, values] of Object.entries(results)) {
+    const scoredMethods = ['spf','dkim','dmarc'];
+    for (const method of scoredMethods) {
+        const values = results[method];
         if (values.some(value => value === 'fail' || (method === 'spf' && value === 'softfail'))) {
             const messages = { spf: ['ui_087', 'SPF-Prüfung fehlgeschlagen (Mögliches Spoofing).'], dkim: ['ui_088', 'DKIM-Signatur ungültig (Mögliches Spoofing).'], dmarc: ['ui_089', 'DMARC-Prüfung fehlgeschlagen (Mögliches Spoofing).'] };
             addReason(reasons, ...messages[method]);
@@ -150,8 +152,11 @@ function evaluateAuthHeaders(authHeaders, score, reasons) {
             authStatus = 'fail';
         }
     }
-    if (authStatus !== 'fail' && Object.values(results).every(values => values.length > 0 && values.every(value => value === 'pass'))) authStatus = 'pass';
-    return { score, authStatus };
+    if (authStatus !== 'fail' && scoredMethods.every(method => results[method].length > 0 &&
+        results[method].every(value => value === 'pass'))) authStatus = 'pass';
+    return {score,authStatus,authentication:{trusted:Array.isArray(authHeaders) && authHeaders.length > 0,results:Object.fromEntries(
+        Object.entries(results).map(([method,values])=>[method,[...new Set(values)]])
+    )}};
 }
 
 function evaluateUrlhaus(urlhausDomains, score, reasons) {
@@ -533,6 +538,6 @@ function calculateThreatScore(author, urls, options = {}) {
     return { score: Math.min(score, 100), heuristicScore, riskModelVersion: 2, reasons,
         heuristicReasons, providerReasons: reasons.slice(heuristicReasons.length),
         localRawScore, localContributions: reasons.localPoints || [],
-        reasonDetails: reasons.details || [], archivedAttachmentReasons, authStatus };
+        reasonDetails: reasons.details || [], archivedAttachmentReasons, authStatus, authentication:authEval.authentication };
 }
 

@@ -208,15 +208,17 @@ function addonMock({
           : p.op==='apiDebugClear' ? (uiTest.debugCleared=true,{success:true})
           : p.op==='apiDebugStatus' ? {success:true,enabled:uiTest.debugEnabled===true}
           : p.op==='apiDebugSet' ? (uiTest.debugEnabled=p.enabled,{success:true,enabled:p.enabled})
-          : p.op==='configure' ? (uiTest.attachmentPolicy=p.attachmentPolicy,{success:true})
+          : p.op==='configure' ? (uiTest.attachmentPolicy=p.attachmentPolicy,uiTest.linkAudit=p.linkAudit,{success:true})
           : {success:true,protected:false,unlocked:true,approvalConfigured:false,policy:{enabled:false,threshold:50,unknown:'warn',revision:0},
-            attachmentPolicy:uiTest.attachmentPolicy}
+            attachmentPolicy:uiTest.attachmentPolicy,linkAudit:uiTest.linkAudit}
           : p.action === 'securitySettingsWrite'
           ? (await window.browser.storage.local.set(p.values),{success:true})
-          : p.action === "getLinkAudit"
+          : p.action === "getLinkAuditSummary"
+          ? {success:true,summary:{outcomes:populated?{OPENED:1,ABORTED:1}:{},risky:populated?1:0,total:populated?2:0,matched:populated?2:0}}
+          : ["getLinkAudit","getLinkAuditPage"].includes(p.action)
           ? {
               success: true,
-              records: populated
+              records: (populated
                 ? [
                     {
                       id: "synthetic-open",
@@ -253,7 +255,7 @@ function addonMock({
                       providerReasons: [],
                     },
                   ]
-                : [],
+                : []).filter(record => !p.filters?.outcome || record.outcome === p.filters.outcome),
               profileId: "synthetic-local",
               retentionDays: 30,
               maxRecords: 1000,

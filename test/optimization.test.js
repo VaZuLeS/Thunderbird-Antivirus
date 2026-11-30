@@ -483,6 +483,113 @@ test('optional waiting only polls accepted result IDs and exits immediately unde
     assert.equal(state.requests.length,0);
 });
 
+test('an open link review adopts the correct late finding without a provider request or a second audit event', async () => {
+    const state = setup();
+    const url = 'https://example.com/';
+    state.context.browser.storage.managed = {get:async()=>({thundyPolicy:{schemaVersion:1,revision:7,links:{unknown:'warn'}}})};
+    vm.runInContext(['managed_policy.js','security.js','security_links.js'].map(file=>fs.readFileSync(file,'utf8')).join('\n'),state.context);
+    await state.context.configure();
+    const request = {...auditRequest('late-result'),url};
+    sourceRecords(state,{links:[{url,urlscan:{uuid:'accepted-id',status:'SUBMITTED'}}]});
+    const checked = await state.context.handleAuditedLinkCheck(request,auditSender);
+    assert.equal(checked.pending,true);
+    assert.equal(checked.protection.mode,'warn');
+    let reads = 0;
+    const before = {links:[{url,urlscan:{uuid:'accepted-id',status:'SUBMITTED'}}]};
+    const read = state.context.getFromStore;
+    state.context.getFromStore = (...args) => { reads++; return read(...args); };
+    const unchanged = await state.context.readLinkInteractionStatus({...request,revision:checked.revision},auditSender);
+    assert.equal(unchanged.review,undefined);
+    assert.equal(reads,0);
+    state.context.captureLinkReviewChange('mail-7',before)({...before,links:[...before.links,{url:'https://other.invalid/'}]});
+    assert.equal((await state.context.readLinkInteractionStatus({...request,revision:checked.revision},auditSender)).review,undefined);
+    assert.equal(reads,0);
+    const observe = state.context.captureLinkReviewChange('mail-7',before);
+    const changed = {links:[{url,urlscan:{uuid:'accepted-id',status:'MALICIOUS',observedAt:1000,
+        assessment:{assessmentVersion:1,completion:'complete',signals:[{code:'urlscan',verdict:'malicious',value:100}]},
+        detections:[{kind:'brand',value:'PayPal'},{kind:'category',value:'phishing'}]}}]};
+    sourceRecords(state,changed);
+    observe(changed);
+    const latest = await state.context.readLinkInteractionStatus({...request,revision:checked.revision},auditSender);
+    assert.equal(latest.review.protection.mode,'block');
+    assert.equal(latest.review.presentation.severity,'critical');
+    assert.equal(latest.review.scans[0].detections.find(row=>row.kind==='brand').value,'PayPal');
+    sourceRecords(state,{links:[]});
+    const unavailable = await state.context.readLinkInteractionStatus(request,auditSender);
+    assert.equal(unavailable.review.protection.mode,'block');
+    assert.equal(unavailable.review.scans[0].retained,true);
+    assert.equal((await state.context.readLinkAudit()).records.length,1);
+    assert.equal(state.requests.length,0);
+    state.message.id = 8;
+    assert.equal((await state.context.readLinkInteractionStatus(request,auditSender)).success,false);
+});
+
+test('standard mail authentication displays trusted server results without adding ARC points', async () => {
+    const state = setup();
+    await state.context.configure();
+    const trusted = 'mail.example.test; spf=softfail; dkim=pass; dmarc=pass; arc=fail';
+    const result = state.context.calculateThreatScore('person@example.test',[],{authHeaders:[trusted]});
+    assert.equal(result.authentication.trusted,true);
+    assert.deepEqual(Array.from(result.authentication.results.arc),['fail']);
+    assert.deepEqual(Array.from(result.authentication.results.spf),['softfail']);
+    assert.equal(result.localRawScore,50);
+    assert.equal(result.localContributions.reduce((sum,rule)=>sum+rule.points,0),result.localRawScore);
+    const notAvailable = state.context.calculateThreatScore('person@example.test',[],{});
+    assert.equal(notAvailable.authentication.trusted,false);
+    assert.equal(notAvailable.localRawScore,0);
+});
+
+test('link waiting shows an inline progress view and keeps open provider details focused after a new result', async () => {
+    const state = setup({thundySecurityV1:{schemaVersion:1,policy:{enabled:true,threshold:50,unknown:'warn',autoOpenBelow:20,waitForResults:true,revision:1}}});
+    vm.runInContext(['managed_policy.js','security.js'].map(file=>fs.readFileSync(file,'utf8')).join('\n'),state.context);
+    await state.context.configure();
+    await state.context.injectTimeOfClickProtection(1,[],7);
+    const {func,args} = state.injections.find(entry=>entry.func.toString().includes('__thundyAutomaticLinkOpening'));
+    const dom = new JSDOM('<a href="https://example.com/">Visit</a>',{pretendToBeVisual:true});
+    const wait = async predicate => {
+        for (let attempt=0;attempt<100;attempt++) {
+            if (predicate()) return;
+            await new Promise(resolve=>setTimeout(resolve,10));
+        }
+        assert.ok(predicate());
+    };
+    try {
+        const timers = dom.window.setTimeout.bind(dom.window);
+        dom.window.setTimeout = (fn,delay) => timers(fn,Math.min(delay,20));
+        const pending = {provider:'urlscan',verdict:'unknown',completion:'pending'};
+        const check = {origin:'stored',outcome:'incomplete'};
+        let resolveCheck, review, sent = [];
+        const browser = {runtime:{sendMessage:async request=>{
+            sent.push(request.action);
+            if (request.action === 'checkLinkState') return new Promise(resolve=>{resolveCheck=resolve;});
+            if (request.action === 'getLinkInteractionStatus') return review ? {success:true,review} :
+                {success:true,progress:{waiting:true,version:1,pending:true,scans:[pending]}};
+            return {success:true};
+        }}};
+        vm.runInContext('('+func.toString()+')(...args)',vm.createContext({document:dom.window.document,URL,args,browser}));
+        dom.window.document.querySelector('a').click();
+        const host = dom.window.document.getElementById('thundy-link-dialog'), root = host.shadowRoot;
+        await wait(()=>host.getAttribute('role')==='region');
+        assert.equal(root.querySelector('.primary'),null);
+        const initial = {status:'UNKNOWN',check,pending:true,scans:[pending],protection:{mode:'warn',reason:'unknown'},auditSaved:true};
+        review = initial;
+        resolveCheck(initial);
+        await wait(()=>host.getAttribute('role')==='alertdialog' && !root.querySelector('.view-toggle').hidden);
+        root.querySelector('.view-toggle').click();
+        const details = root.querySelector('.scan-detail');
+        details.open = true;
+        details.querySelector('summary').focus();
+        review = {...initial,status:'MALICIOUS',pending:false,protection:{mode:'block',reason:'malicious'},
+            scans:[{...pending,completion:'complete',verdict:'malicious',detections:[{kind:'brand',value:'PayPal'}]}]};
+        await wait(()=>root.querySelector('.scan-summary').textContent.includes('PayPal'));
+        assert.equal(root.querySelector('.scan-detail').open,true);
+        assert.equal(root.activeElement.dataset.reviewFocus,'urlscan');
+        assert.equal(root.querySelector('.primary'),null);
+        assert.equal(sent.filter(action=>action==='checkLinkState').length,1);
+        assert.ok(!sent.includes('openCheckedLink'));
+    } finally { dom.window.close(); }
+});
+
 test('audited link decisions persist URL, local score and provider verdict independently without network', async () => {
     const state = setup(); await state.context.configure();
     const request = auditRequest(); const result = await state.context.handleAuditedLinkCheck(request, auditSender);

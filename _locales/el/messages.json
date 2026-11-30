@@ -1,4 +1,8 @@
 {
+  "authNoTrustedResult": { "message": "Δεν υπάρχει αξιόπιστο αποτέλεσμα" },
+  "linkAuditUnlimitedEntries": { "message": "Απεριόριστος αριθμός καταχωρίσεων" },
+  "linkAuditUnlimitedDays": { "message": "Απεριόριστη περίοδος διατήρησης" },
+  "linkPreviousFinding": { "message": "Προηγούμενο εύρημα" },
   "protectionSeverity_low": { "message": "Χαμηλός κίνδυνος" },
   "protectionSeverity_unknown": { "message": "Άγνωστος κίνδυνος" },
   "protectionSeverity_caution": { "message": "Αυξημένος κίνδυνος" },
@@ -12,8 +16,8 @@
   "linkAutoOpenBelow": { "message": "Άμεσο άνοιγμα κάτω από αυτή τη βαθμολογία" },
   "linkOpeningOptionsHelp": { "message": "Αφήστε τη βαθμολογία κενή για να εμφανίζεται πάντα το παράθυρο συνδέσμου." },
   "linkAuditRetentionTitle": { "message": "Διατήρηση ιστορικού συνδέσμων" },
-  "linkAuditLimit": { "message": "Μέγιστες εγγραφές (κενό = χωρίς όριο)" },
-  "linkAuditDays": { "message": "Ημέρες διατήρησης (κενό = χωρίς όριο)" },
+  "linkAuditLimit": { "message": "Μέγιστες εγγραφές" },
+  "linkAuditDays": { "message": "Ημέρες διατήρησης" },
   "protectionManagedColors": { "message": "Ο οργανισμός σας ορίζει τα χρώματα ανά επίπεδο κινδύνου." },
   "linkOpenedAutomatically": { "message": "Άνοιξε αυτόματα" },
   "providerSwitchHelp": {

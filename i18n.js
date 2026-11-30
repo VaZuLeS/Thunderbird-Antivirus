@@ -2,6 +2,18 @@
 const ThundyI18n = (() => {
     const languages = Object.freeze({"bg":"Български","cs":"Čeština","da":"Dansk","de":"Deutsch","el":"Ελληνικά","en":"English","es":"Español","et":"Eesti","fi":"Suomi","fr":"Français","ga":"Gaeilge","hr":"Hrvatski","hu":"Magyar","it":"Italiano","lt":"Lietuvių","lv":"Latviešu","mt":"Malti","nl":"Nederlands","pl":"Polski","pt":"Português","ro":"Română","sk":"Slovenčina","sl":"Slovenščina","sv":"Svenska"});
     const fallback = {
+  "authNoTrustedResult": {
+    "message": "No result from a trusted source"
+  },
+  "linkAuditUnlimitedEntries": {
+    "message": "Unlimited entries"
+  },
+  "linkAuditUnlimitedDays": {
+    "message": "Unlimited retention period"
+  },
+  "linkPreviousFinding": {
+    "message": "Earlier finding"
+  },
   "protectionSeverity_low": {
     "message": "Low risk"
   },
@@ -42,10 +54,10 @@ const ThundyI18n = (() => {
     "message": "Link audit retention"
   },
   "linkAuditLimit": {
-    "message": "Maximum entries (empty = unlimited)"
+    "message": "Maximum entries"
   },
   "linkAuditDays": {
-    "message": "Days to keep (empty = unlimited)"
+    "message": "Days to keep"
   },
   "protectionManagedColors": {
     "message": "Severity colors are set by your organization."

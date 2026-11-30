@@ -22,6 +22,31 @@ function requireLink(html, href, page) {
     assert.ok(html.includes(`href="${href}"`), `${page} must link to ${href}`);
 }
 
+async function verifyGuideFragments(base, pages, loadHtml) {
+    const htmlByUrl = new Map();
+    function html(url) {
+        if (!htmlByUrl.has(url.href)) htmlByUrl.set(url.href, loadHtml(url));
+        return htmlByUrl.get(url.href);
+    }
+    let checked = 0;
+    await Promise.all(pages.map(async page => {
+        const origin = new URL(page, base);
+        const source = await html(origin);
+        const links = [...source.matchAll(/\bhref="([^"]*#[^"]+)"/g)];
+        await Promise.all(links.map(async ([, href]) => {
+            const target = new URL(href, origin);
+            if (target.origin !== base.origin || !target.pathname.startsWith(base.pathname)) return;
+            const fragment = decodeURIComponent(target.hash.slice(1));
+            target.hash = '';
+            const ids = [...(await html(target)).matchAll(/\bid="([^"]+)"/g)];
+            assert.ok(ids.some(([, id]) => id === fragment), page + ' has a missing rendered fragment: ' + href);
+            checked++;
+        }));
+    }));
+    assert.ok(checked > 0, 'No in-site documentation fragments found');
+    return checked;
+}
+
 async function verifyPages({ base, release, download, xpiName, receiverName, xpiSha256, publishedVersion, notesPath, documentationLinks }) {
     const pages = ['index.html', 'documentation.html', 'AKTUELLER_PRODUKTSTAND.html',
         ...languages.map(language => `index_${language}.html`)];
@@ -53,13 +78,13 @@ async function verifyPages({ base, release, download, xpiName, receiverName, xpi
         }
     }
 
-    await Promise.all(Object.values(guides).flat().map(async guide => {
-        const url = new URL(guide, base);
-        url.searchParams.set('release', publishedVersion);
-        const response = await get(url);
-        assert.match(response.headers.get('content-type') || '', /^text\/html\b/i, `${guide} must serve HTML`);
-        await response.text();
-    }));
+    await verifyGuideFragments(base, ['documentation.html', 'LOCAL_SCORE.html', ...Object.values(guides).flat()], async url => {
+        const checked = new URL(url);
+        checked.searchParams.set('release', publishedVersion);
+        const response = await get(checked);
+        assert.match(response.headers.get('content-type') || '', /^text\/html\b/i, `${url} must serve HTML`);
+        return response.text();
+    });
 
     const notesUrl = new URL(notesPath, base);
     notesUrl.searchParams.set('release', publishedVersion);
@@ -119,7 +144,11 @@ async function main() {
     console.log(`Verified ${notesPath} and ${documentationLinks.length} linked Pages documents`);
 }
 
-main().catch(error => {
-    console.error(error.message);
-    process.exitCode = 1;
-});
+if (require.main === module) {
+    main().catch(error => {
+        console.error(error.message);
+        process.exitCode = 1;
+    });
+}
+
+module.exports = { verifyGuideFragments };

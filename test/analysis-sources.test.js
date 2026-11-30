@@ -428,6 +428,34 @@ test('inline cards hide inspection by default and retain the score and detection
  } finally {dom.window.close();}
 });
 
+test('expert view binds ATT&CK techniques to the reported resource and displays trusted authentication and subtotals',()=>{
+    const a = model();
+    const dom = new JSDOM('<body data-thundy-analysis-view="expert"></body>');
+    try {
+        const sent = [];
+        const c = vm.createContext({document:dom.window.document,Date,browser:{runtime:{sendMessage:async request=>{sent.push(request);}}}});
+        vm.runInContext('globalThis.render='+a.render.toString(),c);
+        const mitre = (id,technique) => [{key:'attck_id',value:id},{key:'technique',value:technique}];
+        const report = (...rows) => ({sections:[{id:'mitre',rows}]});
+        const data = {rows:[],resourceLabels:{'attachment:1':'sample.bin'},local:{state:'checked',heuristicScore:90,
+            localRawScore:90,localContributions:[{points:50,label:'First signal'},{points:40,label:'Second signal'}],
+            authentication:{trusted:true,results:{spf:['fail'],dkim:['pass'],dmarc:['pass'],arc:['none']}}},
+            hybridReports:{'attachment:1':report(mitre('T1566.001','Spearphishing Attachment'),mitre('T1566.001','duplicate'),
+                mitre('T1566/?foreign=1','invalid')),
+                'attachment:2':report(mitre('T1566.002','unbound'))}};
+        const root = c.render(data,a.labels(key=>key),'').shadowRoot;
+        const techniques = root.querySelector('[data-key="attack-techniques"]');
+        assert.equal(techniques.querySelectorAll('li').length,1);
+        assert.match(techniques.textContent,/sample\.bin.*T1566\.001.*Spearphishing Attachment/);
+        techniques.querySelector('button').click();
+        assert.equal(sent[0].technique,'T1566.001');
+        const methods = [...root.querySelectorAll('[data-key="mail-authentication"] dd')].map(node=>node.textContent);
+        assert.deepEqual(methods,['fail','pass','pass','none']);
+        const subtotal = root.querySelector('[data-key="local-score-breakdown"] ol li:last-child');
+        assert.match(subtotal.textContent,/Second signal.*50 \+ 40 = 90/);
+    } finally { dom.window.close(); }
+});
+
 test('archived attachment evidence stays visible beside the separate decision score in both views',()=>{
  const a=model();
  for(const lang of ['en','de','fr','es','it','pl']){

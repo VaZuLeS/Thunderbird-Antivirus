@@ -1,4 +1,8 @@
 {
+  "authNoTrustedResult": { "message": "No result from a trusted source" },
+  "linkAuditUnlimitedEntries": { "message": "Unlimited entries" },
+  "linkAuditUnlimitedDays": { "message": "Unlimited retention period" },
+  "linkPreviousFinding": { "message": "Earlier finding" },
   "protectionSeverity_low": { "message": "Low risk" },
   "protectionSeverity_unknown": { "message": "Risk unknown" },
   "protectionSeverity_caution": { "message": "Caution" },
@@ -12,8 +16,8 @@
   "linkAutoOpenBelow": { "message": "Open directly below this score" },
   "linkOpeningOptionsHelp": { "message": "Leave the score empty to always show the link dialog." },
   "linkAuditRetentionTitle": { "message": "Link audit retention" },
-  "linkAuditLimit": { "message": "Maximum entries (empty = unlimited)" },
-  "linkAuditDays": { "message": "Days to keep (empty = unlimited)" },
+  "linkAuditLimit": { "message": "Maximum entries" },
+  "linkAuditDays": { "message": "Days to keep" },
   "protectionManagedColors": { "message": "Severity colors are set by your organization." },
   "linkOpenedAutomatically": { "message": "Opened automatically" },
   "providerSwitchHelp": {

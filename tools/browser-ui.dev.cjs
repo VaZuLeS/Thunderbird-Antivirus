@@ -420,9 +420,17 @@ async function interaction(page, c) {
     await attachmentMode.selectOption('block');
     await attachmentThreshold.fill('83');
     await attachmentUnknown.selectOption('block');
+    const unlimitedEntries = page.locator('[data-security="linkAuditUnlimitedEntries"]');
+    const unlimitedDays = page.locator('[data-security="linkAuditUnlimitedDays"]');
+    await unlimitedEntries.focus();
+    await page.keyboard.press('Space');
+    assert.ok(await page.locator('[data-security="linkAuditLimit"]').isDisabled());
+    assert.ok(await page.locator('[data-security="linkAuditDays"]').isEnabled());
+    await unlimitedDays.check();
     await page.locator('#securitySettingsForm button[type="submit"]').click();
     await page.waitForFunction(()=>uiTest.attachmentPolicy?.threshold===83);
     assert.deepEqual(await page.evaluate(()=>uiTest.attachmentPolicy),{mode:'block',threshold:83,unknown:'block'});
+    assert.deepEqual(await page.evaluate(()=>uiTest.linkAudit),{maxRecords:null,retentionDays:null});
     await page.locator('#analysisDefaultView').selectOption('expert');
     assert.equal(await page.locator('#settingsDirty').evaluate(el=>el.hidden),true,'display preferences marked unrelated settings as unsaved');
     await page.locator('#analysisShowHybridDetails').uncheck();
@@ -652,6 +660,7 @@ async function interaction(page, c) {
         "audit URL became navigable",
       );
       await page.locator("#auditOutcome").selectOption("ABORTED");
+      await page.waitForFunction(() => document.querySelectorAll('#auditRows tr').length === 1);
       assert.equal(await page.locator("#auditRows tr").count(), 1);
       await page.locator("#auditJson").click();
       assert.ok(await page.locator("#auditFullCancel").evaluate(el=>document.activeElement===el));
@@ -691,6 +700,7 @@ async function interaction(page, c) {
       assert.equal(JSON.parse(redacted).payload.kind,'thundy-link-audit-redacted');
       assert.doesNotMatch(redacted,/example\.invalid|synthetic-abort|profileId|reasons/);
       await page.locator("#auditOutcome").selectOption("");
+      await page.waitForFunction(() => document.querySelectorAll("#auditRows tr").length === 2);
       assert.equal(await page.locator("#auditRows tr").count(), 2);
     }
     await page.locator("#auditClear").click();

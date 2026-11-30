@@ -1,4 +1,8 @@
 {
+  "authNoTrustedResult": { "message": "Niciun rezultat dintr-o sursă de încredere" },
+  "linkAuditUnlimitedEntries": { "message": "Număr nelimitat de înregistrări" },
+  "linkAuditUnlimitedDays": { "message": "Perioadă de păstrare nelimitată" },
+  "linkPreviousFinding": { "message": "Detecție anterioară" },
   "protectionSeverity_low": { "message": "Risc scăzut" },
   "protectionSeverity_unknown": { "message": "Risc necunoscut" },
   "protectionSeverity_caution": { "message": "Risc crescut" },
@@ -12,8 +16,8 @@
   "linkAutoOpenBelow": { "message": "Deschide direct sub acest scor" },
   "linkOpeningOptionsHelp": { "message": "Lasă scorul necompletat pentru a afișa întotdeauna dialogul linkului." },
   "linkAuditRetentionTitle": { "message": "Păstrarea jurnalului de linkuri" },
-  "linkAuditLimit": { "message": "Număr maxim de înregistrări (gol = nelimitat)" },
-  "linkAuditDays": { "message": "Zile de păstrare (gol = nelimitat)" },
+  "linkAuditLimit": { "message": "Număr maxim de înregistrări" },
+  "linkAuditDays": { "message": "Zile de păstrare" },
   "protectionManagedColors": { "message": "Organizația ta stabilește culorile nivelurilor de risc." },
   "linkOpenedAutomatically": { "message": "Deschis automat" },
   "providerSwitchHelp": {

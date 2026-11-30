@@ -1,4 +1,8 @@
 {
+  "authNoTrustedResult": { "message": "Ni rezultata iz zaupanja vrednega vira" },
+  "linkAuditUnlimitedEntries": { "message": "Neomejeno število zapisov" },
+  "linkAuditUnlimitedDays": { "message": "Neomejen čas hrambe" },
+  "linkPreviousFinding": { "message": "Prejšnja ugotovitev" },
   "protectionSeverity_low": { "message": "Majhno tveganje" },
   "protectionSeverity_unknown": { "message": "Neznano tveganje" },
   "protectionSeverity_caution": { "message": "Povečano tveganje" },
@@ -12,8 +16,8 @@
   "linkAutoOpenBelow": { "message": "Odpri neposredno pod to oceno" },
   "linkOpeningOptionsHelp": { "message": "Pusti oceno prazno, da se pogovorno okno povezave vedno prikaže." },
   "linkAuditRetentionTitle": { "message": "Hramba dnevnika povezav" },
-  "linkAuditLimit": { "message": "Največje število vnosov (prazno = neomejeno)" },
-  "linkAuditDays": { "message": "Število dni hrambe (prazno = neomejeno)" },
+  "linkAuditLimit": { "message": "Največje število vnosov" },
+  "linkAuditDays": { "message": "Število dni hrambe" },
   "protectionManagedColors": { "message": "Barve stopenj tveganja določa vaša organizacija." },
   "linkOpenedAutomatically": { "message": "Odprto samodejno" },
   "providerSwitchHelp": {

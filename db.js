@@ -182,8 +182,11 @@ class DatabaseDAO {
             const transaction = db.transaction([storeName], "readwrite");
             const store = transaction.objectStore(storeName);
             const request = store.get(key);
-            let result;
-            this.commit(transaction, resolve, reject, () => result);
+            let result, committedReviewChange;
+            this.commit(transaction, resolve, reject, () => {
+                try { committedReviewChange?.(); } catch (_) { invalidateLinkReviews(key); }
+                return result;
+            });
             let preservationNeeded = false;
             const failed = () => {
                 if (preservationNeeded) noteReportArchiveBlocked(key);
@@ -193,7 +196,11 @@ class DatabaseDAO {
 
             request.onsuccess = function () {
                 const original = request.result;
-                let updatedRecord;
+                let updatedRecord, observeReview;
+                if (storeName === 'hybridanalysis' && typeof captureLinkReviewChange === 'function') {
+                    try { observeReview = captureLinkReviewChange(key,original); }
+                    catch (_) { observeReview = () => invalidateLinkReviews(key); }
+                }
                 try {
                     const scope=storeName==='hybridanalysis' ? options.reportScope : null;
                     const record=projectOccurrenceReports(original,scope);
@@ -211,6 +218,7 @@ class DatabaseDAO {
 
                 putRequest.onsuccess = function() {
                     result = putRequest.result;
+                    if (observeReview) committedReviewChange = () => observeReview(updatedRecord);
                 };
 
                 putRequest.onerror = function(e) {
@@ -304,8 +312,10 @@ function putToStore(db, storeName, item) {
     return defaultDAO.putToStore(db, storeName, item);
 }
 
-function clearStore(db, storeName) {
-    return defaultDAO.clearStore(db, storeName);
+async function clearStore(db, storeName) {
+    const cleared = await defaultDAO.clearStore(db, storeName);
+    if (cleared && storeName === 'hybridanalysis' && typeof invalidateLinkReviews === 'function') invalidateLinkReviews();
+    return cleared;
 }
 
 // Retain at most 1,000 message records for 30 days. Old schema records use item timestamps.
@@ -315,8 +325,11 @@ function pruneStore(db, storeName, now = Date.now()) {
         const transaction = db.transaction([storeName], 'readwrite');
         const store = transaction.objectStore(storeName);
         const request = store.openCursor();
-        const retained = [];
-        transaction.oncomplete = () => resolve();
+        const retained = [], removed = [];
+        transaction.oncomplete = () => {
+            if (storeName === 'hybridanalysis' && typeof invalidateLinkReviews === 'function') removed.forEach(key=>invalidateLinkReviews(key));
+            resolve();
+        };
         transaction.onerror = transaction.onabort = () => reject(transaction.error || new Error('Cache cleanup failed'));
         request.onsuccess = () => {
             const cursor = request.result;
@@ -329,12 +342,12 @@ function pruneStore(db, storeName, now = Date.now()) {
                 }
                 const dates = [...(record.attachments || []), ...(record.links || [])].map(item => new Date(item.created || 0).getTime());
                 const updatedAt = record.updatedAt || dates.reduce((latest, value) => Math.max(latest, value || 0), 0);
-                if (updatedAt < now - 30 * 24 * 60 * 60 * 1000) cursor.delete();
+                if (updatedAt < now - 30 * 24 * 60 * 60 * 1000) { removed.push(cursor.primaryKey); cursor.delete(); }
                 else retained.push({ key: cursor.primaryKey, updatedAt });
                 cursor.continue();
             } else {
                 retained.sort((a, b) => b.updatedAt - a.updatedAt);
-                for (const record of retained.slice(1000)) store.delete(record.key);
+                for (const record of retained.slice(1000)) { removed.push(record.key); store.delete(record.key); }
             }
         };
     });

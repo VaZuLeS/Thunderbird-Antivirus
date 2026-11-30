@@ -5,7 +5,61 @@ const LINK_AUDIT_LIMIT = 2000;
 const LINK_AUDIT_BYTES = 2 * 1024 * 1024;
 let linkAuditQueue = Promise.resolve();
 let auditDatabase;
-const linkAuditSessions = new ExpiringMap(60 * 60 * 1000);
+const trackedLinkReviews = new Map();
+let reviewConfigurationRevision = 0;
+const linkAuditSessions = new ExpiringMap(60 * 60 * 1000, () => Date.now(), {
+    onEvict: session => {
+        untrackLinkReview(session);
+        session.stopChecking?.();
+    }
+});
+
+function untrackLinkReview(session) {
+    const tracked = trackedLinkReviews.get(session.analysisKey);
+    if (!tracked) return;
+    tracked.delete(session);
+    if (!tracked.size) trackedLinkReviews.delete(session.analysisKey);
+}
+
+function trackLinkReview(session,message) {
+    const key = typeof resolveMessageStorageKey === 'function' ? resolveMessageStorageKey(message) : message.headerMessageId;
+    session.analysisKey = key || 'message:' + message.id;
+    session.reportScope = messageReportOptions(message).reportScope;
+    session.findingRevision = 0;
+    let tracked = trackedLinkReviews.get(session.analysisKey);
+    if (!tracked) trackedLinkReviews.set(session.analysisKey,tracked = new Set());
+    tracked.add(session);
+}
+
+function captureLinkReviewChange(key,original) {
+    const tracked = trackedLinkReviews.get(key);
+    if (!tracked?.size) return null;
+    const signature = (record,session) => {
+        const view = typeof projectOccurrenceReports === 'function' ?
+            projectOccurrenceReports(record,session.reportScope,'link') : record;
+        const matches = item => canonicalHttpUrl(item?.url) === session.record.url;
+        const links = (view?.links || []).filter(matches).map(({created,...link})=>link);
+        const history = (view?.analysisReportArchive?.entries || []).filter(entry=>entry.kind === 'link' && matches(entry.resource))
+            .map(entry=>entry.resource);
+        return JSON.stringify([links,history]);
+    };
+    const snapshots = Array.from(tracked,session=>[session,signature(original,session)]);
+    return record => {
+        for (const [session,before] of snapshots) {
+            if (!session.terminal && before !== signature(record,session)) session.findingRevision++;
+        }
+    };
+}
+
+function invalidateLinkReviews(key) {
+    if (key === undefined) reviewConfigurationRevision++;
+    else for (const session of trackedLinkReviews.get(key) || []) session.findingRevision++;
+}
+
+function linkReviewRevision(session) {
+    const incomplete = typeof ThundyScans !== 'undefined' && ThundyScans.get?.(session.messageId)?.assessmentIncomplete === true;
+    return [session.findingRevision,reviewConfigurationRevision,Number(incomplete)].join('.');
+}
 
 function pruneLinkAudit(records, now = Date.now()) {
     const retained = records.filter(record => record && Number.isFinite(record.clickedAt) && now - record.clickedAt <= LINK_AUDIT_DAYS * 86400000)
@@ -134,6 +188,7 @@ async function indexedLinkAudit(operation, limits, check) {
             return;
         }
         pruneIndexedAudit(events,limits,()=>{
+            if (operation.type === 'query') { done(db); return; }
             if (operation.type !== 'read') return;
             const request = index.getAll();
             request.onsuccess = () => done(request.result.reverse());
@@ -181,6 +236,7 @@ async function handleAuditedLinkCheck(request, sender) {
         if (!message || message.id !== request.messageId) throw new Error('Message context changed');
         const record = { id: crypto.randomUUID(), clickedAt, decidedAt: null, messageId: message.id, url: url.href, score: null, scoreSource: 'decision-message-and-link', riskModelVersion: 2, heuristicScore: null, heuristicScoreAtDecision: null, scoreAtDecision: null, verdict: 'UNKNOWN', verdictAtDecision: null, providerAtDecision: null, provider: 'none', reasons: [], outcome: 'PENDING', cancelReason: null, openAttempts: 0, extensionVersion: browser.runtime.getManifest().version };
         session.record = record;
+        trackLinkReview(session,message);
         session.auditReady = (async () => { try {
             if (new TextEncoder().encode(JSON.stringify(record)).length + 2 > LINK_AUDIT_BYTES) throw new Error('Audit event exceeds retention budget');
             const initial = copyAuditValue(record);
@@ -222,22 +278,29 @@ async function handleAuditedLinkCheck(request, sender) {
         const enabled = await securityEnabled;
         const wait = enabled?.waitForResults === true;
         const providerDeadline = wait ? Date.now() + 30000 : deadline;
+        const initialRevision = linkReviewRevision(session);
         const check = enabled === 'unavailable' ? Promise.resolve(unavailable) : new Promise(resolve => {
             if (wait) {
                 controller.signal.addEventListener('abort',()=>resolve(unavailable),{once:true});
                 if (controller.signal.aborted) return resolve(unavailable);
             }
-            Promise.resolve().then(()=>handleCheckLinkState(request,sender,resolve,
-                {waitForResults:wait,deadline:providerDeadline,signal:controller.signal})).catch(()=>resolve(unavailable));
+            let progress = 0;
+            Promise.resolve().then(()=>handleCheckLinkState(request,sender,resolve,{
+                waitForResults:wait,deadline:providerDeadline,signal:controller.signal,
+                onProgress:wait ? result => {
+                    if (!controller.signal.aborted && !session.terminal) session.progress = {
+                        waiting:true, version:++progress, scans:result.scans, pending:result.pending
+                    };
+                } : null
+            })).catch(()=>resolve(unavailable));
         });
-        const {incidentEvidence,...verdict} = await withinAuditDeadline(check,providerDeadline,()=>unavailable);
+        const {incidentEvidence,...verdict} = await withinAuditDeadline(check,providerDeadline,() => {
+            const progress = session.progress;
+            return progress ? {...unavailable,scans:progress.scans,pending:progress.pending,attempted:progress.scans.length > 0} : unavailable;
+        });
         controller.abort();
         if (wait && session.terminal) return {status:'ERROR',auditSaved:session.auditSaved};
-        session.incidentEvidence = incidentEvidence;
-        session.providerReasons = copyAuditValue((verdict.reasons || []).slice(0, 20));
-        session.check = verdict.check || null;
-        session.scanReports = new Map((verdict.scans || []).filter(row=>row.report).map(row=>[row.provider,row.report]));
-        session.verdict = verdict.status || 'UNKNOWN'; session.provider = verdict.provider || 'none'; session.checked = true; session.providerCheckedAt = Date.now();
+        adoptLinkScanResult(session,verdict,incidentEvidence);
         await localReady;
         const finalDeadline = wait ? Date.now() + LINK_AUDIT_WAIT : deadline;
         let saved = false;
@@ -282,18 +345,121 @@ async function handleAuditedLinkCheck(request, sender) {
         session.localOnly = verdict.attempted === false && verdict.check?.outcome === 'not_requested';
         session.automaticEligible = !!(auditSaved && assessment && automaticLinkOpening(assessment.policy,
             {...assessment.input,verdict:session.verdict,check:session.check},protection,session));
-        const managed = (await security)?.managed;
-        const presentation = typeof ThundySeverity === 'undefined' ? null : ThundySeverity.presentation({
-            mode:protection?.mode || (protection?.required ? 'approval' : session.verdict === 'SUSPICIOUS' ? 'warn' : undefined),score:protection?.score ?? session.score,
-            incomplete:verdict.check?.outcome !== 'success' || session.local.state !== 'checked',
-            malicious:['MALICIOUS','MALICIOUS_VISUAL'].includes(session.verdict) || protection?.reason === 'malicious'
-        },managed?.severityColors);
-        return { ...verdict, score: session.score, local: copyAuditValue(session.local), protection, auditSaved,
-            presentation,autoOpen:session.automaticEligible };
+        session.palette = (await security)?.managed?.severityColors;
+        session.review = linkReview(session,verdict,protection,auditSaved);
+        session.reviewRevision = Array.isArray(verdict.scans) ? initialRevision : null;
+        return {...session.review,revision:session.reviewRevision,autoOpen:session.automaticEligible};
     } catch (error) {
         // Consume ready rejection even when cancellation arrives while initialising.
         reportLinkAuditFailure();
         return { status: 'ERROR', score: session.score, local:{...session.local,state:'failed'}, auditSaved: false };
+    }
+}
+
+function adoptLinkScanResult(session,result,incidentEvidence) {
+    session.linkScanResult = result;
+    session.incidentEvidence = incidentEvidence;
+    session.providerReasons = copyAuditValue((result.reasons || []).slice(0,20));
+    session.check = result.check || null;
+    session.scanReports = new Map((result.scans || []).filter(row=>row.report).map(row=>[row.provider,row.report]));
+    session.verdict = result.status || 'UNKNOWN';
+    session.provider = result.provider || 'none';
+    session.checked = true;
+    session.providerCheckedAt = Date.now();
+}
+
+function linkReview(session,result,protection,auditSaved) {
+    const presentation = typeof ThundySeverity === 'undefined' ? null : ThundySeverity.presentation({
+        mode:protection?.mode || (protection?.required ? 'approval' : result.status === 'SUSPICIOUS' ? 'warn' : undefined),
+        score:protection?.score ?? session.score, incomplete:result.check?.outcome !== 'success' || session.local.state !== 'checked',
+        malicious:['MALICIOUS','MALICIOUS_VISUAL'].includes(result.status) || protection?.reason === 'malicious'
+    },session.palette);
+    return {...result,scans:result.scans || [],score:session.score,local:copyAuditValue(session.local),protection,auditSaved,presentation};
+}
+
+function preserveLinkReviewEvidence(previous = [], current) {
+    const rows = new Map(current.map(row=>[row.provider,row]));
+    const rank = {unknown:0,no_detection:1,suspicious:2,malicious:3};
+    for (const old of previous) {
+        const row = rows.get(old.provider);
+        if (old.check?.outcome === 'rate_limited' && row?.completion === 'pending' && !row.check &&
+            old.job === row.job && old.observedAt === row.observedAt) {
+            rows.set(old.provider,{...row,check:old.check,completion:old.completion});
+            continue;
+        }
+        const newer = row?.completion === 'complete' && row.verdict !== 'unknown' &&
+            Number.isFinite(row.observedAt) && row.observedAt > (old.observedAt ?? -Infinity);
+        if ((rank[old.verdict] ?? 0) < 2 || newer || (rank[row?.verdict] ?? 0) >= rank[old.verdict]) continue;
+        const {reference,source,observedAt,report,detections,verdict} = old;
+        rows.set(old.provider,{
+            provider:old.provider,completion:'unknown',...row,verdict,reference,source,observedAt,report,detections,retained:true
+        });
+    }
+    return [...rows.values()];
+}
+
+async function readLinkInteractionStatus(request,sender) {
+    const session = linkAuditSessions.get(auditSessionKey(request,sender));
+    const usable = () => session && !session.terminal && session.url === request.url && session.messageId === request.messageId;
+    if (!usable()) return {success:false};
+    if ((await getFirstDisplayedMessage(sender.tab.id))?.id !== session.messageId) return {success:false,contextChanged:true};
+    if (!usable() || !session.review || session.opening) return {success:!!usable(),progress:session.progress};
+    const revision = linkReviewRevision(session);
+    const response = () => request.revision != null && request.revision === session.reviewRevision ?
+        {success:true,revision:session.reviewRevision} : {success:true,revision:session.reviewRevision,review:session.review};
+    if (session.reviewRead || (request.revision !== undefined && session.reviewRevision === revision)) return response();
+    session.reviewRead = true;
+    try {
+        const next = await withinAuditDeadline(new Promise(resolve => {
+            Promise.resolve(handleCheckLinkState(request,sender,resolve,{waitForResults:false})).catch(()=>resolve(null));
+        }),Date.now() + LINK_AUDIT_WAIT,()=>null);
+        if (!usable() || (await getFirstDisplayedMessage(sender.tab.id))?.id !== session.messageId) return {success:false,contextChanged:true};
+        if (!next?.scans || session.opening || revision !== linkReviewRevision(session)) return response();
+        const {incidentEvidence,...result} = next;
+        // A fresh GET can carry a rate limit that is absent from the stored snapshot.
+        // Keep that check until the corresponding stored provider changes.
+        const previous = session.linkScanResult;
+        result.scans = preserveLinkReviewEvidence(previous.scans,result.scans);
+        const limited = result.scans.find(row=>row.check?.outcome === 'rate_limited');
+        if (limited && result.check?.outcome === 'incomplete') result.check = limited.check;
+        result.pending = result.scans.some(row=>row.completion === 'pending');
+        if (previous.status === 'MALICIOUS' || previous.status === 'MALICIOUS_VISUAL' || previous.status === 'SUSPICIOUS') {
+            const adverse = result.scans.find(row=>row.verdict === 'malicious') || result.scans.find(row=>row.verdict === 'suspicious');
+            if (adverse && !['MALICIOUS','MALICIOUS_VISUAL'].includes(result.status)) {
+                result.status = adverse.verdict === 'malicious' ? 'MALICIOUS' : 'SUSPICIOUS';
+                result.provider = adverse.provider === 'hybridanalysis' ? 'Hybrid Analysis' : 'urlscan.io';
+            }
+        }
+        const scanKey = value => JSON.stringify([value.status,value.check?.outcome,value.scans]);
+        const sameEvidence = scanKey(previous) === scanKey(result);
+        const sameConfiguration = session.reviewRevision?.split('.')[1] === revision.split('.')[1];
+        if (sameEvidence && sameConfiguration) {
+            session.reviewRevision = revision;
+            return response();
+        }
+        const saved = await ThundySecurity.effective();
+        const assessment = saved.policy?.enabled && !saved.policy.invalid ?
+            await ThundyLinkSecurity.evaluate({...session,verdict:result.status,check:result.check},sender) : null;
+        if ((await getFirstDisplayedMessage(sender.tab.id))?.id !== session.messageId || !usable()) return {success:false,contextChanged:true};
+        if (session.opening || revision !== linkReviewRevision(session) ||
+            assessment && typeof ThundyScans !== 'undefined' && ThundyScans.revision(session.messageId) !== assessment.scanRevision) return response();
+        adoptLinkScanResult(session,result,incidentEvidence);
+        const protection = assessment ? linkDecisionPresentation(assessment.decision,assessment) :
+            saved.policy?.invalid ? {mode:'block',reason:'policy_invalid'} : null;
+        if (saved.policy?.managed && protection) {
+            session.managedDecision = protection;
+            const block = protection.mode === 'block' ? {blockedAt:Date.now(),blockReason:protection.reason,policyRevision:protection.revision} : {};
+            void updateLinkAudit(session.record.id,{verdict:session.verdict,provider:session.provider,check:session.check,
+                providerReasons:session.providerReasons,...block}).catch(reportLinkAuditFailure);
+            void reportManagedLinkAttempt(session,protection,assessment);
+        }
+        session.review = linkReview(session,result,protection,session.review.auditSaved);
+        session.reviewRevision = revision;
+        return response();
+    } catch (_) {
+        return usable() ? response() : {success:false};
+    } finally {
+        session.reviewRead = false;
     }
 }
 
@@ -346,6 +512,7 @@ async function handleCancelAuditedLink(request, sender) {
     if (!session || session.url !== request.url || session.messageId !== request.messageId || session.opening || session.terminal) return { success: false };
     const decidedAt = Date.now();
     session.terminal = true;
+    untrackLinkReview(session);
     session.stopChecking?.();
     const deadline = decidedAt + LINK_AUDIT_WAIT;
     const reason = ['cancel', 'escape', 'destination_changed', 'context_closed'].includes(request.reason) ? request.reason : 'cancel';
@@ -370,6 +537,7 @@ async function openAuditedScanReport(request,sender) {
 async function finishLinkHandoff(session, result, granted) {
     session.record.openAttempts++;
     session.terminal = result.success || session.handoffUnconfirmed === true;
+    if (session.terminal) untrackLinkReview(session);
     const decidedAt = Date.now();
     const deadline = decidedAt + LINK_AUDIT_WAIT;
     const {automaticOpen,...authorization} = granted || {};
@@ -380,6 +548,7 @@ async function finishLinkHandoff(session, result, granted) {
     try {
         if (await withinAuditDeadline(session.auditReady, deadline)) {
             const saved = await updateLinkAudit(session.record.id, changes, {deadline});
+            if (automaticOpen && !saved) reportLinkAuditFailure();
             return {...result,auditSaved:saved};
         }
     } catch (_) { reportLinkAuditFailure(); }
@@ -418,9 +587,127 @@ async function handleOpenAuditedLink(request, sender, {approval} = {}) {
     finally { if (!dispatched) session.opening = false; }
 }
 
-async function readLinkAudit() {
-    const { result, profileId, limits } = await editLinkAudit(records => records, {readOnly:true,operation:{type:'read'}});
-    return {records:result,profileId,...limits};
+async function readLinkAudit(filters) {
+    if (!filters) {
+        const {result,profileId,limits} = await editLinkAudit(records => records, {readOnly:true,operation:{type:'read'}});
+        return {records:result,profileId,...limits};
+    }
+    const records = [];
+    const {profileId,limits} = await scanLinkAudit(filters,null,(record,matched) => { if (matched) records.push(record); });
+    return {records,profileId,...limits};
+}
+
+const LINK_AUDIT_PAGE_SIZE = 50;
+const LINK_AUDIT_READ_BATCH = 256;
+
+function readAuditBatch(db, before, {from,to}) {
+    return new Promise((resolve,reject) => {
+        const transaction = db.transaction('events','readonly');
+        const index = transaction.objectStore('events').index('clickedAt');
+        const end = Math.min(to,before?.[0] ?? Infinity);
+        if (from > end) { resolve([]); return; }
+        const range = Number.isFinite(from) && Number.isFinite(end) ? IDBKeyRange.bound(from,end) :
+            Number.isFinite(from) ? IDBKeyRange.lowerBound(from) :
+                Number.isFinite(end) ? IDBKeyRange.upperBound(end) : null;
+        const request = index.openCursor(range,'prev');
+        const entries = [];
+        request.onsuccess = () => {
+            const cursor = request.result;
+            if (!cursor) return;
+            if (before && cursor.key === before[0]) {
+                if (cursor.primaryKey > before[1]) {
+                    cursor.continuePrimaryKey(before[0],before[1]);
+                    return;
+                }
+                if (cursor.primaryKey === before[1]) { cursor.continue(); return; }
+            }
+            entries.push(cursor.value);
+            if (entries.length < LINK_AUDIT_READ_BATCH) cursor.continue();
+        };
+        transaction.oncomplete = () => resolve(entries);
+        transaction.onabort = () => reject(transaction.error || Error('Audit read aborted'));
+    });
+}
+
+const auditCursor = record => [record.clickedAt,record.id];
+async function scanLinkAudit(filters, before, visit, signal) {
+    signal?.throwIfAborted();
+    const match = AuditExport.matcher(filters);
+    const range = AuditExport.dateRange(filters);
+    const context = await editLinkAudit(records => records, {readOnly:true,operation:{type:'query'}});
+    const {result,profileId,limits} = context;
+    if (Array.isArray(result)) {
+        const ordered = result.slice().sort((a,b) => b.clickedAt - a.clickedAt || (a.id > b.id ? -1 : a.id < b.id ? 1 : 0));
+        for (const row of ordered) {
+            if (before && (row.clickedAt > before[0] || row.clickedAt === before[0] && row.id >= before[1])) continue;
+            if (visit(row,match(row)) === false) break;
+        }
+    } else {
+        for (let cursor = before; ;) {
+            signal?.throwIfAborted();
+            const batch = await readAuditBatch(result,cursor,range);
+            signal?.throwIfAborted();
+            for (const row of batch) {
+                if (visit(row,match(row)) === false) return {profileId,limits};
+            }
+            if (batch.length < LINK_AUDIT_READ_BATCH) break;
+            cursor = auditCursor(batch[batch.length-1]);
+        }
+    }
+    return {profileId,limits};
+}
+
+async function readLinkAuditPage(filters, cursor, signal) {
+    if (cursor != null && (!Array.isArray(cursor) || cursor.length !== 2 ||
+        !Number.isFinite(cursor[0]) || typeof cursor[1] !== 'string')) throw Error('Invalid audit cursor');
+    const records = [];
+    let next = null;
+    const {profileId,limits} = await scanLinkAudit(filters,cursor,(row,matched) => {
+        if (!matched) return;
+        if (records.length === LINK_AUDIT_PAGE_SIZE) {
+            next = auditCursor(records[records.length-1]);
+            return false;
+        }
+        records.push(row);
+    },signal);
+    return {records,next,profileId,...limits};
+}
+
+async function summarizeLinkAudit(filters, signal) {
+    const summary = {total:0,matched:0,risky:0,outcomes:{}};
+    await scanLinkAudit(filters,null,(row,matched) => {
+        summary.total++;
+        if (matched) summary.matched++;
+        if (AuditExport.riskyOpened(row)) summary.risky++;
+        const outcome = AuditExport.outcome(row);
+        if (['OPENED','BLOCKED','ABORTED','OPEN_ERROR','PENDING'].includes(outcome)) {
+            summary.outcomes[outcome] = (summary.outcomes[outcome] || 0) + 1;
+        }
+    },signal);
+    return summary;
+}
+
+const runningAuditQueries = new Map();
+function auditQueryKey(request,sender) {
+    return Number.isInteger(sender.tab?.id) && typeof request.requestId === 'string' &&
+        /^[a-zA-Z0-9_-]{1,80}$/.test(request.requestId) ? sender.tab.id + ':' + request.requestId : null;
+}
+
+async function runAuditQuery(request,sender) {
+    const key = auditQueryKey(request,sender);
+    if (key && runningAuditQueries.has(key)) throw Error('Duplicate audit query');
+    const controller = new AbortController();
+    if (key) runningAuditQueries.set(key,controller);
+    try {
+        return request.action === 'getLinkAuditPage' ? await readLinkAuditPage(request.filters,request.cursor,controller.signal) :
+            {summary:await summarizeLinkAudit(request.filters,controller.signal)};
+    } finally {
+        if (key) runningAuditQueries.delete(key);
+    }
+}
+
+function cancelAuditQuery(request,sender) {
+    runningAuditQueries.get(auditQueryKey(request,sender))?.abort();
 }
 
 const prepareLinkAudit = () => editLinkAudit(()=>{}, {readOnly:true,operation:{type:'prune'}});

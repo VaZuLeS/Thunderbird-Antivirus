@@ -62,9 +62,9 @@ async function injectTimeOfClickProtection(tabId, filteredUrls, messageId = null
     labels.signals = translate(['verdict','scanner','threat_score','multiscan_result','threat_level','whitelist','overall',
         'urlscan','engines','brand','report'],'assessmentSignal_');
     Object.assign(labels,{scanSummary:msg('linkScanSummary'),scansPending:msg('linkScansPending'),noScans:msg('linkNoScanResults'),
-        categoryMissing:msg('protectionCategoryUnavailable'),archive:msg('attachmentArchivedFinding'),report:msg('analysisOverviewOpenReport'),
+        categoryMissing:msg('protectionCategoryUnavailable'),archive:msg('linkPreviousFinding'),report:msg('analysisOverviewOpenReport'),
         conflict:msg('assessmentConflict'),reference:msg('assessmentJob'),technical:msg('hybridReportTechnical'),truncated:msg('analysisTruncated'),
-        signalTitle:msg('assessmentSignals'),scoreFormula:msg('riskScoreFormula'),scoreTotal:msg('riskScoreTotal'),
+        signalTitle:msg('assessmentSignals'),retry:msg('auditRetryAfter'),scoreFormula:msg('riskScoreFormula'),scoreTotal:msg('riskScoreTotal'),
         noPoints:msg('riskScoreNoPoints'),automatic:Number.isInteger(policy?.autoOpenBelow)});
     await injectIntoMessageDisplay(tabId, function(labels, displayedId, theme, forced) {
         document.__thundyLinkMessageId = displayedId;
@@ -106,13 +106,17 @@ async function injectTimeOfClickProtection(tabId, filteredUrls, messageId = null
                 .label { color:var(--text-muted,#475569);font-size:12px;font-weight:600;margin:0 0 4px; }
                 .destination { font-size:18px;font-weight:650;overflow-wrap:anywhere;margin:0 0 12px; }
                 details { border:1px solid var(--card-border,#cbd5e1);border-radius:8px;padding:10px 12px;margin-bottom:18px; } summary { cursor:pointer; } code { display:block;font-size:12px;overflow-wrap:anywhere;white-space:pre-wrap;margin-top:10px;user-select:text; }
-                .result { padding:14px;border-radius:10px;background:var(--accent-soft,#eff6ff);border-left:4px solid var(--link-color,#0369a1);margin:0 0 12px; }
+                .result { padding:14px;border-radius:10px;background:var(--accent-soft,#eff6ff);border-inline-start:4px solid var(--link-color,#0369a1);margin:0 0 12px; }
                 .danger { background:var(--alert-error-bg,#fff1f2);border-color:var(--color-danger,#be123c);color:var(--color-danger,#881337); } .unknown { background:var(--warning-bg,#fff7ed);border-color:var(--color-warning,#92510d);color:var(--color-warning,#92510d); }
-                .result[data-severity] { color:var(--text-color,#17243a);border-color:var(--risk-accent);background:color-mix(in srgb,var(--risk-accent) var(--risk-tint,12%),var(--card-bg,#fff)); }
-                .result[data-severity=low] { --risk-tint:8%; }
-                .result[data-severity=high] { --risk-tint:17%; }
-                .result[data-severity=critical] { --risk-tint:22%; }
+                .result[data-severity] { color:var(--text-color,#17243a);background:var(--card-bg,#fff);border-inline-start:var(--risk-width,4px) solid var(--risk-accent); }
                 .risk { display:block;font-size:12px;margin-top:3px; }
+                .review-announcement { position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0; }
+                .compact { width:min(420px,100%);padding:10px 14px; }
+                .compact :is(header,.label,.destination,.url-details,.review-body,.view-toggle) { display:none; }
+                .compact .result,.compact .scan-summary,.compact footer { margin:0; }
+                .compact .result { padding:6px 10px; }
+                .compact footer { margin-top:4px; }
+                [hidden] { display:none!important; }
                 .scan-summary { margin:0 0 16px; overflow-wrap:anywhere; }
                 .scan-summary h3 { font-size:14px;margin:0; }
                 .scan-summary p,.scan-summary ul { margin:6px 0; }
@@ -142,11 +146,15 @@ async function injectTimeOfClickProtection(tabId, filteredUrls, messageId = null
             panel.removeAttribute('aria-labelledby'); panel.removeAttribute('aria-describedby');
             const label = document.createElement('p'); label.className = 'label'; label.textContent = labels.destination;
             const host = document.createElement('p'); host.className = 'destination'; host.textContent = new URL(url).hostname;
-            const details = document.createElement('details');
+            const details = document.createElement('details'); details.className = 'url-details';
             const summary = document.createElement('summary'); summary.textContent = labels.details;
             const address = document.createElement('code'); address.textContent = url;
             details.append(summary, address);
-            const decisionStatus = document.createElement('div'); decisionStatus.setAttribute('role','status'); decisionStatus.setAttribute('aria-atomic','true');
+            const decisionStatus = document.createElement('div');
+            const announcement = document.createElement('p');
+            announcement.className = 'review-announcement';
+            announcement.setAttribute('role','status');
+            announcement.setAttribute('aria-atomic','true');
             const text = document.createElement('p'); text.id = 'thundy-link-result'; text.className = 'result'; text.textContent = labels.waiting;
             const cause = document.createElement('p'); cause.className = 'decision-reason'; cause.hidden = true;
             decisionStatus.append(text,cause);
@@ -155,10 +163,16 @@ async function injectTimeOfClickProtection(tabId, filteredUrls, messageId = null
             const reasons = document.createElement('ul'); reasons.hidden = true;
             const error = document.createElement('p'); error.className = 'error'; error.setAttribute('role', 'alert');
             const footer = document.createElement('footer');
+            const scanArea = document.createElement('div');
+            const reviewBody = document.createElement('div'); reviewBody.className = 'review-body';
+            const reviewDetails = document.createElement('div');
+            reviewBody.append(score,reasons,reviewDetails,note,error);
+            let progressTimer, finalReview = false;
             const cancel = document.createElement('button'); cancel.type = 'button'; cancel.textContent = labels.cancel;
             const close = (reason = 'cancel') => {
                 if (!panel.isConnected || (opening && reason !== 'opened' && reason !== 'context_closed')) return;
-                panel.remove(); busy = false; if (link.isConnected) link.focus();
+                panel.remove(); busy = false; document.defaultView.clearTimeout(progressTimer);
+                if (link.isConnected && document.__thundyLinkMessageId === messageId) link.focus();
                 chooseContextAction?.(false);
                 document.defaultView.removeEventListener('pagehide', onPageHide);
                 if (checking && reason !== 'opened' && !awaitingHandoff) browser.runtime.sendMessage({ action: 'cancelLinkInteraction', interactionId, url, messageId, reason }).catch(() => {});
@@ -169,8 +183,28 @@ async function injectTimeOfClickProtection(tabId, filteredUrls, messageId = null
             cancel.addEventListener('click', () => close('cancel')); footer.appendChild(cancel);
             const deferDialog = document.__thundyAutomaticLinkOpening && event.type !== 'contextmenu';
             if (deferDialog) panel.style.setProperty('display','none','important');
-            const showDialog = () => { panel.style.setProperty('display','flex','important'); cancel.focus(); };
-            card.append(decisionStatus, label, host, details, score, reasons, note, error, footer); root.append(themeStyle, style, card); document.body.appendChild(panel);
+            const showDialog = () => {
+                panel.setAttribute('role','alertdialog');
+                panel.setAttribute('aria-modal','true');
+                card.classList.remove('compact');
+                panel.style.setProperty('inset','0','important');
+                panel.style.setProperty('background','rgba(15,23,42,.48)','important');
+                panel.style.setProperty('display','flex','important');
+                if (!root.activeElement) cancel.focus();
+            };
+            const showCompact = () => {
+                if (card.classList.contains('compact')) return;
+                panel.setAttribute('role','region');
+                panel.removeAttribute('aria-modal');
+                panel.style.setProperty('inset','auto 0 0','important');
+                panel.style.setProperty('background','transparent','important');
+                panel.style.setProperty('display','flex','important');
+                card.classList.add('compact');
+                cancel.focus();
+            };
+            card.append(decisionStatus,label,host,details,scanArea,reviewBody,footer,announcement);
+            root.append(themeStyle,style,card);
+            document.body.appendChild(panel);
             // Refresh without delaying security UI if the background is unavailable.
             if (document.__thundyMessageAppearance) document.__thundyMessageAppearance(themeStyle);
             else if (theme) {
@@ -180,7 +214,7 @@ async function injectTimeOfClickProtection(tabId, filteredUrls, messageId = null
             }
             root.addEventListener('keydown', event => {
                 if (event.key === 'Escape') { event.preventDefault(); close('escape'); }
-                if (event.key === 'Tab') {
+                if (event.key === 'Tab' && !card.classList.contains('compact')) {
                     const controls = Array.from(root.querySelectorAll('button:not(:disabled),summary')).filter(node=>node.getClientRects().length);
                     if (!controls.length) return;
                     const index = controls.indexOf(root.activeElement);
@@ -205,38 +239,37 @@ async function injectTimeOfClickProtection(tabId, filteredUrls, messageId = null
                 text.textContent = labels.waiting;
                 cancel.focus();
             }
-            checking = true;
-            let result;
-            try { result = await browser.runtime.sendMessage({ action: 'checkLinkState', url, messageId, interactionId, userAction: true }); }
-            catch (e) { result = { status: 'ERROR' }; }
-            if (!panel.isConnected) return;
-            if (!link.isConnected || link.href !== url) { close('destination_changed'); return; }
-            let automaticResult;
-            if (deferDialog && result?.autoOpen) {
-                opening = true;
-                try {
-                    automaticResult = await browser.runtime.sendMessage({action:'openCheckedLink',url,messageId,interactionId,automatic:true});
-                    if (automaticResult?.success) { close('opened'); return; }
-                } catch (_) { /* show the regular dialog on failure */ }
-                opening = false;
-                if (!panel.isConnected) return;
-                if (automaticResult?.code === 'LINK_HANDOFF_PENDING') {
-                    awaitingHandoff = true;
-                    error.textContent = labels.handoffPending;
-                }
+            const request = {url,messageId,interactionId};
+            let result, buttonLabel, mode, lastRendered, lastProgress, revision, forcedProtection, stopProceed = false;
+            function announceReview(scanStatus) {
+                const content = [text.textContent,cause.textContent,scanStatus].filter(Boolean).join(' · ');
+                if (announcement.textContent !== content) announcement.textContent = content;
             }
-            if (deferDialog) showDialog();
-            const malicious = ['MALICIOUS','MALICIOUS_VISUAL'].includes(result?.status);
-            const dangerous = malicious || result?.status === 'SUSPICIOUS';
-            const noDetection = result?.status === 'CLEAN' && result.check?.outcome === 'success';
-            const clean = noDetection;
-            const local=result?.local||{score:result?.score,state:'unknown',reasons:[]};
-            const validScore=typeof local.score==='number'&&Number.isFinite(local.score)&&local.score>=0&&local.score<=100&&local.state!=='failed';
-            const uncertain = !clean || !validScore || local.state !== 'checked';
-            const protection = automaticResult?.protection || result?.protection;
-            const mode = protection?.mode || (protection?.required ? 'approval' : dangerous || uncertain || local.score >= 25 ? 'warn' : 'allow');
+            let expert = false;
+            const html = (tag,value) => {
+                const node = document.createElement(tag);
+                node.textContent = value;
+                return node;
+            };
+            const providerNames = {hybridanalysis:'Hybrid Analysis',urlscan:'urlscan.io'};
+            const isMalicious = value => ['MALICIOUS','MALICIOUS_VISUAL'].includes(value?.status);
+            const isDangerous = value => isMalicious(value) || value?.status === 'SUSPICIOUS';
+            const localResult = value => value?.local || {score:value?.score,state:'unknown',reasons:[]};
+            const scoreAvailable = local => Number.isFinite(local.score) && local.score >= 0 && local.score <= 100 && local.state !== 'failed';
+            function currentContext() {
+                if (!panel.isConnected) return false;
+                if (!link.isConnected || link.href !== url || document.__thundyLinkMessageId !== messageId) {
+                    close(document.__thundyLinkMessageId !== messageId ? 'context_closed' : 'destination_changed');
+                    return false;
+                }
+                return true;
+            }
             function showDecision(mode, rules) {
                 const reason = rules?.reason;
+                const malicious = isMalicious(result), dangerous = isDangerous(result);
+                const noDetection = result?.status === 'CLEAN' && result.check?.outcome === 'success';
+                const local = localResult(result), validScore = scoreAvailable(local);
+                const uncertain = !noDetection || !validScore || local.state !== 'checked';
                 const provider = result?.provider && result.provider !== 'none' ? result.provider : '';
                 const providers = [...new Set([...(rules?.providers || []),...(malicious && provider ? [provider] : [])])];
                 const threshold = rules?.managed ? labels.causes.managedThreshold : labels.causes.threshold;
@@ -253,130 +286,202 @@ async function injectTimeOfClickProtection(tabId, filteredUrls, messageId = null
                 }
                 text.className = 'result ' + (mode === 'block' || malicious ? 'danger' : mode !== 'allow' ? 'unknown' : '');
                 text.textContent = labels.decisions[mode] || labels.decisions.warn;
+                delete text.dataset.severity;
+                text.style.removeProperty('--risk-accent');
+                text.style.removeProperty('--risk-width');
                 const risk = rules?.presentation || result?.presentation;
                 if (Object.hasOwn(labels.risk,risk?.severity) && /^#[a-f0-9]{6}$/i.test(risk.color)) {
                     text.dataset.severity = risk.severity;
                     text.style.setProperty('--risk-accent',risk.color);
                     const caption = document.createElement('span');
                     caption.className = 'risk';
-                    caption.textContent = labels.risk[risk.severity];
+                    if ([4,6,9,12].includes(risk.width)) text.style.setProperty('--risk-width',risk.width+'px');
+                    const symbol = html('span',['○','?','△','▲','!'].includes(risk.symbol) ? risk.symbol : '');
+                    symbol.setAttribute('aria-hidden','true');
+                    caption.append(symbol,' ',labels.risk[risk.severity]);
                     text.append(' ',caption);
                 }
                 cause.textContent = why;
                 cause.hidden = !why;
             }
-            showDecision(mode,protection);
-            const scans = Array.isArray(result?.scans) ? result.scans : [];
-            const providerNames = {hybridanalysis:'Hybrid Analysis',urlscan:'urlscan.io'};
-            const html = (tag,value) => {const node = document.createElement(tag);node.textContent=value;return node;};
             const findings = (rows,kinds) => kinds.flatMap(kind=>{
                 const values = [...new Set(rows.flatMap(row=>(row.detections || []).filter(entry=>entry.kind===kind)
                     .map(entry=>kind==='category' ? labels.categories[entry.value] || entry.value : entry.value)))];
                 return values.length ? [labels.kinds[kind]+' · '+values.join(', ')] : [];
             });
-            const summaryBox = document.createElement('section');
-            summaryBox.className = 'scan-summary';
-            summaryBox.append(html('h3',labels.scanSummary));
-            if (result?.pending) summaryBox.append(html('p',labels.scansPending));
-            if (!scans.length) summaryBox.append(html('p',labels.noScans));
-            const findingsList = document.createElement('ul');
-            const scanLine = scan=>[providerNames[scan.provider],labels.findings[scan.verdict] || labels.findings.unknown,
-                labels.completion[scan.completion] || labels.incomplete,labels.outcomes[scan.check?.outcome]].filter(Boolean).join(' · ');
-            for (const scan of scans) findingsList.append(html('li',scanLine(scan)));
-            for (const item of findings(scans,['category','brand','family'])) findingsList.append(html('li',item));
-            if (dangerous && !findings(scans,['category']).length) findingsList.append(html('li',labels.categoryMissing));
-            if (findingsList.childElementCount) summaryBox.append(findingsList);
-            card.insertBefore(summaryBox,score);
-            for (const scan of scans) {
-                const section = document.createElement('details');
-                section.className = 'scan-detail';
-                section.dataset.expert = 'true';
-                section.hidden = true;
-                section.append(html('summary',scanLine(scan)));
-                if (scan.reference) section.append(html('p',labels.reference+' · '+scan.reference));
-                const provenance = scan.source==='archive' ? labels.archive : labels.origins[scan.source];
-                if (provenance) section.append(html('p',[provenance,Number.isFinite(scan.observedAt) ?
-                    new Date(scan.observedAt).toLocaleString() : labels.unavailable].join(' · ')));
-                for (const item of findings([scan],['category','brand','family','signature'])) section.append(html('p',item));
-                if (scan.conflicts?.length) section.append(html('p',labels.conflict));
-                if (scan.signals?.length) {
-                    const group = document.createElement('details');
-                    group.append(html('summary',labels.signalTitle));
-                    for (const item of scan.signals) group.append(html('p',[labels.signals[item.code] || item.code,
-                        labels.findings[item.verdict],item.total != null ? item.value+' / '+item.total : item.value].filter(v=>v!=null).join(' · ')));
-                    section.append(group);
+            const conflict = scans => scans.some(scan=>scan.conflicts?.length) ||
+                scans.some(scan=>['malicious','suspicious'].includes(scan.verdict)) && scans.some(scan=>scan.verdict === 'no_detection');
+            const scanDate = value => Number.isFinite(value) ? new Date(value).toLocaleString() : labels.unavailable;
+            function renderScans(value, waiting = false) {
+                const scans = Array.isArray(value?.scans) ? value.scans : [];
+                const overview = html('section','');
+                overview.className = 'scan-summary';
+                overview.append(html('h3',labels.scanSummary));
+                if (value?.pending || waiting) overview.append(html('p',labels.scansPending));
+                if (!scans.length && !waiting) overview.append(html('p',labels.noScans));
+                if (conflict(scans)) overview.append(html('p',labels.conflict));
+                const scanLine = scan => [providerNames[scan.provider],labels.findings[scan.verdict] || labels.findings.unknown,
+                    scan.retained ? labels.archive : null,scan.check?.outcome && scan.check.outcome !== 'success' ?
+                        labels.outcomes[scan.check.outcome] || labels.completion[scan.completion] : labels.completion[scan.completion]]
+                    .filter(Boolean).join(' · ');
+                const entries = html('ul','');
+                const scanStatus = [];
+                for (const scan of scans) {
+                    const row = html('li',scanLine(scan));
+                    const named = findings([scan],['category','brand','family']);
+                    if (['malicious','suspicious'].includes(scan.verdict) && !findings([scan],['category']).length) named.unshift(labels.categoryMissing);
+                    for (const entry of named) row.append(html('div',entry));
+                    scanStatus.push([scanLine(scan),...named].join(' · '));
+                    entries.append(row);
                 }
-                for (const item of scan.details?.sections || []) {
-                    const group = document.createElement('details');
-                    group.append(html('summary',labels.sections[item.id] || labels.technical));
-                    for (const row of item.rows) group.append(html('p',row.map(field=>field.key+' · '+field.value).join(' | ')));
-                    section.append(group);
+                if (entries.childElementCount) overview.append(entries);
+                scanArea.replaceChildren(overview);
+                announceReview([value?.pending ? labels.scansPending : null,...scanStatus].filter(Boolean).join(' · '));
+                if (waiting) return;
+                for (const scan of scans) {
+                    const section = html('details','');
+                    section.className = 'scan-detail';
+                    section.dataset.expert = 'true';
+                    section.hidden = !expert;
+                    section.append(keyedSummary(scan.provider,scanLine(scan)));
+                    if (scan.job || scan.reference) section.append(html('p',labels.reference+' · '+(scan.job || scan.reference)));
+                    if (scan.job && scan.reference && scan.job !== scan.reference) section.append(html('p',labels.report+' · '+scan.reference));
+                    const provenance = scan.source === 'archive' ? labels.archive : labels.origins[scan.source];
+                    if (provenance) section.append(html('p',provenance+' · '+labels.observed+' · '+scanDate(scan.observedAt)));
+                    if (Number.isFinite(scan.check?.attemptedAt)) section.append(html('p',labels.attempted+' · '+scanDate(scan.check.attemptedAt)));
+                    const diagnostics = [Number.isInteger(scan.check?.httpStatus) ? 'HTTP '+scan.check.httpStatus : '',
+                        scan.check?.errorCode,Number.isFinite(scan.check?.retryAfter) ? labels.retry+' · '+scan.check.retryAfter+' s' : ''].filter(Boolean);
+                    if (diagnostics.length) section.append(html('p',diagnostics.join(' · ')));
+                    for (const item of findings([scan],['category','brand','family','signature'])) section.append(html('p',item));
+                    if (scan.conflicts?.length) section.append(html('p',labels.conflict));
+                    if (scan.signals?.length) {
+                        const group = html('details','');
+                        group.append(keyedSummary(scan.provider+':signals',labels.signalTitle));
+                        for (const item of scan.signals) group.append(html('p',[labels.signals[item.code] || item.code,
+                            labels.findings[item.verdict],item.total != null ? item.value+' / '+item.total : item.value].filter(v=>v!=null).join(' · ')));
+                        section.append(group);
+                    }
+                    for (const item of scan.details?.sections || []) {
+                        const group = html('details','');
+                        group.append(keyedSummary(scan.provider+':'+item.id,labels.sections[item.id] || labels.technical));
+                        for (const row of item.rows) group.append(html('p',row.map(field=>field.key+' · '+field.value).join(' | ')));
+                        section.append(group);
+                    }
+                    if (scan.details?.truncated) section.append(html('p',labels.truncated));
+                    if (scan.report) {
+                        const button = html('button',labels.report); button.type = 'button';
+                        button.dataset.reviewFocus = scan.provider+':report';
+                        button.addEventListener('click',async()=>{
+                            const reply = await browser.runtime.sendMessage({action:'openAuditedScanReport',...request,provider:scan.provider}).catch(()=>null);
+                            if (!reply?.success && currentContext()) error.textContent = labels.failed;
+                        });
+                        section.append(button);
+                    }
+                    scanArea.append(section);
                 }
-                if (scan.details?.truncated) section.append(html('p',labels.truncated));
-                if (scan.report) {
-                    const button = html('button',labels.report);
-                    button.type = 'button';
-                    button.addEventListener('click',async()=>{
-                        const reply = await browser.runtime.sendMessage({action:'openAuditedScanReport',url,messageId,interactionId,provider:scan.provider}).catch(()=>null);
-                        if (!reply?.success) error.textContent = labels.failed;
-                    });
-                    section.append(button);
+            }
+            function keyedSummary(key,value) {
+                const summary = html('summary',value);
+                summary.dataset.reviewFocus = key;
+                return summary;
+            }
+            function renderResult(value) {
+                const fingerprint = JSON.stringify(value);
+                if (fingerprint === lastRendered) return;
+                lastRendered = fingerprint;
+                result = value;
+                const local = localResult(result), validScore = scoreAvailable(local);
+                const dangerous = isDangerous(result);
+                const protection = forcedProtection || result?.protection;
+                const clean = result?.status === 'CLEAN' && result.check?.outcome === 'success';
+                const uncertain = !clean || !validScore || local.state !== 'checked';
+                mode = protection?.mode || (protection?.required ? 'approval' : dangerous || uncertain || local.score >= 25 ? 'warn' : 'allow');
+                const open = new Set([...root.querySelectorAll('details[open] > summary[data-review-focus]')].map(node=>node.dataset.reviewFocus));
+                const focus = root.activeElement?.dataset.reviewFocus;
+                const proceedFocused = root.activeElement === proceed;
+                showDecision(mode,protection);
+                renderScans(result);
+                reasons.replaceChildren();
+                reasons.hidden = true;
+                reviewDetails.replaceChildren();
+                score.textContent=labels.scoreLabel+': '+(validScore?local.score+' / 100':labels.unavailable);
+                if(validScore&&local.state==='incomplete'){const limited=document.createElement('p');limited.className='note';limited.textContent=labels.localIncomplete;reviewDetails.append(limited);}
+                const displayedReasons=[...(Array.isArray(local.reasons)?local.reasons.map(text=>({text,source:'local'})):[]),...[...new Set([...(local.providerReasons||[]),...(Array.isArray(result?.reasons)?result.reasons:[])])].map(text=>({text,source:'provider'}))];
+                if (displayedReasons.length) {
+                    for (const [index,reason] of displayedReasons.entries()) { const item = document.createElement('li'); item.textContent = String(reason.text);item.dataset.source=reason.source; if(index>=3){item.dataset.expert='true';item.hidden=!expert;} reasons.appendChild(item); }
+                    reasons.hidden = !reasons.childElementCount;
                 }
-                card.insertBefore(section,score);
-            }
-            score.textContent=labels.scoreLabel+': '+(validScore?local.score+' / 100':labels.unavailable);
-            if(validScore&&local.state==='incomplete'){const limited=document.createElement('p');limited.className='note';limited.textContent=labels.localIncomplete;card.insertBefore(limited,note);}
-            const displayedReasons=[...(Array.isArray(local.reasons)?local.reasons.map(text=>({text,source:'local'})):[]),...[...new Set([...(local.providerReasons||[]),...(Array.isArray(result?.reasons)?result.reasons:[])])].map(text=>({text,source:'provider'}))];
-            if (displayedReasons.length) {
-                for (const [index,reason] of displayedReasons.entries()) { const item = document.createElement('li'); item.textContent = String(reason.text);item.dataset.source=reason.source; if(index>=3){item.dataset.expert='true';item.hidden=true;} reasons.appendChild(item); }
-                reasons.hidden = !reasons.childElementCount;
-            }
-            if (result && (result.errorDetails || result.check?.error)) {
-                const errItem = document.createElement('li');
-                errItem.dataset.expert='true';errItem.hidden=true;
-                errItem.textContent = String(result.errorDetails || result.check.error);
-                reasons.appendChild(errItem);
-                reasons.hidden = false;
-            }
-            if (Number.isFinite(local.decisionScore)) {
-                const decision=document.createElement('p');decision.className='note';decision.dataset.expert='true';decision.hidden=true;
-                decision.textContent=labels.decisionScore+' · '+local.decisionScore+' / 100';
-                card.insertBefore(decision,note);
-            }
-            if (validScore && Number.isFinite(local.localRawScore)) {
-                const breakdown = document.createElement('details');
-                breakdown.dataset.expert = 'true';
-                breakdown.hidden = true;
-                breakdown.append(html('summary',labels.scoreLabel),html('p',labels.scoreFormula));
-                const points = document.createElement('ul');
-                for (const entry of local.localContributions || []) {
-                    if (Number.isSafeInteger(entry.points)) points.append(html('li','+'+entry.points+' · '+entry.label));
+                if (result && (result.errorDetails || result.check?.error)) {
+                    const errItem = document.createElement('li');
+                    errItem.dataset.expert='true';errItem.hidden=!expert;
+                    errItem.textContent = String(result.errorDetails || result.check.error);
+                    reasons.appendChild(errItem);
+                    reasons.hidden = false;
                 }
-                breakdown.append(points.childElementCount ? points : html('p',labels.noPoints),
-                    html('p',labels.scoreTotal+' · min('+local.localRawScore+', 100) = '+local.score));
-                card.insertBefore(breakdown,note);
+                if (Number.isFinite(local.decisionScore)) {
+                    const decision=document.createElement('p');decision.className='note';decision.dataset.expert='true';decision.hidden=!expert;
+                    decision.textContent=labels.decisionScore+' · '+local.decisionScore+' / 100';
+                    reviewDetails.append(decision);
+                }
+                if (validScore && Number.isFinite(local.localRawScore)) {
+                    const breakdown = document.createElement('details');
+                    breakdown.dataset.expert = 'true';
+                    breakdown.hidden = !expert;
+                    breakdown.append(keyedSummary('local-score',labels.scoreLabel),html('p',labels.scoreFormula));
+                    const points = document.createElement('ol');
+                    let subtotal = 0;
+                    for (const entry of local.localContributions || []) {
+                        if (!Number.isSafeInteger(entry.points) || typeof entry.label !== 'string') continue;
+                        const next = subtotal + entry.points;
+                        points.append(html('li',entry.label+' · '+subtotal+' + '+entry.points+' = '+next));
+                        subtotal = next;
+                    }
+                    breakdown.append(points.childElementCount ? points : html('p',labels.noPoints),
+                        html('p',labels.scoreTotal+' · min('+local.localRawScore+', 100) = '+local.score));
+                    reviewDetails.append(breakdown);
+                }
+                if(result?.check?.outcome && result.check.outcome!=='success') {
+                    const pending=document.createElement('p');pending.className='note';
+                    pending.textContent=labels.outcomes[result.check.outcome]||labels.incomplete;
+                    reviewDetails.append(pending);
+                }
+                if (result?.check) {
+                    const provenance = document.createElement('p'); provenance.className = 'note';provenance.dataset.expert='true';provenance.hidden=!expert;
+                    const date = value => value == null ? labels.unavailable : new Date(value).toLocaleString();
+                    provenance.textContent = (labels.origins[result.check.origin] || labels.unavailable) + ' · ' + (labels.outcomes[result.check.outcome] || labels.unavailable) + ' · ' + labels.attempted + ': ' + date(result.check.attemptedAt) + ' · ' + labels.observed + ': ' + date(result.check.observedAt);
+                    reviewDetails.append(provenance);
+                }
+                if (result?.auditSaved === false) {
+                    const warning = html('p',labels.auditFailed); warning.className = 'error'; reviewDetails.append(warning);
+                }
+                const explanation = html('p',labels.explanation);
+                explanation.dataset.expert = 'true'; explanation.hidden = !expert;
+                reviewDetails.append(explanation);
+                buttonLabel = mode === 'approval' ? labels.requestApproval : mode === 'allow' ? labels.open : labels.proceed;
+                proceed.classList.toggle('warning',dangerous);
+                if (!opening) proceed.textContent = buttonLabel;
+                proceed.hidden = mode === 'block' || awaitingHandoff || stopProceed;
+                if (proceed.hidden) proceed.remove();
+                else if (!proceed.isConnected) footer.append(proceed);
+                const controls = [...root.querySelectorAll('[data-review-focus]')];
+                for (const control of controls) if (open.has(control.dataset.reviewFocus)) control.parentElement.open = true;
+                if (focus) (controls.find(control=>control.dataset.reviewFocus === focus) || view).focus();
+                if (proceedFocused && proceed.hidden) cancel.focus();
+                view.hidden = false;
             }
-            if(result?.check?.outcome && result.check.outcome!=='success') {
-                const pending=document.createElement('p');pending.className='note';
-                pending.textContent=labels.outcomes[result.check.outcome]||labels.incomplete;
-                card.insertBefore(pending,note);
-            }
-            if (result?.check) {
-                const provenance = document.createElement('p'); provenance.className = 'note';provenance.dataset.expert='true';provenance.hidden=true;
-                const date = value => value == null ? labels.unavailable : new Date(value).toLocaleString();
-                provenance.textContent = (labels.origins[result.check.origin] || labels.unavailable) + ' · ' + (labels.outcomes[result.check.outcome] || labels.unavailable) + ' · ' + labels.attempted + ': ' + date(result.check.attemptedAt) + ' · ' + labels.observed + ': ' + date(result.check.observedAt);
-                card.insertBefore(provenance, note);
-            }
-            if (result && result.auditSaved === false) { const auditNotice = document.createElement('p'); auditNotice.className = 'error'; auditNotice.textContent = labels.auditFailed; card.insertBefore(auditNotice, footer); }
-            const explanation=document.createElement('p');explanation.textContent=labels.explanation;explanation.dataset.expert='true';explanation.hidden=true;card.insertBefore(explanation,footer);
-            const view=document.createElement('button');view.type='button';view.textContent=labels.expert;view.setAttribute('aria-expanded','false');let expert=false;view.addEventListener('click',()=>{expert=!expert;view.textContent=expert?labels.simple:labels.expert;view.setAttribute('aria-expanded',String(expert));for(const node of root.querySelectorAll('[data-expert]'))node.hidden=!expert;});card.append(view);
-            if (mode === 'block' || awaitingHandoff) return;
-            const proceed = document.createElement('button'); proceed.type = 'button'; proceed.className = 'primary' + (dangerous ? ' warning' : '');
-            const buttonLabel = mode === 'approval' ? labels.requestApproval : mode === 'allow' ? labels.open : labels.proceed;
-            proceed.textContent = buttonLabel;
+            const view = html('button',labels.expert);
+            view.type = 'button'; view.className = 'view-toggle'; view.hidden = true;
+            view.setAttribute('aria-expanded','false');
+            view.addEventListener('click',()=>{
+                expert = !expert; view.textContent = expert ? labels.simple : labels.expert;
+                view.setAttribute('aria-expanded',String(expert));
+                for (const node of root.querySelectorAll('[data-expert]')) node.hidden = !expert;
+            });
+            card.append(view);
+            const proceed = html('button',labels.open);
+            proceed.type = 'button'; proceed.className = 'primary'; proceed.hidden = true;
             proceed.addEventListener('click', async () => {
-                if (opening || !panel.isConnected) return;
-                if (!link.isConnected || link.href !== url) { close('destination_changed'); return; }
+                if (opening || proceed.hidden || !currentContext()) return;
                 opening = true; cancel.disabled = true; proceed.disabled = true; proceed.setAttribute('aria-busy', 'true'); proceed.textContent = labels.opening; error.textContent = '';
                 // Disabled buttons can lose focus before the asynchronous handoff finishes.
                 card.focus();
@@ -391,11 +496,13 @@ async function injectTimeOfClickProtection(tabId, filteredUrls, messageId = null
                         }
                     }
                     if (opened?.code === 'APPROVAL_NOT_CONFIGURED') {
-                        error.textContent=labels.approvalMissing;opening=false;cancel.disabled=false;proceed.hidden=true;cancel.focus();return;
+                        error.textContent=labels.approvalMissing;opening=false;cancel.disabled=false;stopProceed=true;proceed.hidden=true;cancel.focus();return;
                     }
                     if (['LINK_POLICY_BLOCKED','POLICY_INVALID'].includes(opened?.code)) {
-                        showDecision('block',opened.protection || {reason:opened.code==='POLICY_INVALID'?'policy_invalid':'context_changed'});
-                        opening=false;cancel.disabled=false;proceed.hidden=true;cancel.focus();return;
+                        forcedProtection = opened.protection || {mode:'block',reason:opened.code==='POLICY_INVALID'?'policy_invalid':'context_changed'};
+                        showDecision('block',forcedProtection);
+                        announceReview();
+                        opening=false;cancel.disabled=false;stopProceed=true;proceed.hidden=true;cancel.focus();return;
                     }
                     if (opened?.code === 'LINK_HANDOFF_PENDING') {
                         error.textContent=labels.handoffPending;opening=false;awaitingHandoff=true;cancel.disabled=false;
@@ -403,7 +510,7 @@ async function injectTimeOfClickProtection(tabId, filteredUrls, messageId = null
                     }
                     if (['LINK_PREFLIGHT_TIMEOUT','LINK_CONTEXT_CHANGED','MESSAGE_CONTEXT_CHANGED','APPROVAL_CHANGED','LINK_CHECK_REQUIRED'].includes(opened?.code)) {
                         error.textContent=opened.code==='LINK_PREFLIGHT_TIMEOUT'?labels.preflightTimeout:labels.approvalExpired;
-                        opening=false;cancel.disabled=false;
+                        opening=false;cancel.disabled=false;stopProceed=true;
                         proceed.hidden=true;cancel.focus();return;
                     }
                     if (opened && opened.success) { close('opened'); return; }
@@ -411,7 +518,52 @@ async function injectTimeOfClickProtection(tabId, filteredUrls, messageId = null
                 opening = false; cancel.disabled = false; proceed.disabled = false; proceed.removeAttribute('aria-busy'); proceed.textContent = buttonLabel; error.textContent = labels.failed;
                 if (!root.activeElement || root.activeElement === card) proceed.focus();
             });
-            footer.appendChild(proceed); cancel.focus();
+            async function refreshReview() {
+                if (!currentContext()) return;
+                const wasFinal = finalReview;
+                const state = await browser.runtime.sendMessage({action:'getLinkInteractionStatus',...request,revision}).catch(()=>null);
+                if (!currentContext()) return;
+                if (state?.contextChanged) { close('context_closed'); return; }
+                if (!opening && wasFinal === finalReview && state?.success) {
+                    if (finalReview && state.revision !== undefined) revision = state.revision;
+                    if (finalReview && state.review) renderResult(state.review);
+                    else if (state.progress && lastProgress !== state.progress.version) {
+                        lastProgress = state.progress.version;
+                        if (deferDialog && state.progress.pending) showCompact();
+                        renderScans(state.progress,true);
+                    }
+                }
+                if (wasFinal === finalReview && (!finalReview || state?.success || opening)) {
+                    progressTimer = document.defaultView.setTimeout(refreshReview,finalReview ? 2500 : 500);
+                }
+            }
+            checking = true;
+            progressTimer = document.defaultView.setTimeout(refreshReview,250);
+            let checked;
+            try { checked = await browser.runtime.sendMessage({action:'checkLinkState',...request,userAction:true}); }
+            catch (_) { checked = {status:'ERROR'}; }
+            if (!currentContext()) return;
+            finalReview = true;
+            document.defaultView.clearTimeout(progressTimer);
+            if (deferDialog && checked?.autoOpen) {
+                opening = true; cancel.disabled = true;
+                const automatic = await browser.runtime.sendMessage({action:'openCheckedLink',...request,automatic:true}).catch(()=>null);
+                if (automatic?.success) { close('opened'); return; }
+                opening = false; cancel.disabled = false;
+                if (!currentContext()) return;
+                if (automatic?.code === 'LINK_HANDOFF_PENDING') {
+                    awaitingHandoff = true;
+                    error.textContent = labels.handoffPending;
+                }
+                forcedProtection = automatic?.protection;
+                const latest = await browser.runtime.sendMessage({action:'getLinkInteractionStatus',...request}).catch(()=>null);
+                if (!currentContext()) return;
+                if (latest?.review) checked = {...latest.review,revision:latest.revision};
+            }
+            revision = checked?.revision;
+            if (deferDialog) showDialog();
+            renderResult(checked);
+            if (Array.isArray(checked?.scans)) progressTimer = document.defaultView.setTimeout(refreshReview,2500);
         }
         document.addEventListener('click', onClick, true);
         document.addEventListener('auxclick', onClick, true);

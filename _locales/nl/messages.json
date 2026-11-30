@@ -1,4 +1,8 @@
 {
+  "authNoTrustedResult": { "message": "Geen resultaat van een vertrouwde bron" },
+  "linkAuditUnlimitedEntries": { "message": "Onbeperkt aantal vermeldingen" },
+  "linkAuditUnlimitedDays": { "message": "Onbeperkte bewaartermijn" },
+  "linkPreviousFinding": { "message": "Eerdere bevinding" },
   "protectionSeverity_low": { "message": "Laag risico" },
   "protectionSeverity_unknown": { "message": "Onbekend risico" },
   "protectionSeverity_caution": { "message": "Verhoogd risico" },
@@ -12,8 +16,8 @@
   "linkAutoOpenBelow": { "message": "Open direct onder deze score" },
   "linkOpeningOptionsHelp": { "message": "Laat de score leeg om het linkvenster altijd te tonen." },
   "linkAuditRetentionTitle": { "message": "Bewaartermijn van het linklogboek" },
-  "linkAuditLimit": { "message": "Maximumaantal items (leeg = onbeperkt)" },
-  "linkAuditDays": { "message": "Bewaardagen (leeg = onbeperkt)" },
+  "linkAuditLimit": { "message": "Maximumaantal items" },
+  "linkAuditDays": { "message": "Bewaardagen" },
   "protectionManagedColors": { "message": "Je organisatie bepaalt de kleuren voor de risiconiveaus." },
   "linkOpenedAutomatically": { "message": "Automatisch geopend" },
   "providerSwitchHelp": {

@@ -510,6 +510,7 @@ const ThundyAnalysis = (() => {
             card.append(panel);
         }
         if(data.hybridReportsTruncated)card.append(n('p',t('analysisTruncated'),'warning'));
+        style.textContent += '.attachment-risk{display:inline-block;border-inline-start:var(--risk-width,4px) solid var(--risk-accent);padding-inline:.35em;font-size:.875em}@media(forced-colors:active){.attachment-risk{border-color:CanvasText}}';
         style.textContent+='.hybrid-expert{margin:12px 0;padding:12px;border:1px solid var(--card-border,#cbd5e1);border-radius:8px}.hybrid-expert details{margin:10px 0}.hybrid-expert dl{margin:8px 0}.hybrid-expert dt{font-weight:600}.hybrid-expert dd{margin:0 0 6px 12px;white-space:pre-wrap;overflow-wrap:anywhere}';
         if (inactive.childElementCount) { const other = details('other',t('analysisOtherServices')); other.append(inactive); card.append(other); }
         const refs = Object.keys(data.resourceLabels || {}).filter(ref => /^attachment:[0-9]+(?:\.[0-9]+)*$/.test(ref) || /^link:[0-9]{1,6}$/.test(ref));
@@ -569,6 +570,17 @@ const ThundyAnalysis = (() => {
                 item.dataset.resource = resource;
                 item.append(n('strong',resourceName({resource})));
                 const attachment = resource.startsWith('attachment:');
+                const risk = attachment ? data.attachmentRisk?.[resource] : null;
+                if (risk && ['low','unknown','caution','high','critical'].includes(risk.severity) && /^#[a-f0-9]{6}$/i.test(risk.color)) {
+                    const badge = n('span','','attachment-risk');
+                    badge.dataset.severity = risk.severity;
+                    badge.style.setProperty('--risk-accent',risk.color);
+                    if ([4,6,9,12].includes(risk.width)) badge.style.setProperty('--risk-width',risk.width+'px');
+                    const symbol = n('span',['○','?','△','▲','!'].includes(risk.symbol) ? risk.symbol : '');
+                    symbol.setAttribute('aria-hidden','true');
+                    badge.append(symbol,' ',t('protectionSeverity_'+risk.severity));
+                    item.append(' ',badge);
+                }
                 const findings = (rowsByResource.get(resource) || []).slice().sort((a,b) =>
                     rank(b) - rank(a) || (b.findingAt || b.observedAt || 0) - (a.findingAt || a.observedAt || 0));
                 if (!simple) item.append(n('div',t(attachment ? 'analysisResourceLocal' : 'analysisResourceTarget'),'muted'));
@@ -744,9 +756,13 @@ const ThundyAnalysis = (() => {
         breakdown.append(n('p',t('riskScoreFormula'),'muted'));
         const contributions = Array.isArray(data.local?.localContributions) ? data.local.localContributions : [];
         if (contributions.length) {
-            const list = n('ul','');
+            const list = n('ol','');
+            let subtotal = 0;
             for (const entry of contributions.slice(0,20)) {
-                if (Number.isSafeInteger(entry?.points) && typeof entry.label === 'string') list.append(n('li','+'+entry.points+' · '+entry.label));
+                if (!Number.isSafeInteger(entry?.points) || typeof entry.label !== 'string') continue;
+                const next = subtotal + entry.points;
+                list.append(n('li',entry.label+' · '+subtotal+' + '+entry.points+' = '+next));
+                subtotal = next;
             }
             if (list.children.length) breakdown.append(list);
         } else breakdown.append(n('p',t(Number.isFinite(data.local?.localRawScore) ? 'riskScoreNoPoints' : 'auditUnavailable')));
@@ -808,6 +824,42 @@ const ThundyAnalysis = (() => {
         overview.append(n('p',t('analysisScoreExplanation'),'muted'));
         if(conflicting){overview.append(n('p',t('analysisConflict'),'warning'));card.prepend(n('p',t('analysisConflict'),'warning'));}
         card.append(n('p',t('analysisScoreExplanation'),'muted'),n('p',t('analysisExportSensitive'),'muted'));
+        const authentication = data.local?.authentication;
+        if (authentication) {
+            const authenticationDetails = details('mail-authentication','Authentication-Results · RFC 8601');
+            const rows = n('dl','');
+            for (const method of ['spf','dkim','dmarc','arc']) {
+                const values = authentication.trusted ? (authentication.results?.[method] || []) : [];
+                rows.append(n('dt',method.toUpperCase()),n('dd',values.length ? values.join(' / ') :
+                    t(authentication.trusted ? 'auditUnavailable' : 'authNoTrustedResult')));
+            }
+            authenticationDetails.append(rows);
+            card.append(authenticationDetails);
+        }
+        const techniques = details('attack-techniques','MITRE ATT&CK · Hybrid Analysis');
+        const techniqueList = n('ul','');
+        for (const [ref,report] of Object.entries(data.hybridReports || {})) {
+            if (!Object.hasOwn(data.resourceLabels || {},ref)) continue;
+            const seen = new Set();
+            for (const row of report.sections?.find(section=>section.id === 'mitre')?.rows || []) {
+                const id = row.find(field=>field.key === 'attck_id')?.value;
+                if (!/^T[0-9]{4}(?:\.[0-9]{3})?$/.test(id) || seen.has(id)) continue;
+                seen.add(id);
+                const info = row.filter(field=>['tactic','technique'].includes(field.key)).map(field=>field.value);
+                const entry = n('li',[resourceName({resource:ref}),id,...info].join(' · '));
+                const reference = n('button',id+' · MITRE ATT&CK'); reference.type = 'button';
+                reference.dataset.focusKey = 'attack:'+ref+':'+id;
+                reference.addEventListener('click',()=>browser.runtime.sendMessage({action:'openAttackReference',technique:id}).catch(()=>{}));
+                entry.append(' ',reference);
+                techniqueList.append(entry);
+                if (techniqueList.children.length >= 50) break;
+            }
+            if (techniqueList.children.length >= 50) break;
+        }
+        if (techniqueList.children.length) {
+            techniques.append(techniqueList);
+            card.append(techniques);
+        }
         const expertReasons = [...new Set([...archivedReasons,...allReasons])].slice(0,20);
         if (expertReasons.length) {
             const list=n('ul','');
@@ -925,7 +977,8 @@ const ThundyAnalysis = (() => {
     function labels(get) {
         const keys = ['providerMalicious','providerSuspicious','providerNoDetection','providerUnknown','urlscanReportLink','analysisRunningHeading','analysisLocalNoFinding','analysisLinksGroup','analysisAttachmentsGroup','auditUnavailable','auditDecisionScore','attachmentSaveWithThundy','attachmentSaveRequested','attachmentOpenWithThundy','attachmentOpenRequested','attachmentOpenFailed','attachmentFailed','attachmentReadFailed','attachmentContextChanged','analysisOverviewOpenReport','analysisOverviewOpenFinding','analysisLocalOnly','analysisProviderFindingsCount','analysisProviderPendingCount','analysisProviderErrorsCount','hybridReportOpen','hybridReportUnavailable','hybridReportTechnical','hybridReportExplanation','localScoreMessage','apiDebugOpen','apiDebugFailureHint',...['snapshot_invalid','snapshot_collision','snapshot_count','snapshot_bytes','storage_failed'].map(reason=>'analysisPersistence_'+reason),'analysisQuotaReset','analysisRetryAt','analysisLocalBackoff','hybridExpertEmpty','hybridExpertTitle','hybridExpertScope','hybridExpertMissing','hybridExpertYes','hybridExpertNo','hybridExpert_identity','hybridExpert_assessment','hybridExpert_scanners','hybridExpert_antivirus','hybridExpert_reports','hybridExpert_counts','hybridExpert_signatures','hybridExpert_mitre','hybridExpert_network','hybridExpert_processes','hybridExpert_extracted','hybridExpert_certificates','assessmentCompletion','assessmentCompletion_pending','assessmentCompletion_complete','assessmentCompletion_unknown','assessmentCompletion_failed','assessmentConflict','assessmentSignals','assessmentJob',...['verdict','scanner','threat_score','multiscan_result','threat_level','whitelist','overall','urlscan','engines','brand','report'].map(c=>'assessmentSignal_'+c),'scanCoverage','scanCoverageAttachments','scanCoverageLinks','scanCoverage_read_failed','scanCoverage_size_limit','scanCoverage_resource_limit','scanCoverage_inventory_incomplete','scanFailure_source_capacity','scanFailure_cancelled','scanFailure_timeout','scanFailure_scan_failed','scanActions','scanStart','scanRepeat','scanRefresh','scanRunning','scanProgress','scanMigrationNotice','scanState_idle','scanState_queued','scanState_running','scanState_completed','scanState_pending','scanState_incomplete','scanState_failed','scanState_blocked','scanState_deferred','bannerOpenOptions','auditLocalScore','analysisProviderConfigured','analysisProviderNoKey','analysisSimple','analysisExpert','analysisSimpleDocumentationIncomplete','analysisSimpleNone','analysisSimpleCaution','analysisSimpleDanger','analysisSimpleIncomplete','analysisSimpleBasis','analysisScoreExplanation','analysisApprovalRequired','analysisContinueWarning','analysisConflict','analysisExportSensitive','analysisModeResponses','analysisModeResponsesFailed','analysisCurrentAvailability','analysisStoredDataIncomplete','analysisCurrentFindWarning','analysisHistoryPages','analysisHistoryEntries','analysisHistoryFlagged','analysisHistoryFindWarning','auditPrevious','auditNext','analysisReportArchiveBlocked','analysisHistoryTitle','analysisHistoryWarning','analysisPersistenceFailed','analysisResources','analysisResourceLocal','analysisResourceTarget','analysisResourceNoExternal','analysisModeUnknown','analysisModeRunning','analysisModeSubmitted','analysisModeIncomplete','analysisModePartial','analysisModeFailed','analysisModeResults','analysisResourceMessage','analysisResourceAttachment','analysisResourceLink','analysisResourceUnknown','analysisTruncated','analysisUnavailable','analysisTitle','analysisUnknown','analysisTimeUnknown','analysisMixed','analysisExternal','analysisLocal','analysisLocalChecked','analysisLocalIncomplete','analysisLocalUnavailable','analysisLocalPending','analysisObserved','analysisFindingObserved','analysisAttempted','analysisPartial','analysisOtherServices','analysisLimit'];
         keys.push('transferReview','transferAccepted','transferFailed','transferSend','transferVisibility','sourceSessionOnly','linkCancel','uploadSentUnassigned','errorHostPermissionMissing','analysisContextChanged','scanCoverage_size_limit');
-        keys.push('analysisCompactDetails','analysisDetectionGrouping','riskScoreFormula','riskScoreNoPoints','riskScoreTotal',
+        keys.push('authNoTrustedResult','analysisCompactDetails','analysisDetectionGrouping','riskScoreFormula','riskScoreNoPoints','riskScoreTotal',
+            ...['low','unknown','caution','high','critical'].map(level=>'protectionSeverity_'+level),
             ...['family','category','brand','signature'].map(kind => 'detectionKind_'+kind),
             ...['malware','virus','trojan','ransomware','worm','spyware','adware','backdoor','downloader','dropper','infostealer','rootkit','phishing','scam','fraudulent_shop','phishing_shop'].map(category=>'detectionCategory_'+category));
         for (const [prefix, values] of [['Scope',scopes],['State',states],['Source',['remote','cache','stored','attempt']],['Verdict',verdicts],['Reason',['unconfigured','disabled','provider_disabled','permission','authorization','policy','on_action','unrecorded','manual','sender','links_disabled','transfer_approval','no_resources','quota','running','provider_error']]]) for (const value of values) keys.push('analysis'+prefix+'_'+value);

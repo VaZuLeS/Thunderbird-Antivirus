@@ -5,7 +5,7 @@
   "description": "__MSG_extensionDescription__",
   "default_locale": "en",
   "author": "Jan Bludau",
-  "version": "1.26.3",
+  "version": "1.26.4",
   "homepage_url": "https://vazules.github.io/Thunderbird-Antivirus/",
   "browser_specific_settings": {
     "gecko": {
@@ -69,6 +69,7 @@
       "incident_reporting.js",
       "security.js",
       "api_diagnostics.js",
+      "audit.js",
       "link_audit.js",
       "security_links.js",
       "scan_jobs.js",

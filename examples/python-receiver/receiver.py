@@ -99,6 +99,10 @@ def queue_settings(config, path):
     return path.parent / storage["database"], limit, retention
 
 
+def utc_timestamp(value):
+    return datetime.fromtimestamp(value, timezone.utc).isoformat() if value is not None else None
+
+
 class Queue:
     def __init__(self, path, limit, retention_days):
         self.path = path
@@ -236,6 +240,30 @@ class Queue:
             conn.execute("UPDATE outbound_events SET failed_at=NULL, next_at=?, attempts=0 WHERE id=?", (now, identifier))
             return "queued"
 
+    def event_status(self, identifier, now=None):
+        now = int(time.time()) if now is None else now
+        with closing(self.connect()) as conn:
+            row = conn.execute("""SELECT id, received_at, next_at, attempts, sent_at, failed_at, payload_until,
+                payload IS NOT NULL AS has_payload FROM outbound_events WHERE id=?""", (identifier,)).fetchone()
+        if row is None:
+            return None
+        if row["sent_at"] is not None:
+            state = "smtp_accepted"
+        elif row["failed_at"] is not None:
+            state = "failed"
+        elif row["attempts"]:
+            state = "retry_scheduled"
+        else:
+            state = "pending"
+        can_retry = state == "failed" and row["has_payload"] and row["payload_until"] > now
+        return {
+            "id": row["id"], "state": state, "received_at": utc_timestamp(row["received_at"]),
+            "failed_attempts": row["attempts"], "smtp_accepted_at": utc_timestamp(row["sent_at"]),
+            "failed_at": utc_timestamp(row["failed_at"]),
+            "next_attempt_at": utc_timestamp(row["next_at"]) if state in ("pending", "retry_scheduled") else None,
+            "retry_available_until": utc_timestamp(row["payload_until"]) if can_retry else None,
+        }
+
     def status(self, now=None):
         now = int(time.time()) if now is None else now
         with closing(self.connect()) as conn:
@@ -247,13 +275,11 @@ class Queue:
                 WHERE failed_at IS NOT NULL AND payload IS NOT NULL AND payload_until>?
                 ORDER BY failed_at DESC, id""", (now,)).fetchall()
             relay = conn.execute("SELECT resume_at, problem FROM relay_state").fetchone()
-        def utc(value):
-            return datetime.fromtimestamp(value, timezone.utc).isoformat() if value is not None else None
-        return {"pending": pending, "pending_with_errors": retries, "oldest_pending_at": utc(oldest),
-                "smtp_accepted": sent, "last_smtp_accepted_at": utc(latest), "failed": failed,
-                "recoverable": [{"id": row["id"], "error": row["last_error"], "available_until": utc(row["payload_until"])}
+        return {"pending": pending, "pending_with_errors": retries, "oldest_pending_at": utc_timestamp(oldest),
+                "smtp_accepted": sent, "last_smtp_accepted_at": utc_timestamp(latest), "failed": failed,
+                "recoverable": [{"id": row["id"], "error": row["last_error"], "available_until": utc_timestamp(row["payload_until"])}
                                 for row in recoverable],
-                "relay_problem": relay["problem"] if relay else None, "relay_retry_at": utc(relay["resume_at"]) if relay else None}
+                "relay_problem": relay["problem"] if relay else None, "relay_retry_at": utc_timestamp(relay["resume_at"]) if relay else None}
 
 
 def send_mail(relay, message):
@@ -387,15 +413,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", nargs="?", choices=("serve", "status", "token", "retry", "groups"), default="serve")
     parser.add_argument("--config", type=Path, default=Path("receiver.toml"))
-    parser.add_argument("--event-id")
+    parser.add_argument("--event-id", help="look up one UUID with status or requeue it with retry")
     parser.add_argument("--by", choices=tuple(DETECTION_KINDS))
     parser.add_argument("--limit", type=int)
     args = parser.parse_args()
-    if args.command == "retry":
+    if args.command == "retry" and args.event_id is None:
+        parser.error("retry requires --event-id with a valid UUID")
+    if args.event_id is not None:
+        if args.command not in ("status", "retry"):
+            parser.error("--event-id is only valid with status or retry")
         if not matches(UUID, args.event_id):
-            parser.error("retry requires --event-id with a valid UUID")
-    elif args.event_id is not None:
-        parser.error("--event-id is only valid with retry")
+            parser.error("--event-id must be a valid UUID")
     if args.command == "groups":
         if args.limit is not None and not 1 <= args.limit <= 500:
             parser.error("groups requires --limit between 1 and 500")
@@ -416,8 +444,14 @@ def main():
     except (OSError, ValueError, sqlite3.Error, KeyError, TypeError) as error:
         parser.exit(2, f"Konfiguration oder Datenspeicher konnte nicht geöffnet werden ({type(error).__name__}).\n")
     if args.command == "status":
-        queue.prune(int(time.time()))
-        print(json.dumps(queue.status(), indent=2))
+        if args.event_id is None:
+            queue.prune(int(time.time()))
+            result = queue.status()
+        else:
+            result = queue.event_status(args.event_id.lower())
+            if result is None:
+                parser.exit(1, "Event not found.\n")
+        print(json.dumps(result, indent=2))
     elif args.command == "groups":
         kind = args.by or "family"
         queue.prune(int(time.time()))

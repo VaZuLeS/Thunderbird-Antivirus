@@ -1,4 +1,8 @@
 {
+  "authNoTrustedResult": { "message": "Chybí důvěryhodný výsledek" },
+  "linkAuditUnlimitedEntries": { "message": "Neomezený počet záznamů" },
+  "linkAuditUnlimitedDays": { "message": "Neomezená doba uchování" },
+  "linkPreviousFinding": { "message": "Dřívější nález" },
   "protectionSeverity_low": { "message": "Nízké riziko" },
   "protectionSeverity_unknown": { "message": "Neznámé riziko" },
   "protectionSeverity_caution": { "message": "Zvýšené riziko" },
@@ -12,8 +16,8 @@
   "linkAutoOpenBelow": { "message": "Otevřít přímo pod tímto skóre" },
   "linkOpeningOptionsHelp": { "message": "Prázdná hodnota vždy zobrazí dialog odkazu." },
   "linkAuditRetentionTitle": { "message": "Uchovávání protokolu odkazů" },
-  "linkAuditLimit": { "message": "Maximální počet záznamů (prázdné = bez omezení)" },
-  "linkAuditDays": { "message": "Doba uchování ve dnech (prázdné = bez omezení)" },
+  "linkAuditLimit": { "message": "Maximální počet záznamů" },
+  "linkAuditDays": { "message": "Doba uchování ve dnech" },
   "protectionManagedColors": { "message": "Barvy stupňů rizika určuje vaše organizace." },
   "linkOpenedAutomatically": { "message": "Otevřeno automaticky" },
   "providerSwitchHelp": {

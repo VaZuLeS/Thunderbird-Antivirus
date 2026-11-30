@@ -1,4 +1,8 @@
 {
+  "authNoTrustedResult": { "message": "Ebda riżultat minn sors affidabbli" },
+  "linkAuditUnlimitedEntries": { "message": "Għadd bla limitu ta’ entrati" },
+  "linkAuditUnlimitedDays": { "message": "Perjodu ta’ żamma bla limitu" },
+  "linkPreviousFinding": { "message": "Sejba preċedenti" },
   "protectionSeverity_low": { "message": "Riskju baxx" },
   "protectionSeverity_unknown": { "message": "Riskju mhux magħruf" },
   "protectionSeverity_caution": { "message": "Riskju elevat" },
@@ -12,8 +16,8 @@
   "linkAutoOpenBelow": { "message": "Iftaħ direttament taħt dan il-punteġġ" },
   "linkOpeningOptionsHelp": { "message": "Ħalli l-punteġġ vojt biex dejjem jintwera d-djalogu tal-link." },
   "linkAuditRetentionTitle": { "message": "Żamma tar-reġistru tal-links" },
-  "linkAuditLimit": { "message": "Numru massimu ta’ entrati (vojt = bla limitu)" },
-  "linkAuditDays": { "message": "Jiem ta’ żamma (vojt = bla limitu)" },
+  "linkAuditLimit": { "message": "Numru massimu ta’ entrati" },
+  "linkAuditDays": { "message": "Jiem ta’ żamma" },
   "protectionManagedColors": { "message": "L-organizzazzjoni tiegħek tistabbilixxi l-kuluri tal-livelli tar-riskju." },
   "linkOpenedAutomatically": { "message": "Infetaħ awtomatikament" },
   "providerSwitchHelp": {

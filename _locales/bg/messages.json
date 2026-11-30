@@ -1,4 +1,8 @@
 {
+  "authNoTrustedResult": { "message": "Няма надежден резултат" },
+  "linkAuditUnlimitedEntries": { "message": "Неограничен брой записи" },
+  "linkAuditUnlimitedDays": { "message": "Неограничен срок на съхранение" },
+  "linkPreviousFinding": { "message": "Предишен резултат" },
   "protectionSeverity_low": { "message": "Нисък риск" },
   "protectionSeverity_unknown": { "message": "Неизвестен риск" },
   "protectionSeverity_caution": { "message": "Повишен риск" },
@@ -12,8 +16,8 @@
   "linkAutoOpenBelow": { "message": "Директно отваряне под този резултат" },
   "linkOpeningOptionsHelp": { "message": "Оставете резултата празен, за да се показва винаги прозорецът за връзки." },
   "linkAuditRetentionTitle": { "message": "Съхранение на журнала за връзки" },
-  "linkAuditLimit": { "message": "Максимален брой записи (празно = без ограничение)" },
-  "linkAuditDays": { "message": "Дни за съхранение (празно = без ограничение)" },
+  "linkAuditLimit": { "message": "Максимален брой записи" },
+  "linkAuditDays": { "message": "Дни за съхранение" },
   "protectionManagedColors": { "message": "Организацията определя цветовете за степен на риск." },
   "linkOpenedAutomatically": { "message": "Отворено автоматично" },
   "providerSwitchHelp": {

@@ -1,4 +1,8 @@
 {
+  "authNoTrustedResult": { "message": "Nessun risultato da una fonte attendibile" },
+  "linkAuditUnlimitedEntries": { "message": "Numero di voci illimitato" },
+  "linkAuditUnlimitedDays": { "message": "Periodo di conservazione illimitato" },
+  "linkPreviousFinding": { "message": "Rilevamento precedente" },
   "protectionSeverity_low": { "message": "Rischio basso" },
   "protectionSeverity_unknown": { "message": "Rischio sconosciuto" },
   "protectionSeverity_caution": { "message": "Rischio significativo" },
@@ -12,8 +16,8 @@
   "linkAutoOpenBelow": { "message": "Apri direttamente sotto questo punteggio" },
   "linkOpeningOptionsHelp": { "message": "Lascia vuoto il punteggio per mostrare sempre la finestra del collegamento." },
   "linkAuditRetentionTitle": { "message": "Conservazione del registro dei collegamenti" },
-  "linkAuditLimit": { "message": "Numero massimo di voci (vuoto = illimitato)" },
-  "linkAuditDays": { "message": "Giorni di conservazione (vuoto = illimitati)" },
+  "linkAuditLimit": { "message": "Numero massimo di voci" },
+  "linkAuditDays": { "message": "Giorni di conservazione" },
   "protectionManagedColors": { "message": "La tua organizzazione imposta i colori dei livelli di rischio." },
   "linkOpenedAutomatically": { "message": "Aperto automaticamente" },
   "providerSwitchHelp": {

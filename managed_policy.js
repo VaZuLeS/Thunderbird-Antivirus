@@ -1,11 +1,13 @@
 /* Read-only Thunderbird enterprise policy. The platform caches it until restart. */
 const ThundySeverity = (() => {
-    const colors = Object.freeze({low:'#24764a',unknown:'#a15b12',caution:'#b24c0d',high:'#bf2c36',critical:'#a30e29'});
+    const colors = Object.freeze({low:'#24764a',unknown:'#856327',caution:'#b24c0d',high:'#bf2c36',critical:'#a30e29'});
+    const symbols = Object.freeze({low:'○',unknown:'?',caution:'△',high:'▲',critical:'!'});
+    const widths = Object.freeze({low:4,unknown:4,caution:6,high:9,critical:12});
     function presentation({mode,score,malicious,incomplete}, palette) {
         const severity = malicious || mode === 'block' || score >= 80 ? 'critical' :
             score >= 50 ? 'high' : score >= 25 || mode === 'approval' ? 'caution' :
                 incomplete || !Number.isFinite(score) ? 'unknown' : mode === 'warn' ? 'caution' : 'low';
-        return {severity,color:palette?.[severity] || colors[severity]};
+        return {severity,color:palette?.[severity] || colors[severity],symbol:symbols[severity],width:widths[severity]};
     }
     return {colors,presentation};
 })();
@@ -26,8 +28,14 @@ const ThundyManagedPolicy = (() => {
         return Object.values(result).every(limit=>limit === null || Number.isSafeInteger(limit) && limit >= 1) ? result : invalid;
     }
     function palette(value) {
-        if (!only(value,Object.keys(ThundySeverity.colors)) || !Object.values(value).every(color=>typeof color === 'string' && /^#[a-f0-9]{6}$/i.test(color))) return invalid;
-        return {...value};
+        if (!object(value)) return invalid;
+        const result = {};
+        for (const [level,color] of Object.entries(value)) {
+            if (Object.hasOwn(ThundySeverity.colors,level) && typeof color === 'string' && /^#[a-f0-9]{6}$/i.test(color)) {
+                result[level] = color;
+            } else result.invalid = true;
+        }
+        return result;
     }
     function rule(value, threshold, link = false) {
         const openingKeys = link ? ['waitForResults','autoOpenBelow'] : [];

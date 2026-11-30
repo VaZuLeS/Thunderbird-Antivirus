@@ -279,6 +279,7 @@ async function getMessageAnalysisContext(message, tabId = null, inventory = {}) 
                     const hybridReports = {};
                     const urlscanReports = {};
                     const resourceDetections = {};
+                    const attachmentRisk = {};
                     let hybridReportsTruncated=false,hybridReportBudget=500000;
                     try {
                         const original = await getFromStore(await getSharedDB(), 'hybridanalysis', key,messageReportOptions(message,{includeHistory:true})), saved = original ? ThundyAnalysis.resources(original) : null;
@@ -300,6 +301,13 @@ async function getMessageAnalysisContext(message, tabId = null, inventory = {}) 
                             ];
                             const reported = evidence.filter(row => row.detections?.length).map(({provider,detections})=>({provider,detections}));
                             if (reported.length && ThundyAnalysis.validResource(ref)) resourceDetections[ref] = reported;
+                            if (!item.url && ThundyAnalysis.validResource(ref) && typeof ThundyAttachmentDownload !== 'undefined' &&
+                                typeof ThundySeverity !== 'undefined') {
+                                const evidence = ThundyAttachmentDownload.evidence(item,verifiedHashes.get(String(item.partName)),true);
+                                attachmentRisk[ref] = ThundySeverity.presentation({
+                                    score:evidence.score,malicious:evidence.malicious,incomplete:evidence.state !== 'complete'
+                                },security?.managed?.severityColors);
+                            }
                             if(displayPreferences.hybridDetails&&item.report&&ThundyAnalysis.validResource(ref)){
                                 const details={...ThundyProviderResults.hybridDetails(item.report,item.hybrid_sha256||null),observedAt:Number.isFinite(Date.parse(item.report_fetched_at))?Date.parse(item.report_fetched_at):null};
                                 const size=JSON.stringify(details).length;
@@ -320,7 +328,14 @@ async function getMessageAnalysisContext(message, tabId = null, inventory = {}) 
                         sourceHistory = ThundyAnalysis.history({...saved,attachments:(saved?.attachments || []).filter(item => !current.attachments.includes(item)),
                             links:(saved?.links || []).filter(item => !currentLinks.has(canonicalHttpUrl(item.url)))},snapshotId,unbound);
                     } catch (_) { /* retain known live metadata */ }
-                    for (const [partName,name] of currentParts) if (ThundyAnalysis.validResource('attachment:' + partName)) resourceLabels['attachment:' + partName] = clean(name) + ' (' + partName + ')';
+                    for (const [partName,name] of currentParts) {
+                        const ref = 'attachment:' + partName;
+                        if (!ThundyAnalysis.validResource(ref)) continue;
+                        resourceLabels[ref] = clean(name) + ' (' + partName + ')';
+                        if (typeof ThundySeverity !== 'undefined') attachmentRisk[ref] ||= ThundySeverity.presentation({
+                            incomplete:true
+                        },security?.managed?.severityColors);
+                    }
                     if (!context.disposed) reportBindings = nextBindings;
                     data ||= JSON.parse(JSON.stringify(model.data));
                     const {local,rows} = data;
@@ -328,6 +343,7 @@ async function getMessageAnalysisContext(message, tabId = null, inventory = {}) 
                     const view = { ...data, displayPreferences, hybridReports, hybridReportsTruncated, urlscanReports, scanJob:context.scanJob || {state:'idle',migration:displaySettings.scanMode===undefined,manualAllowed:mayTransmitExternally()}, scanRunId:context.scanRunId || null, contextToken:context.snapshotId, protection, providerAccess, providerNames:typeof ThundyProviders !== 'undefined' ? Object.fromEntries(Object.entries(ThundyProviders.registry).map(([id,v])=>[id,v.name])) : undefined, sourceHistory, attachmentActions:typeof ThundyAttachmentDownload !== 'undefined', sourcePersistenceFailed:context.persistenceFailed, sourcePersistenceReason:context.persistenceReason || null, sourcePersistenceError:context.persistenceError || null, diagnosticRun:context.diagnosticRun||null, reportArchiveBlocked:typeof wasReportArchiveBlocked === 'function' && wasReportArchiveBlocked(key), resourceLabels, availability, diagnostics: { backoffs }, messageId: message.id };
                     view.sourceSessionOnly = context.sourceSessionOnly === true;
                     view.resourceDetections = resourceDetections;
+                    view.attachmentRisk = attachmentRisk;
                     view.transferProviders = mayTransmitExternally() ? {
                         link: [apikey_hybridanalysis && providerEnabled('hybridanalysis') && 'hybridanalysis',
                             urlscanApikey && providerEnabled('urlscan') && 'urlscan'].filter(id => id && tierAtLeast('max')),
@@ -516,6 +532,8 @@ for (const event of [browser.permissions?.onAdded,browser.permissions?.onRemoved
 
 // Listener für Änderungen an den Einstellungen (API Key)
 browser.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && ['thundySecurityV1','externalAnalysisConsent','privacyTier','disabledProviders','trustedAuthServers']
+        .some(key=>Object.hasOwn(changes,key))) invalidateLinkReviews();
   if (area === 'local') {
     if (['externalAnalysisConsent','privacyTier','disabledProviders','apikey','urlscanApikey'].some(key => changes[key])) providerTransfers.clear();
     const providerSwitchChanged = !!(changes.disabledProviders || changes.ipReputationEnabled);
@@ -1127,7 +1145,7 @@ function recordLocalCoverage(context, coverage, threat = null, assessment = thre
   if(previous?.runtimeId===assessment.runtimeId&&previous.revision>=assessment.revision)return false;
   context.model.data.local = {...coverage,source:'local',observedAt:assessment.observedAt,assessment,...(threat ? {
     score:threat.score,heuristicScore:threat.heuristicScore,riskModelVersion:threat.riskModelVersion,
-    localRawScore:threat.localRawScore,localContributions:threat.localContributions,
+    localRawScore:threat.localRawScore,localContributions:threat.localContributions,authentication:threat.authentication,
     reasons:threat.reasons.slice(0,20),heuristicReasons:threat.heuristicReasons?.slice(0,20),providerReasons:threat.providerReasons?.slice(0,20),
     archivedAttachmentReasons:threat.archivedAttachmentReasons?.slice(0,20)
   } : {})};
@@ -1980,14 +1998,24 @@ function linkScanSummary(item, evidence, live = {}) {
         const projected = answer?.assessment || (report ? ThundyProviderResults.stored(provider,item) : ThundyProviderResults.project(saved));
         const current = (answer?.status ? {CLEAN:'no_detection',MALICIOUS:'malicious',MALICIOUS_VISUAL:'malicious',SUSPICIOUS:'suspicious'}[answer.status] : null) ||
             (projected?.verdict === 'none' ? 'no_detection' : projected?.verdict) || 'unknown';
-        const completion = answer?.check?.outcome === 'success' ? 'complete' : projected?.completion ||
-            (provider === 'hybridanalysis' && item?.hybrid_verdict?.completion) || (reference ? 'pending' : 'unknown');
-        const safeReference = String((row?.source === 'archive' && row.reference) || reference || row?.reference || '');
-        const reportBound = /^[A-Za-z0-9_-]{1,128}$/.test(safeReference);
+        const check = answer?.check || (provider === 'urlscan' && item?.urlscan?.errorCode ?
+            {outcome:item.urlscan.errorCode === 'rate_limited' ? 'rate_limited' : 'failed',errorCode:item.urlscan.errorCode} : null);
+        const jobPending = provider === 'urlscan' ?
+            ThundyProviderResults.urlscanPending(item?.urlscan) || !!reference && item.urlscan.status === 'PENDING' && !item.urlscan.terminal :
+            !!reference && !report && item?.hybrid_verdict?.completion !== 'complete';
+        const completion = check?.outcome === 'success' ? 'complete' :
+            check?.outcome === 'incomplete' || check?.outcome === 'not_found' ? 'pending' :
+                check ? 'failed' : jobPending ? 'pending' : projected?.completion ||
+                    (provider === 'hybridanalysis' && item?.hybrid_verdict?.completion) || row?.completion || 'unknown';
+        const safeId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value) ? value : null;
+        const safeReference = safeId(row?.reference || reference);
+        const reportBound = !!safeReference;
+        const sameFinding = !row?.reference || row.reference === reference;
         return [{provider,verdict:row?.verdict || current,completion,source:row?.source || (answer?.check?.origin === 'live' ? 'live' : 'stored'),
-            observedAt:row?.observedAt ?? answer?.check?.observedAt ?? null,check:answer?.check || null,
-            reference:reportBound ? safeReference : null,
-            detections:ThundyProviderResults.projectDetections([...(row?.detections || []),...(answer?.detections || [])]),
+            observedAt:row?.observedAt ?? answer?.check?.observedAt ?? null,check,
+            reference:safeReference,job:safeId(provider === 'hybridanalysis' ? hybridLinkScanId(item) || reference : reference),
+            retained:row?.source === 'archive' || row?.verdict != null && (!sameFinding || completion !== 'complete'),
+            detections:ThundyProviderResults.projectDetections(row?.detections?.length ? row.detections : answer?.detections),
             signals:projected?.signals || [],conflicts:projected?.conflicts || [],
             report:provider === 'hybridanalysis' && /^[a-f0-9]{64}$/i.test(safeReference) && (report || row) ?
                 'https://hybrid-analysis.com/sample/'+safeReference : provider === 'urlscan' && reportBound && row ?
@@ -2003,6 +2031,10 @@ async function refreshAcceptedLinkScans(item, message, context, click) {
     const deadline = click.deadline - 1000;
     const remaining = () => Math.max(0,deadline-Date.now());
     const scoped = {...context,signal:click.signal,skipRateLimitWait:true,event:event=>context?.event?.(event)};
+    const update = (provider,result) => {
+        live[provider] = result;
+        if (!click.signal.aborted) void Promise.resolve(click.onProvider?.({...live})).catch(() => {});
+    };
     const requireDisplayedMessage = async () => {
         if (!click.signal.aborted && (await getFirstDisplayedMessage(click.tabId))?.id === message.id) return;
         throw Error('MESSAGE_CONTEXT_CHANGED');
@@ -2017,7 +2049,7 @@ async function refreshAcceptedLinkScans(item, message, context, click) {
                 const answer = await checkHybridAnalysisResult(item.hybrid_sha256,null,{
                     analysisContext:scoped,quickScanId:hybridLinkScanId(item),timeout:Math.min(remaining(),10000)
                 });
-                live.hybridanalysis = answer;
+                update('hybridanalysis',answer);
                 if (['CLEAN','MALICIOUS','SUSPICIOUS'].includes(answer.status)) {
                     if (!click.signal.aborted) await persistHybridLinkVerdict(message,item.url,answer,item);
                     return;
@@ -2042,8 +2074,8 @@ async function refreshAcceptedLinkScans(item, message, context, click) {
             const outcome = ({rate_limited:'rate_limited', invalid_key:'invalid_key', timeout:'incomplete'})[result.errorCode] ||
                 (result.errorCode==='permission_denied' ? 'permission_denied' : result.assessment?.completion === 'complete' ? 'success' : 'failed');
             const observedAt = ['CLEAN','MALICIOUS','MALICIOUS_VISUAL','SUSPICIOUS'].includes(result.status) ? Date.now() : null;
-            live.urlscan = {...result,details:null,scanUuid:uuid,check:{origin:observedAt === null ? 'none' : 'live',outcome,observedAt,
-                errorCode:result.errorCode,retryAfter:result.retryAfter,httpStatus:result.httpStatus}};
+            update('urlscan',{...result,details:null,scanUuid:uuid,check:{origin:observedAt === null ? 'none' : 'live',outcome,observedAt,
+                errorCode:result.errorCode,retryAfter:result.retryAfter,httpStatus:result.httpStatus}});
             if (!click.signal.aborted && observedAt !== null) await persistUrlscanLinkResult(message,item.url,{...result,uuid},true,uuid);
         })());
     }
@@ -2067,16 +2099,20 @@ async function handleCheckLinkState(request, sender, sendResponse, click) {
         const linkObj = Array.isArray(record?.links) ? record.links.find(item => item && sameAnalysisUrl(item.url, request.url)) : null;
         const url = canonicalHttpUrl(request.url);
 
-        const forward=sendResponse;let incompleteProvider=false, live={};
-        sendResponse=async result=>{
-            let latest = record;
+        const forward = sendResponse;
+        let live = {};
+        let revision = 0, lastProgressRevision = 0;
+        const publish = async (result, interim = false, observations = live) => {
+            const thisRevision = ++revision;
+            let latest = record, incompleteProvider = false;
+            const currentLive = {...observations};
             try { latest = await getFromStore(db, 'hybridanalysis', message.headerMessageId, reportOptions); }
             catch (_) { incompleteProvider = true; }
             const current = (Array.isArray(latest?.links) ? latest.links : []).find(item=>sameAnalysisUrl(item?.url,url));
             if (click && click.waitForResults !== undefined) {
-                if (current?.urlscan?.uuid !== linkObj?.urlscan?.uuid) delete live.urlscan;
-                if (current?.hybrid_sha256 !== linkObj?.hybrid_sha256 || hybridLinkScanId(current) !== hybridLinkScanId(linkObj)) delete live.hybridanalysis;
-                const known = Object.entries(live).filter(([,row])=>['CLEAN','MALICIOUS','MALICIOUS_VISUAL','SUSPICIOUS'].includes(row.status));
+                if (current?.urlscan?.uuid !== linkObj?.urlscan?.uuid) delete currentLive.urlscan;
+                if (current?.hybrid_sha256 !== linkObj?.hybrid_sha256 || hybridLinkScanId(current) !== hybridLinkScanId(linkObj)) delete currentLive.hybridanalysis;
+                const known = Object.entries(currentLive).filter(([,row])=>['CLEAN','MALICIOUS','MALICIOUS_VISUAL','SUSPICIOUS'].includes(row.status));
                 const chosen = known.find(([,row])=>['MALICIOUS','MALICIOUS_VISUAL'].includes(row.status)) ||
                     known.find(([,row])=>row.status==='SUSPICIOUS') || known[0];
                 const stored = incidentLinkEvidence(latest,url,null).find(row=>row.verdict==='no_detection' && row.completion==='complete');
@@ -2089,11 +2125,11 @@ async function handleCheckLinkState(request, sender, sendResponse, click) {
             const fact=savedLinkAssessments(latest,new Set([url])).get(url) || {},rank={unknown:0,none:1,suspicious:2,malicious:3},status=({MALICIOUS:'malicious',MALICIOUS_VISUAL:'malicious',SUSPICIOUS:'suspicious',CLEAN:'none'})[result.status]||'unknown';
             if(rank[fact.verdict]>rank[status]&&['malicious','suspicious'].includes(fact.verdict))result={...result,status:fact.verdict==='malicious'?'MALICIOUS':'SUSPICIOUS',provider:fact.provider==='hybridanalysis'?'Hybrid Analysis':'urlscan.io',retainedFinding:true,check:{...result.check,origin:'stored',outcome:result.check?.outcome||'success',observedAt:fact.observedAt}};
             else if(result.status==='CLEAN'&&(incompleteProvider||typeof ThundyScans!=='undefined'&&ThundyScans.get?.(message.id)?.assessmentIncomplete))result={...result,status:'UNKNOWN',check:{...result.check,outcome:'incomplete'}};
-            const withEvidence = request.interactionId && typeof ThundyManagedPolicy !== 'undefined' &&
+            const withEvidence = !interim && request.interactionId && typeof ThundyManagedPolicy !== 'undefined' &&
                 (await ThundyManagedPolicy.read()).reporting?.details;
             if (click && url) {
                 const evidence = incidentLinkEvidence(latest,url,result);
-                const rows = linkScanSummary(current,evidence,live);
+                const rows = linkScanSummary(current,evidence,currentLive);
                 const detected = rows.find(row=>row.verdict==='malicious') || rows.find(row=>row.verdict==='suspicious');
                 const limited = rows.find(row=>row.check?.outcome === 'rate_limited');
                 const pending = rows.some(row=>row.completion === 'pending');
@@ -2104,7 +2140,12 @@ async function handleCheckLinkState(request, sender, sendResponse, click) {
                 if (limited || unfinished) result={...result,status:result.status==='CLEAN'?'UNKNOWN':result.status,
                     check:limited?.check || {...result.check,outcome:'incomplete'}};
                 const {scanUuid,details,detections,assessment,...publicResult} = result;
-                await forward({...publicResult,scans:rows,pending,attempted:rows.length>0,...(withEvidence ? {incidentEvidence:evidence} : {})});
+                const answer = {...publicResult,scans:rows,pending,attempted:rows.length>0,...(withEvidence ? {incidentEvidence:evidence} : {})};
+                if (!interim) await forward(answer);
+                else if (thisRevision > lastProgressRevision) {
+                    lastProgressRevision = thisRevision;
+                    click.onProgress?.(answer);
+                }
             } else if (withEvidence && url) {
                 const {scanUuid,...publicResult} = result;
                 await forward({...publicResult,incidentEvidence:incidentLinkEvidence(latest,url,result)});
@@ -2113,11 +2154,14 @@ async function handleCheckLinkState(request, sender, sendResponse, click) {
                 await forward(publicResult);
             }
         };
+        sendResponse = publish;
         if (click && click.waitForResults !== undefined) {
             if (click.waitForResults && linkObj) {
+                if (click.onProgress) await publish({},true);
                 const context = await getMessageAnalysisContext(message,sender?.tab?.id);
                 const analysisContext = context?.forLinks ? await context.forLinks([linkObj.url]) : context;
-                live = await refreshAcceptedLinkScans(linkObj,message,analysisContext,{...click,tabId:sender.tab.id});
+                live = await refreshAcceptedLinkScans(linkObj,message,analysisContext,{...click,tabId:sender.tab.id,
+                    onProvider:click.onProgress ? observations => publish({},true,observations) : null});
             }
             await sendResponse({});
             return;
@@ -2692,9 +2736,19 @@ browser.runtime.onMessage.addListener((request, sender, sendResponse) => {
             return true;
 
         case "getLinkAudit":
+        case "getLinkAuditPage":
+        case "getLinkAuditSummary": {
             if (!isLinkAuditAdminPage(sender)) return false;
-            readLinkAudit().then(data => sendResponse({ success: true, ...data })).catch(() => sendResponse({ success: false }));
+            const work = request.action === 'getLinkAudit' ? readLinkAudit(request.filters) : runAuditQuery(request,sender);
+            work.then(data => sendResponse({success:true,...data})).catch(() => sendResponse({success:false}));
             return true;
+        }
+
+        case "cancelLinkAuditQuery":
+            if (!isLinkAuditAdminPage(sender)) return false;
+            cancelAuditQuery(request,sender);
+            sendResponse({success:true});
+            return false;
 
         case "clearLinkAudit":
             if (!isLinkAuditAdminPage(sender)) return false;
@@ -2706,6 +2760,19 @@ browser.runtime.onMessage.addListener((request, sender, sendResponse) => {
             (request.interactionId ? handleOpenAuditedLink(request, sender) : handleOpenCheckedLink(request, sender)).then(sendResponse);
             return true;
 
+        case "getLinkInteractionStatus":
+            if (!validLinkRequest(request,sender,{checking:false}) || !request.interactionId) return false;
+            readLinkInteractionStatus(request,sender).then(sendResponse).catch(()=>sendResponse({success:false}));
+            return true;
+
+        case "openAttackReference": {
+            if (sender.id !== browser.runtime.id || typeof request.technique !== 'string' ||
+                !/^T[0-9]{4}(?:\.[0-9]{3})?$/.test(request.technique)) return false;
+            const path = request.technique.replace('.','/');
+            browser.windows.openDefaultBrowser('https://attack.mitre.org/techniques/'+path+'/')
+                .then(()=>sendResponse({success:true}),()=>sendResponse({success:false}));
+            return true;
+        }
         case "openAuditedScanReport":
             if (!validLinkRequest(request,sender,{checking:false}) || !request.interactionId) return false;
             openAuditedScanReport(request,sender).then(sendResponse).catch(()=>sendResponse({success:false}));
