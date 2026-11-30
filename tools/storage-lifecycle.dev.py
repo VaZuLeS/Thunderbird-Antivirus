@@ -7,7 +7,7 @@ from pathlib import Path
 import shutil
 
 
-def check(m, base, out, report, restart, fixture):
+def check(m, base, out, report, restart, fixture, wait_for):
     def options():
         m.js('window.gTabmail.openTab("contentTab",{url:arguments[0]});', [base + 'options.html'])
         # The existing Marionette page actor waits for the document below.
@@ -154,14 +154,7 @@ def check(m, base, out, report, restart, fixture):
         m.js('for(const tab of [...window.gTabmail.tabInfo])if(tab.browser?.currentURI.spec.startsWith("moz-extension:"))window.gTabmail.closeTab(tab);')
         m = restart()
         m.js('window.gTabmail.openTab("contentTab",{url:arguments[0]});',[base+'audit.html'])
-        from time import monotonic, sleep
-        deadline = monotonic() + 20
-        while monotonic() < deadline:
-            if m.page('return document.querySelectorAll("#auditRows tr").length===50;'):
-                break
-            sleep(0.1)
-        else:
-            raise TimeoutError('Indexed audit page did not show 50 records')
+        wait_for(lambda: m.page('return document.querySelectorAll("#auditRows tr").length===50;'))
         archived = m.page('''return (async()=>{
           const b=(window.wrappedJSObject||window).browser, request=(action,options={})=>b.runtime.sendMessage({action,...options});
           const first=await request('getLinkAuditPage'),next=await request('getLinkAuditPage',{cursor:first.next});
@@ -189,13 +182,7 @@ def check(m, base, out, report, restart, fixture):
             dateMatch:byDate.records[0]?.id===oldest.records[0]?.id, cancelled:cancelled.success&&!obsoleteReply.success,
             recordCount:global.summary.total, parallelUpdate:written&&retained};
         })();''')
-        deadline = monotonic() + 10
-        while monotonic() < deadline:
-            if m.page('return document.querySelector("#auditRows tr")?.dataset.recordId==="paged-audit-00949";'):
-                break
-            sleep(0.1)
-        else:
-            raise TimeoutError('Indexed audit next page did not load')
+        wait_for(lambda: m.page('return document.querySelector("#auditRows tr")?.dataset.recordId==="paged-audit-00949";'), 10)
         assert archived == {'first':50,'next':50,'firstId':'paged-audit-00999','overlap':False,
             'profile':seeded_archive['legacy'],'maxRecords':None,'retentionDays':None,
             'oldest':[{'id':'paged-audit-99999','automatic':True}],'exported':100,'dateMatch':True,

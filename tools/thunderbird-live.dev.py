@@ -2757,7 +2757,7 @@ def main():
                         if args.imap_fixture:check_imap_content(m,base,out,report,args.imap_fixture.resolve())
                     if args.storage_lifecycle_check:
                         base=m.js('const tab=window.gTabmail.tabInfo.find(tab=>tab.browser?.currentURI.spec.startsWith("moz-extension:"));return tab.browser.currentURI.prePath+"/";')
-                        m=runpy.run_path(str(ROOT/'tools/storage-lifecycle.dev.py'))['check'](m,base,out,report,restart_client,args.imap_fixture)
+                        m=runpy.run_path(str(ROOT/'tools/storage-lifecycle.dev.py'))['check'](m,base,out,report,restart_client,args.imap_fixture,wait_for)
                     if args.automatic_scan_check:
                         base=m.js('const tab=window.gTabmail.tabInfo.find(tab=>tab.browser?.currentURI.spec.startsWith("moz-extension:"));return tab.browser.currentURI.prePath+"/";')
                         check_automatic_scans(m,base,out,report,display)
