@@ -135,7 +135,9 @@ def check(m, base, out, report, restart, fixture):
         seeded_archive = m.page('''return (async()=>{
           const b=(window.wrappedJSObject||window).browser, raw=await b.runtime.getBackgroundPage(),bg=raw.wrappedJSObject||raw;
           const legacy=(await bg.readLinkAudit()).profileId;
-          const configured=await b.runtime.sendMessage({action:'securityCommand',op:'configure',linkAudit:{maxRecords:null,retentionDays:null}});
+          const {policy:{enabled,threshold,unknown}}=await b.runtime.sendMessage({action:'securityCommand',op:'status'});
+          const configured=await b.runtime.sendMessage({action:'securityCommand',op:'configure',
+            policy:{enabled,threshold,unknown},linkAudit:{maxRecords:null,retentionDays:null}});
           if(!configured.success)throw Error(configured.code);
           await bg.readLinkAudit();
           const db=await bg.openAuditDatabase(), now=Date.now();
