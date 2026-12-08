@@ -2,7 +2,7 @@
 
 Thundy AV provides local message-risk heuristics, HTML attachment disarming and a link-decision log for Thunderbird. External analysis is optional and disabled until the user grants consent and configures the relevant provider. Local heuristics do not replace a full antivirus engine or guarantee that a message or website is safe.
 
-**Version 1.26.3:** [GitHub release status and download](https://github.com/VaZuLeS/Thunderbird-Antivirus/releases/tag/v1.26.3), unsigned distribution. [Release scope and remaining prerequisites](docs/VEROEFFENTLICHUNG_1_26_3.md). An XPI checksum is not a store signature. ATN listing/signing is a separate maintainer step.
+**Version 1.26.4:** [GitHub release status and download](https://github.com/VaZuLeS/Thunderbird-Antivirus/releases/tag/v1.26.4), unsigned distribution. [Release scope and remaining prerequisites](docs/VEROEFFENTLICHUNG_1_26_4.md). An XPI checksum is not a store signature. ATN listing/signing is a separate maintainer step.
 
 [Documentation and contents](docs/guide-en.md) · [Deutsch](docs/guide-de.md) · [Managed Thunderbird setup](docs/enterprise-policy.en.md) · [Python receiver setup](docs/python-receiver.en.md)
 
@@ -10,7 +10,7 @@ Thundy AV provides local message-risk heuristics, HTML attachment disarming and 
 
 Download the published XPI from GitHub, verify its accompanying `SHA256SUMS.txt`, and use Thunderbird's Add-ons Manager → Install Add-on From File in a test profile first. Follow the permission prompts supported by your Thunderbird version. Do not install a development ZIP as though it were the published release.
 
-The manifest requires Thunderbird 140.0 or later. The published acceptance covers Thunderbird 140.12.0 and 153.7.0 on Linux, including upgrade and profile recovery. [Release verification](docs/VEROEFFENTLICHUNG_1_26_3.md)
+The manifest requires Thunderbird 140.0 or later. The published acceptance covers Thunderbird 140.12.0 and 153.8.0 on Linux, including upgrade and profile recovery. [Release verification](docs/VEROEFFENTLICHUNG_1_26_4.md)
 
 - Local checks work without API keys. The package includes all 24 official EU language catalogs.
 - External analysis requires global consent, a configured and enabled provider, the relevant optional permissions and a suitable privacy tier. The scan mode controls which opened messages are checked. Full links and files require individual approval. [Privacy and transfer matrix](docs/privacy_policy.md#english)
