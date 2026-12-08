@@ -298,6 +298,15 @@ const ThundyAnalysis = (() => {
         const focused = host?.shadowRoot?.activeElement?.dataset.focusKey;
         const n = (tag, text, cls = '') => { const node = document.createElement(tag); node.textContent = text; node.className = cls; return node; };
         const t = key => labels[key] || labels.analysisUnknown;
+        const brands = data.providerNames || { hybridanalysis: 'Hybrid Analysis', virustotal: 'VirusTotal', urlhaus: 'URLhaus', abuseipdb: 'AbuseIPDB', urlscan: 'urlscan.io' };
+        const inlineIds = new Set(data.inlineProviderIds || []);
+        const showsProvider = id => Object.hasOwn(brands, id) && (!inline || inlineIds.has(id));
+        const localOnly = inline && !Object.keys(brands).some(showsProvider);
+        const popupLocalOnly = !inline && Array.isArray(data.inlineProviderIds) && inlineIds.size === 0;
+        const scanJob = localOnly || popupLocalOnly ? null : data.scanJob;
+        const inlineReasons = inline ? data.inlineReasons : null;
+        const isWarning = row => ['malicious','suspicious'].includes(row.verdict);
+        const hybridReports = showsProvider('hybridanalysis') ? data.hybridReports || {} : {};
         if (!host) { host = document.createElement('section'); host.id = 'thundy-analysis-status'; host.attachShadow({mode:'open'}); }
         host.setAttribute('aria-label', labels.analysisTitle);
         host.style.cssText = 'all:initial!important;display:block!important;visibility:visible!important;opacity:1!important;margin:12px!important;';
@@ -312,16 +321,20 @@ const ThundyAnalysis = (() => {
         const date = value => Number.isFinite(value) ? new Date(value).toLocaleString(document.documentElement.lang || undefined) : t('analysisTimeUnknown');
         style.textContent += '.services{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}.services>li{min-width:0;margin:0;padding:12px;border:1px solid var(--card-border,#cbd5e1);border-radius:10px;background:var(--input-bg,var(--card-bg,#fff))}.services>li.has-warning{border-color:var(--color-danger,#b32642)}.service-results{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.service-verdict{display:inline-block;padding:3px 8px;border:1px solid currentColor;border-radius:8px;font-weight:600}.service-origin{margin:6px 0;font-size:.95em}';
         const inputRows = Array.isArray(data.rows) ? data.rows : [];
-        const rows = inputRows.filter(row => row && typeof row === 'object' && !Array.isArray(row) && Object.prototype.hasOwnProperty.call(data.providerNames || {hybridanalysis:1,virustotal:1,urlhaus:1,abuseipdb:1,urlscan:1},row.provider));
-        const sourceDataIncomplete = data.sourceDataIncomplete || data.sourceHistory?.sourceDataIncomplete || data.rows != null && !Array.isArray(data.rows) || rows.length !== inputRows.length;
+        const validRows = inputRows.filter(row => row && typeof row === 'object' && !Array.isArray(row) && Object.hasOwn(brands,row.provider));
+        const rows = inline ? validRows.filter(row => showsProvider(row.provider)) : validRows;
+        const hiddenWarnings = inline ? validRows.filter(row => !showsProvider(row.provider) && isWarning(row)) : [];
+        const hiddenVerdict = hiddenWarnings.some(row => row.verdict === 'malicious') || inlineReasons?.hiddenVerdict === 'malicious'
+            ? 'malicious' : hiddenWarnings.length || inlineReasons?.hiddenVerdict ? 'suspicious' : null;
+        const sourceDataIncomplete = data.sourceDataIncomplete || data.sourceHistory?.sourceDataIncomplete || data.rows != null && !Array.isArray(data.rows) || validRows.length !== inputRows.length;
         const local = data.local?.state === 'checked', localLimited = ['incomplete','failed'].includes(data.local?.state);
         const running = rows.some(row => row.state === 'running'), waiting = rows.some(row => row.state === 'submitted'), incomplete = rows.some(row => row.state === 'incomplete');
         const failures = rows.some(row => row.failures > 0 || row.state === 'failed'), received = rows.some(row => row.responses > 0 || row.cacheHits > 0);
         const usable = rows.some(row => ['none','suspicious','malicious'].includes(row.verdict) && (row.responses > 0 || row.cacheHits > 0));
-        const jobBusy=['queued','running'].includes(data.scanJob?.state);
-        const archivedReasons = Array.isArray(data.local?.archivedAttachmentReasons)
-            ? data.local.archivedAttachmentReasons.slice(0,20).filter(value => typeof value === 'string' && value) : [];
-        const mode = t(jobBusy ? 'scanRunning' : data.unavailable ? 'analysisUnavailable' : rows.length ? local || localLimited ? 'analysisMixed' : 'analysisExternal' : data.sourcePersistenceFailed ? 'analysisModeUnknown' : archivedReasons.length ? 'analysisLocalOnly' : local || localLimited ? 'analysisLocal' : 'analysisModeUnknown');
+        const jobBusy=['queued','running'].includes(scanJob?.state);
+        const archived = inline ? inlineReasons?.archivedAttachmentReasons : data.local?.archivedAttachmentReasons;
+        const archivedReasons = Array.isArray(archived) ? archived.slice(0,20).filter(value => typeof value === 'string' && value) : [];
+        const mode = t(jobBusy ? 'scanRunning' : data.unavailable ? 'analysisUnavailable' : rows.length ? local || localLimited ? 'analysisMixed' : 'analysisExternal' : data.sourcePersistenceFailed ? 'analysisModeUnknown' : hiddenVerdict || archivedReasons.length ? 'analysisLocalOnly' : local || localLimited ? 'analysisLocal' : 'analysisModeUnknown');
         const phase = t(running ? 'analysisModeRunning' : waiting ? 'analysisModeSubmitted' : failures ? usable ? 'analysisModePartial' : received ? 'analysisModeResponsesFailed' : 'analysisModeFailed' : incomplete ? 'analysisModeIncomplete' : usable ? 'analysisModeResults' : received ? 'analysisModeResponses' : 'analysisModeUnknown');
         const card = n('div', '', 'card'); card.append(n('h2', t('analysisTitle')), n('p', mode, 'mode'));
         if (rows.length) card.append(n('p',phase, failures ? 'phase warning' : 'phase'));
@@ -330,7 +343,6 @@ const ThundyAnalysis = (() => {
         const localScoreText=t('localScoreMessage')+': '+(localScoreValid ? heuristicScore+' / 100' : t('auditUnavailable'));
         const localLabel = t(data.local?.state === 'failed' ? 'analysisLocalUnavailable' : localLimited ? 'analysisLocalIncomplete' : local ? 'analysisLocalChecked' : 'analysisLocalPending');
         card.append(n('p', localLabel, localLimited ? 'warning' : 'muted'));
-        const brands = data.providerNames || { hybridanalysis: 'Hybrid Analysis', virustotal: 'VirusTotal', urlhaus: 'URLhaus', abuseipdb: 'AbuseIPDB', urlscan: 'urlscan.io' };
         const warningTargets = {};
         const rowsByResource = new Map();
         for (const row of rows) {
@@ -366,7 +378,7 @@ const ThundyAnalysis = (() => {
             if (typeof row.resource === 'string' && row.resource.startsWith('link:')) return t('analysisResourceLink') + ' ' + (Number(row.resource.slice(5)) + 1) + (data.resourceLabels?.[row.resource] ? ' · ' + data.resourceLabels[row.resource] : '');
             return t('analysisResourceUnknown');
         };
-        const flagged = rows.filter(row => ['malicious','suspicious'].includes(row.verdict));
+        const flagged = rows.filter(isWarning);
         const strongest = flagged.some(row => row.verdict === 'malicious') ? 'malicious' : flagged[0]?.verdict;
         const hasBoundResource = row => Object.hasOwn(data.resourceLabels || {}, row.resource) &&
             /^(?:attachment:[0-9]+(?:\.[0-9]+)*|link:[0-9]{1,6})$/.test(row.resource);
@@ -418,9 +430,10 @@ const ThundyAnalysis = (() => {
         };
         const hasReport = ref => data.displayPreferences?.hybridDetails !== false &&
             /^(?:attachment:[0-9]+(?:\.[0-9]+)*|link:[0-9]{1,6})$/.test(ref) &&
-            ref.length <= 80 && data.hybridReports?.[ref]?.schemaVersion === 1 &&
-            Array.isArray(data.hybridReports[ref].sections);
+            ref.length <= 80 && hybridReports[ref]?.schemaVersion === 1 &&
+            Array.isArray(hybridReports[ref].sections);
         for (const [provider, brand] of Object.entries(brands)) {
+            if (!showsProvider(provider)) continue;
             const items = rows.filter(row => row.provider === provider), li = document.createElement('li'); li.append(n('strong', brand));
             if (items.length) {
                 li.dataset.provider=provider;
@@ -451,7 +464,13 @@ const ThundyAnalysis = (() => {
                     } else li.append(entry);
                 }
                 list.append(li);
-            } else { li.append(n('div', t('analysisReason_' + (data.availability?.[provider] || 'unrecorded')), 'muted')); inactive.append(li); }
+            } else {
+                li.append(n('div', t('analysisReason_' + (data.availability?.[provider] || 'unrecorded')), 'muted'));
+                if (inline) {
+                    li.dataset.provider = provider;
+                    list.append(li);
+                } else inactive.append(li);
+            }
         }
         if (strongest) {
             card.style.borderColor = 'var(--color-danger,#b32642)';card.append(n('p', inline ? [t('analysisVerdict_'+strongest),brands[warningRow.provider],resourceName(warningRow)].join(' · ') : t('analysisVerdict_'+strongest), 'warning'));
@@ -460,12 +479,12 @@ const ThundyAnalysis = (() => {
                 jump.addEventListener('click',() => openFinding(warningTargets[strongest]));card.append(jump);
             }
         }
-        card.append(list);
+        if (!inline || list.childElementCount) card.append(list);
         if(rows.some(row=>row.state==='failed'||row.failures>0))card.append(n('p',t('apiDebugFailureHint'),'muted'));
         if(data.sourcePersistenceFailed||rows.some(row=>row.state==='failed')){const debug=n('button',t('apiDebugOpen'));debug.type='button';debug.addEventListener('click',()=>browser.runtime.sendMessage({action:'openApiDebug',runId:data.diagnosticRun||null}).catch(()=>{}));card.append(debug);}
         // This renderer also runs serialized in the message's isolated world.
         // All provider data is projected in the background, never interpreted as HTML.
-        for(const [ref,report] of Object.entries(data.hybridReports||{})){
+        for(const [ref,report] of Object.entries(hybridReports)){
             if(data.displayPreferences?.hybridDetails===false)break;
             if(!(typeof ref==='string'&&ref.length<=80&&/^(?:attachment:[0-9]+(?:\.[0-9]+)*|link:[0-9]{1,6})$/.test(ref))||report?.schemaVersion!==1||!Array.isArray(report.sections))continue;
             if (inline) {
@@ -509,7 +528,8 @@ const ThundyAnalysis = (() => {
             if(report.truncated)panel.append(n('p',t('analysisTruncated'),'warning'));
             card.append(panel);
         }
-        if(data.hybridReportsTruncated)card.append(n('p',t('analysisTruncated'),'warning'));
+        if(showsProvider('hybridanalysis') && data.hybridReportsTruncated)card.append(n('p',t('analysisTruncated'),'warning'));
+        style.textContent += '.attachment-risk{display:inline-block;border-inline-start:var(--risk-width,4px) solid var(--risk-accent);padding-inline:.35em;font-size:.875em}@media(forced-colors:active){.attachment-risk{border-color:CanvasText}}';
         style.textContent+='.hybrid-expert{margin:12px 0;padding:12px;border:1px solid var(--card-border,#cbd5e1);border-radius:8px}.hybrid-expert details{margin:10px 0}.hybrid-expert dl{margin:8px 0}.hybrid-expert dt{font-weight:600}.hybrid-expert dd{margin:0 0 6px 12px;white-space:pre-wrap;overflow-wrap:anywhere}';
         if (inactive.childElementCount) { const other = details('other',t('analysisOtherServices')); other.append(inactive); card.append(other); }
         const refs = Object.keys(data.resourceLabels || {}).filter(ref => /^attachment:[0-9]+(?:\.[0-9]+)*$/.test(ref) || /^link:[0-9]{1,6}$/.test(ref));
@@ -525,7 +545,9 @@ const ThundyAnalysis = (() => {
         }
         function detectionGrouping(key) {
             const kinds = ['family','category','brand','signature'];
-            const occurrences = Object.entries(data.resourceDetections || {}).filter(([ref])=>refs.includes(ref));
+            const occurrences = Object.entries(data.resourceDetections || {}).filter(([ref])=>refs.includes(ref))
+                .map(([ref, observations]) => [ref, observations.filter(reported => showsProvider(reported.provider))])
+                .filter(([, observations]) => observations.length);
             if (!occurrences.length) return null;
             const group = details(key+':detection-groups',t('analysisDetectionGrouping'));
             const control = document.createElement('select');
@@ -569,6 +591,17 @@ const ThundyAnalysis = (() => {
                 item.dataset.resource = resource;
                 item.append(n('strong',resourceName({resource})));
                 const attachment = resource.startsWith('attachment:');
+                const risk = attachment ? data.attachmentRisk?.[resource] : null;
+                if (risk && ['low','unknown','caution','high','critical'].includes(risk.severity) && /^#[a-f0-9]{6}$/i.test(risk.color)) {
+                    const badge = n('span','','attachment-risk');
+                    badge.dataset.severity = risk.severity;
+                    badge.style.setProperty('--risk-accent',risk.color);
+                    if ([4,6,9,12].includes(risk.width)) badge.style.setProperty('--risk-width',risk.width+'px');
+                    const symbol = n('span',['○','?','△','▲','!'].includes(risk.symbol) ? risk.symbol : '');
+                    symbol.setAttribute('aria-hidden','true');
+                    badge.append(symbol,' ',t('protectionSeverity_'+risk.severity));
+                    item.append(' ',badge);
+                }
                 const findings = (rowsByResource.get(resource) || []).slice().sort((a,b) =>
                     rank(b) - rank(a) || (b.findingAt || b.observedAt || 0) - (a.findingAt || a.observedAt || 0));
                 if (!simple) item.append(n('div',t(attachment ? 'analysisResourceLocal' : 'analysisResourceTarget'),'muted'));
@@ -590,6 +623,7 @@ const ThundyAnalysis = (() => {
                     item.append(n('div',parts.join(' · '),rank(first) >= 2 ? 'warning' : ''));
                 }
                 for (const reported of data.resourceDetections?.[resource] || []) {
+                    if (!showsProvider(reported.provider)) continue;
                     for (const kind of ['family','category','brand','signature']) {
                         const values = reported.detections.filter(entry=>entry.kind===kind).map(detectionName);
                         if (values.length) item.append(n('div',[brands[reported.provider],t('detectionKind_'+kind),values.join(', ')].join(' · '),'muted'));
@@ -601,10 +635,10 @@ const ThundyAnalysis = (() => {
                     positive.some(row => comparableFindings.some(other => other.verdict === 'none' && other.provider !== row.provider))) {
                     item.append(n('p',t('analysisConflict'),'warning'));
                 }
-                if (!findings.length) item.append(n('div',t('analysisResourceNoExternal'),'muted'));
+                if (!findings.length && !localOnly) item.append(n('div',t('analysisResourceNoExternal'),'muted'));
                 if (hasReport(resource)) item.append(reportAction(resource,simple,key+':'));
                 const urlscanReport = data.urlscanReports?.[resource];
-                if (!attachment && urlscanReport) item.append(reportAction(resource,simple,key+':',urlscanReport));
+                if (!attachment && urlscanReport && showsProvider('urlscan')) item.append(reportAction(resource,simple,key+':',urlscanReport));
                 if (!inline && typeof ThundyAnalysis !== 'undefined') {
                     for (const provider of data.transferProviders?.[attachment ? 'attachment' : 'link'] || []) {
                         if (!['hybridanalysis','urlscan'].includes(provider)) continue;
@@ -665,9 +699,11 @@ const ThundyAnalysis = (() => {
         }
         if (refs.length) card.append(inventory('resources',false));
         if (data.truncated) card.append(n('p',t('analysisTruncated'),'warning'));
-        const historyRows = (Array.isArray(data.sourceHistory?.rows) ? data.sourceHistory.rows : []).slice(0,1200).filter(row => row && Object.prototype.hasOwnProperty.call(brands,row.provider) && Object.prototype.hasOwnProperty.call(labels,'analysisScope_' + row.scope) && Object.prototype.hasOwnProperty.call(labels,'analysisState_' + row.state));
-        const historicalWarning = historyRows.some(row => ['malicious','suspicious'].includes(row.verdict));
-        if (historyRows.length || data.sourceHistory?.truncated) {
+        const allHistoryRows = (Array.isArray(data.sourceHistory?.rows) ? data.sourceHistory.rows : []).slice(0,1200).filter(row => row && Object.hasOwn(brands,row.provider) && Object.hasOwn(labels,'analysisScope_' + row.scope) && Object.hasOwn(labels,'analysisState_' + row.state));
+        const historyRows = inline ? allHistoryRows.filter(row => showsProvider(row.provider)) : allHistoryRows;
+        const hiddenHistoricalWarning = inline && allHistoryRows.some(row => !showsProvider(row.provider) && isWarning(row));
+        const historicalWarning = historyRows.some(isWarning);
+        if (historyRows.length || !inline && data.sourceHistory?.truncated) {
             const names = [...new Set(historyRows.map(row => brands[row.provider]))];
             const history = details('unbound-history',t('analysisHistoryTitle') + (names.length ? ' · ' + names.join(' · ') : '') + (historicalWarning ? ' · ' + t('analysisHistoryFlagged') : ''));
             history.append(n('p',t('analysisHistoryWarning'),'warning'));
@@ -715,7 +751,8 @@ const ThundyAnalysis = (() => {
         if (data.sourcePersistenceFailed) {const code=['QuotaExceededError','InvalidStateError','AbortError','UnknownError','DataCloneError','NotFoundError','TransactionInactiveError','SecurityError'].includes(data.sourcePersistenceError)?data.sourcePersistenceError:null;card.append(n('p',persistenceMessage+(code?' ('+code+')':''),'warning'));}
         if (data.reportArchiveBlocked) card.append(n('p',t('analysisReportArchiveBlocked'),'warning'));
         card.append(n('p', t('analysisLimit'), 'muted'));
-        const announcement = [mode, localLabel, localScoreText, archivedReasons[0], sourceDataIncomplete ? t('analysisStoredDataIncomplete') : '', rows.length ? phase : '', data.sourceHistory?.rows?.length ? t('analysisHistoryTitle') : '', historicalWarning ? t('analysisHistoryFlagged') : '', data.sourcePersistenceFailed ? persistenceMessage : '', data.reportArchiveBlocked ? t('analysisReportArchiveBlocked') : '', ...Object.entries(brands).filter(([provider]) => rows.some(row => row.provider === provider)).map(([,brand]) => brand), strongest ? t('analysisVerdict_' + strongest) : ''].filter(Boolean).join(' · ');
+        const hiddenWarning = hiddenVerdict ? t('analysisVerdict_' + hiddenVerdict) : '';
+        const announcement = [mode, localLabel, localScoreText, archivedReasons[0], sourceDataIncomplete ? t('analysisStoredDataIncomplete') : '', rows.length ? phase : '', historyRows.length ? t('analysisHistoryTitle') : '', historicalWarning || hiddenHistoricalWarning ? t('analysisHistoryFlagged') : '', data.sourcePersistenceFailed ? persistenceMessage : '', data.reportArchiveBlocked ? t('analysisReportArchiveBlocked') : '', ...Object.entries(brands).filter(([provider]) => rows.some(row => row.provider === provider)).map(([,brand]) => brand), strongest ? t('analysisVerdict_' + strongest) : '', hiddenWarning].filter(Boolean).join(' · ');
         const changed = host.dataset.announcement !== announcement;
         const technicalDetails = inline ? details('provider-technical',t('hybridReportTechnical')) : card;
         for(const row of rows) {
@@ -725,35 +762,163 @@ const ThundyAnalysis = (() => {
             if(row.retryAt)technicalDetails.append(n('p',t('analysisRetryAt')+': '+date(row.retryAt)));
             if(row.localBackoff)technicalDetails.append(n('p',t('analysisLocalBackoff'),'muted'));
         }
-        for(const [id,access] of Object.entries(data.providerAccess||{})){technicalDetails.append(n('p',(brands[id]||id)+' · '+t(access.configured?'analysisProviderConfigured':'analysisProviderNoKey')+' · '+t('analysisReason_'+(data.availability?.[id]||'unrecorded'))+' · '+(access.testStatus||'—')+' · '+date(access.testedAt)));}
+        for(const [id,access] of Object.entries(data.providerAccess||{})){
+            if (inline && !showsProvider(id)) continue;
+            technicalDetails.append(n('p',(brands[id]||id)+' · '+t(access.configured?'analysisProviderConfigured':'analysisProviderNoKey')+' · '+t('analysisReason_'+(data.availability?.[id]||'unrecorded'))+' · '+(access.testStatus||'—')+' · '+date(access.testedAt)));
+        }
         if(inline && technicalDetails.children.length>1)card.append(technicalDetails);
         const overview=n('div','','card');
         const scanRunning = jobBusy || running || waiting || rows.some(row => row.completion === 'pending') ||
             ['unrecorded','pending'].includes(data.local?.state);
-        const uncertain = data.scanJob?.coverage?.incomplete === true || data.scanJob?.assessmentIncomplete === true ||
-            ['pending','incomplete','failed','deferred'].includes(data.scanJob?.state) || data.unavailable ||
+        const uncertain = scanJob?.coverage?.incomplete === true || scanJob?.assessmentIncomplete === true ||
+            ['pending','incomplete','failed','deferred'].includes(scanJob?.state) || data.unavailable ||
             sourceDataIncomplete || localLimited || !local || !localScoreValid || failures || incomplete || rows.some(row => row.verdict === 'unknown');
-        const title = strongest === 'malicious' ? 'analysisSimpleDanger' :
-            flagged.length || archivedReasons.length || localScoreValid && heuristicScore > 0 ? 'analysisSimpleCaution' :
+        const title = strongest === 'malicious' || hiddenVerdict === 'malicious' ? 'analysisSimpleDanger' :
+            flagged.length || hiddenVerdict || archivedReasons.length || localScoreValid && heuristicScore > 0 ? 'analysisSimpleCaution' :
             scanRunning && !data.unavailable ? 'analysisRunningHeading' :
             uncertain ? 'analysisSimpleIncomplete' : data.sourcePersistenceFailed || data.reportArchiveBlocked ?
                 'analysisSimpleDocumentationIncomplete' : 'analysisLocalNoFinding';
+
+        // A separate host keeps the indicator sticky for the entire popup or email.
+        let progressHost = document.getElementById('thundy-scan-progress');
+        if (!progressHost?.shadowRoot) {
+            progressHost = n('div', '');
+            progressHost.id = 'thundy-scan-progress';
+            progressHost.style.cssText = 'all:initial!important;display:block!important;position:sticky!important;top:0!important;z-index:10!important;visibility:visible!important;opacity:1!important;';
+            const progressRoot = progressHost.attachShadow({mode:'open'});
+            const progressStyle = n('style', `
+.thundy-surface{display:grid;gap:6px;max-inline-size:100%;padding:8px 10px;margin:0 0 8px;border:1px solid var(--card-border,#dce3ec);border-radius:8px;background:var(--card-bg,#fff);color:var(--text-color,#192b40);font:13px/1.4 system-ui;overflow-wrap:anywhere;}
+:host([data-surface=message]) .thundy-surface{margin-inline:12px;}
+.scan-line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;}
+.scan-state,.finding-badge{box-sizing:border-box;min-inline-size:0;max-inline-size:100%;}
+.scan-state{font-weight:650;}
+.finding-badge{--indicator-color:var(--text-muted,#536579);border:1px solid currentColor;border-radius:6px;padding:1px 6px;color:var(--indicator-color);}
+.finding-badge[data-finding=none]{--indicator-color:var(--color-success,#216341);background:var(--success-bg,#ebf5ef);}
+.finding-badge[data-finding=suspicious],.thundy-surface[data-tone=warning]{--indicator-color:var(--color-warning,#92510d);--indicator-bg:var(--warning-bg,#fff4e5);}
+.finding-badge[data-finding=malicious],.thundy-surface[data-tone=error]{--indicator-color:var(--color-danger,#b32642);--indicator-bg:var(--alert-error-bg,#fff0f3);}
+.finding-badge[data-finding=suspicious],.finding-badge[data-finding=malicious]{background:var(--indicator-bg);}
+.thundy-surface:is([data-tone=warning],[data-tone=error]) .scan-state{background:var(--indicator-bg);color:var(--indicator-color);border-radius:4px;padding-inline:4px;}
+.scan-track{position:relative;overflow:hidden;block-size:6px;border:1px solid var(--indicator-color,var(--link-color,#146b80));border-radius:4px;background:var(--indicator-bg,var(--card-bg,#fff));}
+.scan-fill{display:block;block-size:100%;inline-size:var(--scan-completed,0%);background:var(--indicator-color,var(--link-color,#146b80));}
+.scan-track:not([aria-valuenow]) .scan-fill{inline-size:28%;animation:thundy-scan-progress 1.4s ease-in-out infinite alternate;}
+.scan-count{color:var(--text-muted,#536579);font-variant-numeric:tabular-nums;}
+[hidden]{display:none!important;}
+@keyframes thundy-scan-progress{from{margin-inline-start:0;}to{margin-inline-start:72%;}}
+@media(prefers-reduced-motion:reduce){.scan-track:not([aria-valuenow]) .scan-fill{animation:none;margin-inline-start:36%;}}
+@media(forced-colors:active){.thundy-surface,.finding-badge{border-color:CanvasText;}.scan-track,.scan-fill{forced-color-adjust:none;}.scan-track{background:Canvas;border-color:CanvasText;}.scan-fill{background:Highlight;}}
+`);
+            const progressPalette = n('style', theme ? '.thundy-surface{' + theme + '}' : '');
+            progressPalette.dataset.thundyTheme = 'progress';
+            const surface = n('div', '', 'thundy-surface');
+            const line = n('div', '', 'scan-line');
+            const state = n('span', '', 'scan-state');
+            state.setAttribute('role','status');
+            const badge = n('span', '', 'finding-badge');
+            const symbol = n('span', '', 'finding-symbol');
+            symbol.setAttribute('aria-hidden','true');
+            badge.append(symbol, n('span', '', 'finding-label'));
+            line.append(state, badge);
+            const track = n('div', '', 'scan-track');
+            track.setAttribute('role','progressbar');
+            const fill = n('span', '', 'scan-fill');
+            fill.setAttribute('aria-hidden','true');
+            track.append(fill);
+            const counter = n('span', '', 'scan-count');
+            counter.setAttribute('aria-hidden','true');
+            surface.append(line, track, counter);
+            progressRoot.append(progressStyle, progressPalette, surface);
+
+            // Let the browser scroll keyboard focus clear of the sticky indicator.
+            const ResizeObserver = document.defaultView?.ResizeObserver;
+            if (ResizeObserver) {
+                const host = progressHost;
+                const scrollPadding = n('style', '');
+                host.append(scrollPadding);
+                const observer = new ResizeObserver(() => {
+                    if (!host.isConnected) { observer.disconnect(); return; }
+                    scrollPadding.textContent = ':root{scroll-padding-block-start:' + (host.offsetHeight + 4) + 'px}';
+                });
+                observer.observe(host);
+            }
+        }
+        progressHost.dataset.surface = inline ? 'message' : 'popup';
+        const progressRoot = progressHost.shadowRoot;
+        const progressSurface = progressRoot.querySelector('.thundy-surface');
+        const progressState = progressRoot.querySelector('.scan-state');
+        const track = progressRoot.querySelector('.scan-track');
+        const counter = progressRoot.querySelector('.scan-count');
+        const badge = progressRoot.querySelector('.finding-badge');
+        const [finding, symbol, findingLabel] = title === 'analysisSimpleDanger' ? ['malicious','! ',title] :
+            title === 'analysisSimpleCaution' ? ['suspicious','△ ',title] :
+            title === 'analysisLocalNoFinding' ? ['none','○ ',title] : ['unknown','? ','protectionSeverity_unknown'];
+        badge.dataset.finding = finding;
+        badge.querySelector('.finding-symbol').textContent = symbol;
+        badge.querySelector('.finding-label').textContent = t(findingLabel);
+
+        function showProgress(job) {
+            const originalState = job?.state;
+            const providerPending = waiting || rows.some(row => row.completion === 'pending');
+            const busy = ['queued','running'].includes(originalState);
+            const idle = !originalState || originalState === 'idle';
+            const canUseSourceState = idle || originalState === 'completed';
+            let state = originalState || 'idle';
+            if (!busy && (originalState === 'pending' || canUseSourceState && (job?.pending || providerPending))) state = 'pending';
+            else if (originalState === 'completed' && (job?.coverage?.incomplete || job?.assessmentIncomplete)) state = 'incomplete';
+            else if (idle) {
+                if (data.unavailable || data.local?.state === 'failed') state = 'failed';
+                else if (scanRunning) state = 'loading';
+                else if (incomplete || localLimited || failures || sourceDataIncomplete) state = 'incomplete';
+            }
+            const label = state === 'loading' ? t('analysisRunningHeading') :
+                state === 'idle' ? local ? localLabel : t('scanState_idle') :
+                data.unavailable ? t('analysisUnavailable') : t('scanState_'+state);
+            progressSurface.dataset.state = state;
+            progressSurface.dataset.tone = state === 'failed' ? 'error' :
+                ['pending','incomplete','blocked','deferred'].includes(state) ? 'warning' : 'normal';
+            if (progressState.textContent !== label) progressState.textContent = label;
+
+            const total = job?.total;
+            const completed = job?.completed;
+            const hasCount = Number.isSafeInteger(total) && total > 0 &&
+                Number.isSafeInteger(completed) && completed >= 0 && completed <= total;
+            track.hidden = !hasCount && !busy && state !== 'loading' && state !== 'pending';
+            track.setAttribute('aria-label', t('scanProgress'));
+            counter.hidden = !hasCount;
+            if (hasCount) {
+                const count = completed + ' / ' + total;
+                counter.textContent = t('scanProgress') + ' · ' + count;
+                track.setAttribute('aria-valuemin', '0');
+                track.setAttribute('aria-valuemax', String(total));
+                track.setAttribute('aria-valuenow', String(completed));
+                track.setAttribute('aria-valuetext', count + ' · ' + label);
+                track.style.setProperty('--scan-completed', completed / total * 100 + '%');
+            } else {
+                for (const attr of ['aria-valuemin','aria-valuemax','aria-valuenow','aria-valuetext']) track.removeAttribute(attr);
+                track.style.removeProperty('--scan-completed');
+                counter.textContent = '';
+            }
+        }
+        showProgress(scanJob);
         const summaryCard = n('div','','card finding-card');
         const breakdown = details('local-score-breakdown',localScoreText);
         breakdown.querySelector('summary').className = 'local-score';
         breakdown.append(n('p',t('riskScoreFormula'),'muted'));
         const contributions = Array.isArray(data.local?.localContributions) ? data.local.localContributions : [];
         if (contributions.length) {
-            const list = n('ul','');
+            const list = n('ol','');
+            let subtotal = 0;
             for (const entry of contributions.slice(0,20)) {
-                if (Number.isSafeInteger(entry?.points) && typeof entry.label === 'string') list.append(n('li','+'+entry.points+' · '+entry.label));
+                if (!Number.isSafeInteger(entry?.points) || typeof entry.label !== 'string') continue;
+                const next = subtotal + entry.points;
+                list.append(n('li',entry.label+' · '+subtotal+' + '+entry.points+' = '+next));
+                subtotal = next;
             }
             if (list.children.length) breakdown.append(list);
         } else breakdown.append(n('p',t(Number.isFinite(data.local?.localRawScore) ? 'riskScoreNoPoints' : 'auditUnavailable')));
         if (Number.isFinite(data.local?.localRawScore) && localScoreValid) {
             breakdown.append(n('p',t('riskScoreTotal')+' · min('+data.local.localRawScore+', 100) = '+heuristicScore));
         }
-        summaryCard.append(n('h2',t(title),strongest === 'malicious' || title === 'analysisSimpleCaution' ? 'warning' : ''),breakdown);
+        summaryCard.append(n('h2',t(title),['analysisSimpleDanger','analysisSimpleCaution'].includes(title) ? 'warning' : ''),breakdown);
         if (archivedReasons.length && localScoreValid && Number.isFinite(data.local?.score)) {
             summaryCard.append(n('p',t('auditDecisionScore')+' · '+data.local.score+' / 100'));
         }
@@ -763,10 +928,11 @@ const ThundyAnalysis = (() => {
             ['analysisProviderPendingCount',countProviders(row => ['running','submitted'].includes(row.state) || row.completion === 'pending')],
             ['analysisProviderErrorsCount',countProviders(row => row.state === 'failed' || row.completion === 'failed' || row.failures > 0)]
         ].filter(([,count]) => count > 0).map(([label,count]) => t(label)+': '+count);
-        summaryCard.append(n('p',local && !rows.length ? t('analysisLocalOnly') : localLabel));
+        if (!localOnly) summaryCard.append(n('p',local && !rows.length ? t('analysisLocalOnly') : localLabel));
         if (counts.length) summaryCard.append(n('p',counts.join(' · '),'provider-counts'));
         const reasons=n('ul','');
-        const allReasons=Array.isArray(data.local?.reasons)?data.local.reasons:[];
+        const reasonInput = inline ? inlineReasons?.reasons || data.local?.heuristicReasons : data.local?.reasons;
+        const allReasons = Array.isArray(reasonInput) ? reasonInput : [];
         const providerReasons = flagged.filter(row => row !== warningRow || !inline).map(row =>
             [brands[row.provider],resourceName(row),t('analysisVerdict_'+row.verdict)].join(' · '));
         const topReasons = [...new Set([...providerReasons,...archivedReasons,...allReasons])].slice(0,inline && warningRow ? 2 : 3);
@@ -808,6 +974,42 @@ const ThundyAnalysis = (() => {
         overview.append(n('p',t('analysisScoreExplanation'),'muted'));
         if(conflicting){overview.append(n('p',t('analysisConflict'),'warning'));card.prepend(n('p',t('analysisConflict'),'warning'));}
         card.append(n('p',t('analysisScoreExplanation'),'muted'),n('p',t('analysisExportSensitive'),'muted'));
+        const authentication = data.local?.authentication;
+        if (authentication) {
+            const authenticationDetails = details('mail-authentication','Authentication-Results · RFC 8601');
+            const rows = n('dl','');
+            for (const method of ['spf','dkim','dmarc','arc']) {
+                const values = authentication.trusted ? (authentication.results?.[method] || []) : [];
+                rows.append(n('dt',method.toUpperCase()),n('dd',values.length ? values.join(' / ') :
+                    t(authentication.trusted ? 'auditUnavailable' : 'authNoTrustedResult')));
+            }
+            authenticationDetails.append(rows);
+            card.append(authenticationDetails);
+        }
+        const techniques = details('attack-techniques','MITRE ATT&CK · Hybrid Analysis');
+        const techniqueList = n('ul','');
+        for (const [ref,report] of Object.entries(hybridReports)) {
+            if (!Object.hasOwn(data.resourceLabels || {},ref)) continue;
+            const seen = new Set();
+            for (const row of report.sections?.find(section=>section.id === 'mitre')?.rows || []) {
+                const id = row.find(field=>field.key === 'attck_id')?.value;
+                if (!/^T[0-9]{4}(?:\.[0-9]{3})?$/.test(id) || seen.has(id)) continue;
+                seen.add(id);
+                const info = row.filter(field=>['tactic','technique'].includes(field.key)).map(field=>field.value);
+                const entry = n('li',[resourceName({resource:ref}),id,...info].join(' · '));
+                const reference = n('button',id+' · MITRE ATT&CK'); reference.type = 'button';
+                reference.dataset.focusKey = 'attack:'+ref+':'+id;
+                reference.addEventListener('click',()=>browser.runtime.sendMessage({action:'openAttackReference',technique:id}).catch(()=>{}));
+                entry.append(' ',reference);
+                techniqueList.append(entry);
+                if (techniqueList.children.length >= 50) break;
+            }
+            if (techniqueList.children.length >= 50) break;
+        }
+        if (techniqueList.children.length) {
+            techniques.append(techniqueList);
+            card.append(techniques);
+        }
         const expertReasons = [...new Set([...archivedReasons,...allReasons])].slice(0,20);
         if (expertReasons.length) {
             const list=n('ul','');
@@ -837,10 +1039,16 @@ const ThundyAnalysis = (() => {
         applyView();
         style.textContent+='[hidden]{display:none!important}.scan-actions{font:14px/1.5 system-ui;color:var(--text-color,#192b40);background:var(--card-bg,#fff);overflow-wrap:anywhere;padding:12px;border:1px solid var(--card-border,#cbd5e1);border-radius:10px;margin-bottom:12px}.scan-actions button{margin:4px;max-width:100%;white-space:normal;overflow-wrap:anywhere}';
         const actions=n('section','','scan-actions');actions.setAttribute('aria-label',t('scanActions'));
+        const settingsButton = () => {
+            const button = n('button',t('bannerOpenOptions'));
+            button.type = 'button';
+            button.dataset.focusKey = 'scan-settings';
+            button.addEventListener('click',()=>browser.runtime.sendMessage({action:'openScanSettings'}));
+            return button;
+        };
         if (data.sourceSessionOnly) actions.append(n('p',t('sourceSessionOnly'),'warning'));
-        if(data.scanJob){
-            const job=data.scanJob;const needsRefresh=job.pending||job.state==='pending';const state=n('p',t('scanState_'+(job.state||'idle')));state.setAttribute('role','status');actions.append(state);
-            if(job.total)actions.append(n('p',t('scanProgress')+': '+job.completed+' / '+job.total));
+        if(scanJob){
+            const job=scanJob;const needsRefresh=job.pending||job.state==='pending';
             if(['source_capacity','cancelled','timeout','scan_failed'].includes(job.reason))actions.append(n('p',t('scanFailure_'+job.reason),'warning'));
             if(job.reason === 'storage_failed') actions.append(n('p',t('analysisPersistence_storage_failed'),'warning'));
             const coverage=job.coverage;
@@ -855,7 +1063,7 @@ const ThundyAnalysis = (() => {
             const button=n('button',t(jobBusy?'scanRunning':needsRefresh?'scanRefresh':['completed','incomplete','failed'].includes(job.state)?'scanRepeat':'scanStart'));button.type='button';button.dataset.focusKey='scan-start';button.disabled=jobBusy||job.manualAllowed===false;
             button.addEventListener('click',async()=>{
                 if(button.disabled)return;
-                button.disabled=true;state.textContent=t('scanRunning');
+                button.disabled=true;showProgress({state:'queued'});
                 try {
                     // A message document can outlive its expiring background
                     // context. Renew the read-only snapshot at this explicit
@@ -865,17 +1073,26 @@ const ThundyAnalysis = (() => {
                     if(!current?.success || current.messageId!==data.messageId || typeof current.contextToken!=='string' || !current.contextToken || current.contextToken.length>128)throw Error('context');
                     const response=await browser.runtime.sendMessage({action:'requestScan',messageId:data.messageId,contextToken:current.contextToken,operation:needsRefresh?'refresh':'scan'});
                     if(!response?.success)throw Error('scan');
-                    state.textContent=t('scanState_'+(response.state||'queued'));
-                } catch(_) {state.textContent=t('scanState_failed');button.disabled=false;}
+                    if (button.isConnected) showProgress({ ...response, state:response.state || 'queued' });
+                } catch(_) {if (button.isConnected) showProgress({state:'failed'});button.disabled=false;}
             });actions.append(button);
-            const settings=n('button',t('bannerOpenOptions'));settings.type='button';settings.dataset.focusKey='scan-settings';settings.addEventListener('click',()=>browser.runtime.sendMessage({action:'openScanSettings'}));actions.append(settings);
+            actions.append(settingsButton());
             if(job.migration)actions.append(n('p',t('scanMigrationNotice')));
-            const reasons=n('ul','');for(const [id,value] of Object.entries(job.providers||{})){const unique=[...new Set((value.checks||[]).map(c=>c.reason).filter(reason=>reason&&(reason!=='no_resources'||!value.checks.some(c=>!c.reason))))];if(value.state==='failed')unique.push(value.error==='rate_limited'?'quota':'provider_error');if(unique.length)reasons.append(n('li',(brands[id]||id)+': '+unique.map(reason=>t('analysisReason_'+reason)).join(' · ')));}if(reasons.childElementCount)actions.append(reasons);
+            const reasons = n('ul','');
+            for (const [id,value] of Object.entries(job.providers||{})) {
+                if (inline && !showsProvider(id)) continue;
+                const checks = value.checks || [];
+                const unique = [...new Set(checks.map(check=>check.reason).filter(reason=>reason &&
+                    (reason !== 'no_resources' || !checks.some(check=>!check.reason))))];
+                if (value.state === 'failed') unique.push(value.error === 'rate_limited' ? 'quota' : 'provider_error');
+                if (unique.length) reasons.append(n('li',(brands[id]||id)+': '+unique.map(reason=>t('analysisReason_'+reason)).join(' · ')));
+            }
+            if (reasons.childElementCount) actions.append(reasons);
         }
         if (inline) {
             style.textContent += ':host([data-surface="message"]){--inline-pad:calc(var(--surface-pad,24px) / 2);font:14px/1.4 system-ui}.finding-card{margin-bottom:6px}.inline-toolbar{background:var(--card-bg,#fff);border:1px solid var(--card-border,#cbd5e1);border-radius:8px;padding:4px 8px;display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;font:14px/1.4 system-ui;color:var(--text-color,#192b40);margin-bottom:6px}.finding-card .local-score{font-weight:700}.inline-toolbar>.scan-actions{display:flex;align-items:center;flex:1;flex-wrap:wrap;gap:4px 8px;border:0;padding:0;margin:0;background:transparent;min-width:0}.inline-toolbar>.scan-actions>p{margin:0}.inline-toolbar>.scan-actions>ul,.inline-toolbar>.scan-actions>.warning{flex-basis:100%}.inline-toolbar button{margin:0}.card{padding:var(--inline-pad);font:14px/1.4 system-ui;border-radius:8px}h2{font-size:15px;margin:0 0 4px}p{margin:4px 0}li,details{margin:4px 0}summary{min-height:24px;padding-block:2px}ul{margin:4px 0}.services{gap:6px}.services>li{padding:8px}.service-results,.service-origin{margin:4px 0}.service-results{gap:4px}.service-verdict{padding:1px 6px}button{min-height:var(--control-size,44px);padding:4px 10px}.hybrid-report-link{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}.hybrid-report-link>span{overflow-wrap:anywhere;min-width:0}.service-resource{min-width:0}.finding-summary{font-weight:650}.finding-overview,.overview-report-link{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}.finding-overview p,.overview-report-link span{overflow-wrap:anywhere;min-width:0}.overview-report-link span:empty{display:none}button[aria-disabled=true]{opacity:.65;cursor:wait}.inline-explanation{color:var(--text-muted,#536579)}';
             const toolbar=n('div','','inline-toolbar');
-            if(data.scanJob)toolbar.append(actions);toolbar.append(switcher);
+            if(scanJob)toolbar.append(actions);toolbar.append(switcher);
             const explanationTexts = new Set([t('analysisLimit'),t('analysisScoreExplanation'),t('analysisExportSensitive')]);
             for(const view of [card,overview]) {
                 const explanation=details(view===card?'expert-explanation':'simple-explanation',t('hybridReportExplanation'));explanation.className='inline-explanation';
@@ -884,23 +1101,35 @@ const ThundyAnalysis = (() => {
             }
             if(data.sourcePersistenceFailed)overview.append(n('p',persistenceMessage,'warning'));
             if(data.reportArchiveBlocked)overview.append(n('p',t('analysisReportArchiveBlocked'),'warning'));
-            const scanState = data.scanJob?.state;
-            const hasStatus = ['queued','running','pending','incomplete','failed','deferred'].includes(scanState);
-            const summaryStatus = hasStatus ? t('scanState_'+scanState) : data.sourcePersistenceFailed ? t('scanState_failed') : '';
-            const disclosure = details('inline-inspection',[t('analysisCompactDetails'),summaryStatus].filter(Boolean).join(' · '));
+            const disclosure = details('inline-inspection',t('analysisCompactDetails'));
             disclosure.className = 'inline-inspection';
             const secondary = n('div','','inspection-summary');
             secondary.append(...Array.from(summaryCard.children).slice(2));
             disclosure.append(secondary,toolbar,card,overview);
+            if (hiddenWarning) summaryCard.append(n('p',hiddenWarning,'warning'));
+            if (hiddenHistoricalWarning) summaryCard.append(n('p',t('analysisHistoryFlagged'),'warning'));
+            if (localOnly) {
+                summaryCard.append(n('p',localLabel),settingsButton());
+                if (data.sourceSessionOnly) summaryCard.append(n('p',t('sourceSessionOnly'),'warning'));
+            }
             summaryCard.append(disclosure);
             style.textContent += '.inline-inspection>summary,.finding-card>.local-score-breakdown>summary{font-weight:650}.inline-inspection[open]>summary{margin-bottom:6px}.inline-inspection>.card{margin-bottom:6px}.finding-card>.local-score-breakdown{margin-block:2px}';
             breakdown.className = 'local-score-breakdown';
             root.replaceChildren(style,palette,live,summaryCard);
-        } else root.replaceChildren(style,palette,live,summaryCard,switcher,...(data.scanJob?[actions]:[]),card,overview);
+        } else {
+            if (popupLocalOnly) {
+                summaryCard.append(settingsButton());
+                if (data.sourceSessionOnly) summaryCard.append(n('p',t('sourceSessionOnly'),'warning'));
+            }
+            root.replaceChildren(style,palette,live,summaryCard,switcher,...(scanJob?[actions]:[]),card,overview);
+        }
         if (inline) document.__thundyMessageAppearance?.(palette);
         if (wasPresent && changed) live.textContent = [t(title),announcement].join(' · ');
         host.dataset.announcement = announcement;
         if (!wasPresent) { const mount = document.getElementById('analysisSourceMount'); if (mount) mount.append(host); else document.body.prepend(host); }
+        const progressParent = inline ? document.body : document.getElementById('analysisSourceMount')?.parentElement || document.body;
+        if (progressParent.firstElementChild !== progressHost) progressParent.prepend(progressHost);
+        if (inline) document.__thundyMessageAppearance?.(progressRoot.querySelector('style[data-thundy-theme]'));
         if (focused) {
             const target=Array.from(root.querySelectorAll('[data-focus-key]')).find(node => {
                 if (node.dataset.focusKey !== focused || node.disabled || node.closest('[hidden]')) return false;
@@ -909,6 +1138,7 @@ const ThundyAnalysis = (() => {
                     !disclosure.parentElement?.closest('details:not([open])');
             });
             const fallback = focused.startsWith('history-') && !inline ? root.querySelector('[data-key="unbound-history"] summary') :
+                focused === 'scan-start' && (localOnly || popupLocalOnly) ? root.querySelector('[data-focus-key="scan-settings"]') :
                 inline ? root.querySelector('[data-key="inline-inspection"] > summary') : switcher;
             (target || fallback)?.focus({preventScroll:true});
         }
@@ -925,7 +1155,8 @@ const ThundyAnalysis = (() => {
     function labels(get) {
         const keys = ['providerMalicious','providerSuspicious','providerNoDetection','providerUnknown','urlscanReportLink','analysisRunningHeading','analysisLocalNoFinding','analysisLinksGroup','analysisAttachmentsGroup','auditUnavailable','auditDecisionScore','attachmentSaveWithThundy','attachmentSaveRequested','attachmentOpenWithThundy','attachmentOpenRequested','attachmentOpenFailed','attachmentFailed','attachmentReadFailed','attachmentContextChanged','analysisOverviewOpenReport','analysisOverviewOpenFinding','analysisLocalOnly','analysisProviderFindingsCount','analysisProviderPendingCount','analysisProviderErrorsCount','hybridReportOpen','hybridReportUnavailable','hybridReportTechnical','hybridReportExplanation','localScoreMessage','apiDebugOpen','apiDebugFailureHint',...['snapshot_invalid','snapshot_collision','snapshot_count','snapshot_bytes','storage_failed'].map(reason=>'analysisPersistence_'+reason),'analysisQuotaReset','analysisRetryAt','analysisLocalBackoff','hybridExpertEmpty','hybridExpertTitle','hybridExpertScope','hybridExpertMissing','hybridExpertYes','hybridExpertNo','hybridExpert_identity','hybridExpert_assessment','hybridExpert_scanners','hybridExpert_antivirus','hybridExpert_reports','hybridExpert_counts','hybridExpert_signatures','hybridExpert_mitre','hybridExpert_network','hybridExpert_processes','hybridExpert_extracted','hybridExpert_certificates','assessmentCompletion','assessmentCompletion_pending','assessmentCompletion_complete','assessmentCompletion_unknown','assessmentCompletion_failed','assessmentConflict','assessmentSignals','assessmentJob',...['verdict','scanner','threat_score','multiscan_result','threat_level','whitelist','overall','urlscan','engines','brand','report'].map(c=>'assessmentSignal_'+c),'scanCoverage','scanCoverageAttachments','scanCoverageLinks','scanCoverage_read_failed','scanCoverage_size_limit','scanCoverage_resource_limit','scanCoverage_inventory_incomplete','scanFailure_source_capacity','scanFailure_cancelled','scanFailure_timeout','scanFailure_scan_failed','scanActions','scanStart','scanRepeat','scanRefresh','scanRunning','scanProgress','scanMigrationNotice','scanState_idle','scanState_queued','scanState_running','scanState_completed','scanState_pending','scanState_incomplete','scanState_failed','scanState_blocked','scanState_deferred','bannerOpenOptions','auditLocalScore','analysisProviderConfigured','analysisProviderNoKey','analysisSimple','analysisExpert','analysisSimpleDocumentationIncomplete','analysisSimpleNone','analysisSimpleCaution','analysisSimpleDanger','analysisSimpleIncomplete','analysisSimpleBasis','analysisScoreExplanation','analysisApprovalRequired','analysisContinueWarning','analysisConflict','analysisExportSensitive','analysisModeResponses','analysisModeResponsesFailed','analysisCurrentAvailability','analysisStoredDataIncomplete','analysisCurrentFindWarning','analysisHistoryPages','analysisHistoryEntries','analysisHistoryFlagged','analysisHistoryFindWarning','auditPrevious','auditNext','analysisReportArchiveBlocked','analysisHistoryTitle','analysisHistoryWarning','analysisPersistenceFailed','analysisResources','analysisResourceLocal','analysisResourceTarget','analysisResourceNoExternal','analysisModeUnknown','analysisModeRunning','analysisModeSubmitted','analysisModeIncomplete','analysisModePartial','analysisModeFailed','analysisModeResults','analysisResourceMessage','analysisResourceAttachment','analysisResourceLink','analysisResourceUnknown','analysisTruncated','analysisUnavailable','analysisTitle','analysisUnknown','analysisTimeUnknown','analysisMixed','analysisExternal','analysisLocal','analysisLocalChecked','analysisLocalIncomplete','analysisLocalUnavailable','analysisLocalPending','analysisObserved','analysisFindingObserved','analysisAttempted','analysisPartial','analysisOtherServices','analysisLimit'];
         keys.push('transferReview','transferAccepted','transferFailed','transferSend','transferVisibility','sourceSessionOnly','linkCancel','uploadSentUnassigned','errorHostPermissionMissing','analysisContextChanged','scanCoverage_size_limit');
-        keys.push('analysisCompactDetails','analysisDetectionGrouping','riskScoreFormula','riskScoreNoPoints','riskScoreTotal',
+        keys.push('authNoTrustedResult','analysisCompactDetails','analysisDetectionGrouping','riskScoreFormula','riskScoreNoPoints','riskScoreTotal',
+            ...['low','unknown','caution','high','critical'].map(level=>'protectionSeverity_'+level),
             ...['family','category','brand','signature'].map(kind => 'detectionKind_'+kind),
             ...['malware','virus','trojan','ransomware','worm','spyware','adware','backdoor','downloader','dropper','infostealer','rootkit','phishing','scam','fraudulent_shop','phishing_shop'].map(category=>'detectionCategory_'+category));
         for (const [prefix, values] of [['Scope',scopes],['State',states],['Source',['remote','cache','stored','attempt']],['Verdict',verdicts],['Reason',['unconfigured','disabled','provider_disabled','permission','authorization','policy','on_action','unrecorded','manual','sender','links_disabled','transfer_approval','no_resources','quota','running','provider_error']]]) for (const value of values) keys.push('analysis'+prefix+'_'+value);

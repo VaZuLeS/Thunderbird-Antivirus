@@ -43,23 +43,52 @@ const AuditExport = (() => {
     const policyBlocked = record => Number.isFinite(record.blockedAt) && !!record.blockReason &&
         !record.approvalDecision && ['PENDING','ABORTED'].includes(record.outcome);
     const outcome = record => policyBlocked(record) ? 'BLOCKED' : record.outcome;
-    function filter(records, options) {
-        const query = (options.query || '').toLowerCase();
-        const from = options.from ? new Date(options.from + 'T00:00:00').getTime() : -Infinity;
-        const to = options.to ? new Date(options.to + 'T23:59:59.999').getTime() : Infinity;
-        return records.filter(record => (!options.outcome || outcome(record) === options.outcome) &&
-            (!query || record.url.toLowerCase().includes(query) || String(record.id || '').toLowerCase().includes(query)) &&
-            (options.minScore === '' || options.minScore == null || (Number.isFinite(record.score) && record.score >= Number(options.minScore))) && record.clickedAt >= from && record.clickedAt <= to);
+    function dateRange(options = {}) {
+        const date = (value, end) => typeof value === 'string' && /^\d{4,6}-\d{2}-\d{2}$/.test(value)
+            ? new Date(value + 'T' + (end ? '23:59:59.999' : '00:00:00')).getTime() : NaN;
+        const from = date(options.from,false), to = date(options.to,true);
+        return {from:Number.isFinite(from) ? from : -Infinity,to:Number.isFinite(to) ? to : Infinity};
     }
+    function matcher(options = {}) {
+        const query = typeof options.query === 'string' ? options.query.slice(0,2048).toLowerCase() : '';
+        const {from,to} = dateRange(options);
+        return record => {
+            const score = record.scoreAtDecision ?? record.score;
+            return (!options.outcome || outcome(record) === options.outcome) &&
+                (!query || String(record.url || '').toLowerCase().includes(query) || String(record.id || '').toLowerCase().includes(query)) &&
+                (options.minScore === '' || options.minScore == null || (Number.isFinite(score) && score >= Number(options.minScore))) &&
+                record.clickedAt >= from && record.clickedAt <= to;
+        };
+    }
+    const filter = (records, options) => records.filter(matcher(options));
     const riskyOpened = record => record.outcome === 'OPENED' && ((Number.isFinite(record.scoreAtDecision) && record.scoreAtDecision >= 50) || /MALICIOUS|SUSPICIOUS/.test(record.verdictAtDecision || ''));
-    return { csv, json, redacted, filter, outcome, riskyOpened };
+    return { csv, json, redacted, filter, matcher, dateRange, outcome, riskyOpened };
 })();
 
 if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded', async () => {
+    if (!document.getElementById('auditRows')) return;
     if (ThundyI18n.ready) await ThundyI18n.ready;
     const t = key => ThundyI18n.get(key);
     const $ = id => document.getElementById(id);
-    let records = [], snapshot = null, page = 0, refreshGeneration = 0, fullFormat = null;
+    let records = [], snapshot = null, summary = null, matched = null, page = 0, refreshGeneration = 0, fullFormat = null;
+    let cursors = [null], searchTimer, loading = false;
+    const queries = {};
+    function cancelQuery(kind) {
+        const requestId = queries[kind];
+        delete queries[kind];
+        if (requestId) void browser.runtime.sendMessage({action:'cancelLinkAuditQuery',requestId}).catch(()=>{});
+    }
+    async function query(kind, action, options) {
+        cancelQuery(kind);
+        const requestId = Date.now().toString(36) + '_' + Math.random().toString(36).slice(2);
+        queries[kind] = requestId;
+        try {
+            const data = await browser.runtime.sendMessage({action,requestId,...options});
+            return queries[kind] === requestId ? data : null;
+        } finally {
+            if (queries[kind] === requestId) delete queries[kind];
+        }
+    }
     const pageSize = 50;
     const decisionKeys = { OPENED: 'auditOpened', BLOCKED: 'auditPolicyBlocked', ABORTED: 'auditAborted', OPEN_ERROR: 'auditOpenError', PENDING: 'auditPending' };
     const blockReasons = {malicious:'protectionMalicious',threshold:'protectionManagedThreshold',unknown:'analysisSimpleIncomplete',
@@ -70,7 +99,9 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
         const keys = { CLEAN: 'providerNoDetection', MALICIOUS: 'providerMalicious', MALICIOUS_VISUAL: 'providerMalicious', SUSPICIOUS: 'providerSuspicious', PENDING: 'providerPending', UNKNOWN: 'providerUnknown', ERROR: 'providerUnknown', NOT_CHECKED: 'providerUnknown' };
         return Object.hasOwn(keys, value) ? t(keys[value]) : String(value);
     };
-    const selected = () => AuditExport.filter(records, { query: $('auditSearch').value, outcome: $('auditOutcome').value, minScore: $('auditMinScore').value, from: $('auditFrom').value, to: $('auditTo').value });
+    const filters = () => ({ query: $('auditSearch').value, outcome: $('auditOutcome').value, minScore: $('auditMinScore').value,
+        from: $('auditFrom').value, to: $('auditTo').value });
+    const profileLabel = () => t('auditProfile') + ' · ' + snapshot.profileId;
     const date = value => value == null ? '—' : new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'short', timeStyle: 'medium' }).format(new Date(value));
     const node = (tag, value, className = '') => { const element = document.createElement(tag); element.textContent = value; element.className = className; return element; };
     function render() {
@@ -78,12 +109,8 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
         const expanded = new Set(rows.filter(row => row.querySelector('details[open]')).map(row => row.dataset.recordId));
         const focusedId = document.activeElement?.localName === 'summary' ? document.activeElement.closest('tr')?.dataset.recordId : null;
         let restoreFocus = null;
-        const filtered = selected(); page = Math.min(page, Math.max(0, Math.ceil(filtered.length / pageSize) - 1));
-        $('auditRows').replaceChildren(); $('auditSummary').replaceChildren();
-        for (const [outcome, key] of Object.entries(decisionKeys)) $('auditSummary').appendChild(node('div', t(key) + ': ' + records.filter(record => AuditExport.outcome(record) === outcome).length, 'card'));
-        $('auditSummary').appendChild(node('div', t('auditRiskyOpened') + ': ' + records.filter(AuditExport.riskyOpened).length, 'card'));
-        $('auditCount').textContent = t('auditRecords') + ': ' + filtered.length + ' / ' + records.length;
-        for (const record of filtered.slice(page * pageSize, (page + 1) * pageSize)) {
+        $('auditRows').replaceChildren();
+        for (const record of records) {
             const row = document.createElement('tr'); row.dataset.recordId = record.id;
             if (AuditExport.riskyOpened(record)) row.className = 'audit-risky';
             const time = document.createElement('td'); time.append(node('div', date(record.clickedAt)), node('small', date(record.decidedAt)));
@@ -135,28 +162,79 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
             if (focusedId === String(record.id)) restoreFocus = details.querySelector('summary');
             details.appendChild(reasons); address.appendChild(details); row.append(time, decision, score, verdict, address); $('auditRows').appendChild(row);
         }
-        $('auditPage').textContent = (page + 1) + ' / ' + Math.max(1, Math.ceil(filtered.length / pageSize));
-        $('auditPrevious').disabled = page === 0; $('auditNext').disabled = (page + 1) * pageSize >= filtered.length;
-        $('auditJson').disabled = $('auditCsv').disabled = $('auditShare').disabled = !snapshot;
+        renderPageState();
         if (focusedId) (restoreFocus || document.querySelector('.audit-table-wrap')).focus();
     }
-    async function refresh() {
+    function renderPageState() {
+        $('auditCount').textContent = t('auditRecords') + (matched != null ? ' · ' + matched + (summary ? ' / ' + summary.total : '') : '');
+        $('auditPage').textContent = String(page + 1) + (matched != null ? ' / ' + Math.max(page + 1, Math.ceil(matched / pageSize)) : '');
+        $('auditPrevious').disabled = loading || page === 0;
+        $('auditNext').disabled = loading || !snapshot?.next;
+        $('auditJson').disabled = $('auditCsv').disabled = $('auditShare').disabled = loading || !snapshot;
+    }
+    async function refreshSummary(kind, currentFilters) {
+        try {
+            const data = await query(kind,'getLinkAuditSummary',{filters:currentFilters});
+            if (!data?.success) return;
+            if (kind === 'filtered') matched = data.summary.matched;
+            else {
+                summary = data.summary;
+                if (!Object.values(filters()).some(Boolean)) matched = summary.total;
+                $('auditSummary').replaceChildren(...Object.entries(decisionKeys).map(([decision,key]) =>
+                    node('div', t(key) + ' · ' + (summary.outcomes[decision] || 0), 'card')),
+                    node('div', t('auditRiskyOpened') + ' · ' + summary.risky, 'card'));
+            }
+            renderPageState();
+        } catch (_) { /* summary counts are optional while browsing */ }
+    }
+    async function loadPage(target, currentFilters = filters()) {
         const generation = ++refreshGeneration;
+        loading = true;
+        renderPageState();
         $('auditStatus').textContent = t('linkChecking');
         try {
-            const data = await browser.runtime.sendMessage({ action: 'getLinkAudit' });
+            const data = await query('page','getLinkAuditPage',{filters:currentFilters,cursor:cursors[target]});
             if (generation !== refreshGeneration) return;
-            if (!data || !data.success) throw new Error('Cannot read audit');
-            records = data.records; snapshot = data; render();
-            $('auditStatus').textContent = t('auditProfile') + ': ' + data.profileId;
-        } catch (error) { if (generation !== refreshGeneration) return; snapshot = null; render(); $('auditStatus').textContent = t('auditFailure'); }
+            if (!data?.success) throw new Error('Cannot read audit');
+            page = target;
+            cursors[page + 1] = data.next;
+            records = data.records;
+            snapshot = data;
+            loading = false;
+            render();
+            $('auditStatus').textContent = profileLabel();
+            return true;
+        } catch (_) {
+            if (generation !== refreshGeneration) return;
+            loading = false;
+            snapshot = null;
+            renderPageState();
+            $('auditStatus').textContent = t('auditFailure');
+        }
+    }
+    async function refresh(updateGlobal = false) {
+        if (searchTimer != null) clearTimeout(searchTimer);
+        cancelQuery('filtered');
+        const currentFilters = filters();
+        const filtered = Object.values(currentFilters).some(Boolean);
+        matched = !filtered && !updateGlobal ? summary?.total ?? null : null;
+        cursors = [null];
+        if (updateGlobal) void refreshSummary('global');
+        const pageReady = loadPage(0,currentFilters);
+        const generation = refreshGeneration;
+        if (await pageReady && filtered && generation === refreshGeneration) {
+            void refreshSummary('filtered',currentFilters);
+        }
     }
     async function download(format) {
-        if (!snapshot) return;
-        const data = selected().map(record => ({ ...record }));
+        if (!snapshot || loading) return;
+        const currentFilters = filters();
         try {
+            const exported = await browser.runtime.sendMessage({action:'getLinkAudit', filters:currentFilters});
+            if (!exported?.success) throw new Error('Cannot export audit');
+            const data = AuditExport.filter(exported.records, currentFilters);
             const shared = format === 'share';
-            const content = shared ? await AuditExport.json(AuditExport.redacted(data),{kind:'thundy-link-audit-redacted'}) : format === 'json' ? await AuditExport.json(data, { profileId: snapshot.profileId, extensionVersion: browser.runtime.getManifest().version, retentionDays: snapshot.retentionDays, maxRecords: snapshot.maxRecords, filters: { query: $('auditSearch').value, outcome: $('auditOutcome').value, minScore: $('auditMinScore').value, from: $('auditFrom').value, to: $('auditTo').value } }) : AuditExport.csv(data);
+            const content = shared ? await AuditExport.json(AuditExport.redacted(data),{kind:'thundy-link-audit-redacted'}) : format === 'json' ? await AuditExport.json(data, { profileId: exported.profileId, extensionVersion: browser.runtime.getManifest().version, retentionDays: exported.retentionDays, maxRecords: exported.maxRecords, filters: currentFilters }) : AuditExport.csv(data);
             const url = URL.createObjectURL(new Blob([content], { type: format !== 'csv' ? 'application/json' : 'text/csv;charset=utf-8' }));
             try { await browser.downloads.download({ url, filename: (shared ? 'thundy-link-audit-redacted-' : 'thundy-link-audit-') + new Date().toISOString().slice(0, 10) + '.' + (shared?'json':format), saveAs: true }); }
             finally { URL.revokeObjectURL(url); }
@@ -164,9 +242,21 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
         } catch (error) { $('auditStatus').textContent = t('auditExportFailed'); }
     }
     $('auditFilters').addEventListener('submit', event => event.preventDefault());
-    $('auditFilters').addEventListener('input', () => { page = 0; render(); });
+    $('auditFilters').addEventListener('input', () => {
+        ++refreshGeneration;
+        cancelQuery('page');
+        cancelQuery('filtered');
+        matched = null;
+        loading = true;
+        renderPageState();
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(refresh,180);
+    });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-    $('auditRefresh').addEventListener('click', refresh);
+    $('auditRefresh').addEventListener('click', () => void refresh(true));
+    document.defaultView.addEventListener('pagehide', () => {
+        for (const kind of Object.keys(queries)) cancelQuery(kind);
+    });
     $('auditShare').addEventListener('click', () => download('share'));
     for (const [id,format] of [['auditJson','json'],['auditCsv','csv']]) {
         $(id).addEventListener('click', () => {
@@ -183,12 +273,13 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
         $('auditFullConfirm').close();
         if (format) void download(format);
     });
-    $('auditPrevious').addEventListener('click', () => { page--; render(); }); $('auditNext').addEventListener('click', () => { page++; render(); });
+    $('auditPrevious').addEventListener('click', () => { if (!loading && page > 0) void loadPage(page - 1); });
+    $('auditNext').addEventListener('click', () => { if (!loading && snapshot?.next) void loadPage(page + 1); });
     $('auditClear').addEventListener('click', () => { $('auditConfirm').showModal(); $('auditKeep').focus(); });
     $('auditKeep').addEventListener('click', () => $('auditConfirm').close());
     $('auditDelete').addEventListener('click', async () => {
-        try { const result = await (typeof ThundySettings !== 'undefined' ? ThundySettings.send({action:'clearLinkAudit'}) : browser.runtime.sendMessage({action:'clearLinkAudit'})); if (!result || !result.success) throw new Error('Cannot clear audit'); $('auditConfirm').close(); await refresh(); }
+        try { const result = await (typeof ThundySettings !== 'undefined' ? ThundySettings.send({action:'clearLinkAudit'}) : browser.runtime.sendMessage({action:'clearLinkAudit'})); if (!result || !result.success) throw new Error('Cannot clear audit'); $('auditConfirm').close(); await refresh(true); }
         catch (error) { $('auditStatus').textContent = t('auditFailure'); }
     });
-    refresh();
+    void refresh(true);
 });

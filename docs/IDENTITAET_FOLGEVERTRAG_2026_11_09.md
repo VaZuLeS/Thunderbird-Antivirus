@@ -14,6 +14,14 @@ Stand: 9. November 2026. Untersuchung, **keine Bestandsmigration**. Die frühere
 
 Die native Identitätsprobe `--identity-lifecycle-check` verwendet reale Nachrichten, IndexedDB, Ressourcenleser und Writer. Sie erfasst die Slot-/Scorefolgen unter `contentIdentity.runtimeConsequences` sowie Kopieren, Verschieben, Statusänderung, Komprimieren und Neustart. Synthetische Providerberichte werden ausdrücklich als solche markiert. Die Nachweise gelten nur für die jeweils genannten Paketbytes und lokalen mbox-Profile.
 
+## Native Nachprüfung mit 1.26.4
+
+Thunderbird 140.0 ESR lief mit frischen Profilen und dem Kandidaten-XPI mit SHA-256 `57e1abab33938078cc198fe9f2f8f4ef9c9068d07bd96b7db0bf44630f406786`. Alle Nachrichten, Berichte und IMAP-Anmeldedaten waren synthetisch. Es gab keine Live-Aufträge bei Analysediensten.
+
+- **Lokale mbox-Ordner.** Zwei Nachrichten mit gleicher Message-ID, gleichem Namen für den Anhang und gleich langen, unterschiedlichen Anhangbytes blieben bei der Prüfung unterscheidbar. Der Anhangbefund des ersten Exemplars wurde für die anderen Bytes verworfen. Diese Probe erhielt den ursprünglichen aktuellen Befund und Score nach dem Schreiben des zweiten Exemplars. Kopieren, Verschieben, Markieren, Komprimieren, Neustart und Wiederherstellen des Profils wurden geprüft. Der gemeinsame Alt-Schlüssel blieb als Ausgangspunkt der Ablage bestehen.
+- **IMAP.** Auf einem separaten Dovecot über Loopback blieben zwei verschiedene MIME-Inhalte mit derselben Message-ID beim Kopieren und Verschieben unterscheidbar. Der native Client las die beiden Anhanghashes am jeweiligen Vorkommen. Flags, Löschen im Testordner, Komprimieren und Neustart wurden geprüft. Danach bestanden die Kopie und die verschobene Nachricht weiter. Das Linkprotokoll blieb unverändert.
+- **Vertrag vor Migration.** ID-Gleichheit und identische Ressourcenbytes reichen für die Zuordnung eines Vorkommens nicht aus. Der Test führte Ordneroperationen über die privilegierte Thunderbird-Teststeuerung aus. Dem Add-on fehlten `accountsRead` sowie die Ereignisse `onCopied`, `onMoved` und `onDeleted`. Eine künftige Migration braucht einen nachgewiesenen Locator- und Ereignisvertrag oder eine konservative Strategie ohne automatische Wiederzuordnung. Bestandsdaten bleiben unverändert.
+
 ## Getrennte Begriffe und vorgeschlagene Schnittstellen
 
 | Begriff | Vertrag des Folgeentwurfs |

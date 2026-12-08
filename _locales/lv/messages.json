@@ -1,4 +1,8 @@
 {
+  "authNoTrustedResult": { "message": "Nav rezultāta no uzticama avota" },
+  "linkAuditUnlimitedEntries": { "message": "Neierobežots ierakstu skaits" },
+  "linkAuditUnlimitedDays": { "message": "Neierobežots glabāšanas ilgums" },
+  "linkPreviousFinding": { "message": "Iepriekšējs konstatējums" },
   "protectionSeverity_low": { "message": "Zems risks" },
   "protectionSeverity_unknown": { "message": "Nezināms risks" },
   "protectionSeverity_caution": { "message": "Paaugstināts risks" },
@@ -12,8 +16,8 @@
   "linkAutoOpenBelow": { "message": "Atvērt uzreiz, ja vērtējums ir zemāks par šo" },
   "linkOpeningOptionsHelp": { "message": "Atstājiet vērtējumu tukšu, lai vienmēr rādītu saites dialogu." },
   "linkAuditRetentionTitle": { "message": "Saišu žurnāla glabāšana" },
-  "linkAuditLimit": { "message": "Maksimālais ierakstu skaits (tukšs = neierobežots)" },
-  "linkAuditDays": { "message": "Glabāšanas dienas (tukšs = neierobežots)" },
+  "linkAuditLimit": { "message": "Maksimālais ierakstu skaits" },
+  "linkAuditDays": { "message": "Glabāšanas dienas" },
   "protectionManagedColors": { "message": "Riska līmeņu krāsas nosaka jūsu organizācija." },
   "linkOpenedAutomatically": { "message": "Atvērts automātiski" },
   "providerSwitchHelp": {
@@ -2358,7 +2362,7 @@
     "message": "Ārējais pārbaudījums progresa gaitā"
   },
   "scanProgress": {
-    "message": "Pilnīgi iegūtie resursu"
+    "message": "Apstrādātās pārbaudes"
   },
   "scanMigrationNotice": {
     "message": "Izvēlieties automātiskās skenēšanas režīmu iestatījumos. līdz tam piemēro agrākos sūtītājus un manuālus noteikumus."

@@ -46,11 +46,18 @@
         title.textContent = t(headings[details.mode]);
         title.className = 'protection-decision '+details.mode;
         const risk = details.presentation;
+        delete title.dataset.severity;
+        title.style.removeProperty('--risk-accent');
+        title.style.removeProperty('--risk-width');
         if (risk && ['low','unknown','caution','high','critical'].includes(risk.severity) && /^#[a-f0-9]{6}$/i.test(risk.color)) {
             title.dataset.severity = risk.severity;
             title.style.setProperty('--risk-accent',risk.color);
             const caption = document.createElement('small');
-            caption.textContent = t('protectionSeverity_'+risk.severity);
+            if ([4,6,9,12].includes(risk.width)) title.style.setProperty('--risk-width',risk.width+'px');
+            const symbol = document.createElement('span');
+            symbol.setAttribute('aria-hidden','true');
+            symbol.textContent = ['○','?','△','▲','!'].includes(risk.symbol) ? risk.symbol : '';
+            caption.append(symbol,' ',t('protectionSeverity_'+risk.severity));
             title.append(' ',caption);
         }
         const detections = get('attachmentDetections');

@@ -7,7 +7,8 @@ const fs = require("node:fs"),
 const { chromium } = require("playwright"),
   { AxeBuilder } = require("@axe-core/playwright"),
   { languages, createReviews, addonMock } = require("./ui-fixtures.dev.cjs");
-const addonLanguages = Object.keys(require("../scripts/locale-catalogs.js").locales);
+const { locales, catalogFile } = require("../scripts/locale-catalogs.js");
+const addonLanguages = Object.keys(locales);
 const {
   messageHtml,
   prepareMessage,
@@ -317,7 +318,7 @@ async function interaction(page, c) {
       await page.locator('#hybridReportSearch').fill('');
     }
   } else if (c.view === 'api_debug.html') {
-    const catalog=JSON.parse(fs.readFileSync(path.join(root,'_locales',c.lang,'messages.json')));
+    const catalog=JSON.parse(fs.readFileSync(path.join(root,catalogFile(c.lang))));
     await page.waitForFunction(()=>!!document.getElementById('diagStatus').textContent);
     if(c.populated){
       await page.locator('#diagRuns button').waitFor();
@@ -333,7 +334,7 @@ async function interaction(page, c) {
     }else{assert.equal(await page.locator('#diagStatus').textContent(),catalog.diagOff.message);assert.equal(await page.locator('#diagExport').isDisabled(),true);}
     assert.equal(await page.evaluate(()=>uiTest.permissionRequests),0);
   } else if (c.view === 'security.html') {
-    const catalog=JSON.parse(fs.readFileSync(path.join(root,'_locales',c.lang,'messages.json')));
+    const catalog=JSON.parse(fs.readFileSync(path.join(root,catalogFile(c.lang))));
     if(c.scenario === 'expired') {
       assert.equal(await page.locator('#approvalForm').isVisible(),false);
       assert.equal(await page.locator('#status').textContent(),catalog.securityExpired.message);
@@ -420,9 +421,17 @@ async function interaction(page, c) {
     await attachmentMode.selectOption('block');
     await attachmentThreshold.fill('83');
     await attachmentUnknown.selectOption('block');
+    const unlimitedEntries = page.locator('[data-security="linkAuditUnlimitedEntries"]');
+    const unlimitedDays = page.locator('[data-security="linkAuditUnlimitedDays"]');
+    await unlimitedEntries.focus();
+    await page.keyboard.press('Space');
+    assert.ok(await page.locator('[data-security="linkAuditLimit"]').isDisabled());
+    assert.ok(await page.locator('[data-security="linkAuditDays"]').isEnabled());
+    await unlimitedDays.check();
     await page.locator('#securitySettingsForm button[type="submit"]').click();
     await page.waitForFunction(()=>uiTest.attachmentPolicy?.threshold===83);
     assert.deepEqual(await page.evaluate(()=>uiTest.attachmentPolicy),{mode:'block',threshold:83,unknown:'block'});
+    assert.deepEqual(await page.evaluate(()=>uiTest.linkAudit),{maxRecords:null,retentionDays:null});
     await page.locator('#analysisDefaultView').selectOption('expert');
     assert.equal(await page.locator('#settingsDirty').evaluate(el=>el.hidden),true,'display preferences marked unrelated settings as unsaved');
     await page.locator('#analysisShowHybridDetails').uncheck();
@@ -540,7 +549,7 @@ async function interaction(page, c) {
     await page.locator('#localProfileInput').fill(JSON.stringify(imported));await page.locator('#localProfilePreview').click();
     await page.waitForFunction(()=>!document.getElementById('localProfileApply').disabled);
     assert.deepEqual(await page.evaluate(()=>browser.storage.local.get(null)),savedBefore,'Protection preview changed saved data');
-    const catalog=JSON.parse(fs.readFileSync(path.join(root,'_locales',c.lang,'messages.json')));
+    const catalog=JSON.parse(fs.readFileSync(path.join(root,catalogFile(c.lang))));
     assert.ok((await page.locator('#localProfileDiff').textContent()).includes(catalog.localProfileYes.message));
     await page.evaluate(()=>uiTest.failSave=true);await page.locator('#localProfileApply').click();
     await page.waitForFunction(()=>!document.getElementById('localProfileApply').disabled);
@@ -581,7 +590,7 @@ async function interaction(page, c) {
     const sourceText = await page.locator("#thundy-analysis-status .card:not(.finding-card):visible").innerText();
     for (const brand of ["Hybrid Analysis","VirusTotal","URLhaus","AbuseIPDB","urlscan.io"])
       assert.ok(sourceText.includes(brand), "missing source: " + brand);
-    const sourceCatalog = JSON.parse(fs.readFileSync(path.join(root,"_locales",c.lang,"messages.json")));
+    const sourceCatalog = JSON.parse(fs.readFileSync(path.join(root,catalogFile(c.lang))));
     for (const key of ["analysisMixed","analysisSource_cache","analysisSource_stored","analysisState_submitted","analysisPartial"])
       assert.ok(sourceText.includes(sourceCatalog[key].message), "missing state: " + key);
 
@@ -636,7 +645,7 @@ async function interaction(page, c) {
         "decision-time score disappeared",
       );
       const catalog = JSON.parse(
-        fs.readFileSync(path.join(root, "_locales", c.lang, "messages.json")),
+        fs.readFileSync(path.join(root, catalogFile(c.lang))),
       );
       const historical = await row.locator("td").nth(3).textContent();
       assert.ok(historical.includes(catalog.auditVerdictAtDecision.message));
@@ -652,6 +661,7 @@ async function interaction(page, c) {
         "audit URL became navigable",
       );
       await page.locator("#auditOutcome").selectOption("ABORTED");
+      await page.waitForFunction(() => document.querySelectorAll('#auditRows tr').length === 1);
       assert.equal(await page.locator("#auditRows tr").count(), 1);
       await page.locator("#auditJson").click();
       assert.ok(await page.locator("#auditFullCancel").evaluate(el=>document.activeElement===el));
@@ -691,6 +701,7 @@ async function interaction(page, c) {
       assert.equal(JSON.parse(redacted).payload.kind,'thundy-link-audit-redacted');
       assert.doesNotMatch(redacted,/example\.invalid|synthetic-abort|profileId|reasons/);
       await page.locator("#auditOutcome").selectOption("");
+      await page.waitForFunction(() => document.querySelectorAll("#auditRows tr").length === 2);
       assert.equal(await page.locator("#auditRows tr").count(), 2);
     }
     await page.locator("#auditClear").click();
@@ -814,7 +825,7 @@ async function main() {
             await context.addInitScript(addonMock, {
               catalog: JSON.parse(
                 fs.readFileSync(
-                  path.join(root, "_locales", c.lang, "messages.json"),
+                  path.join(root, catalogFile(c.lang)),
                 ),
               ),
               lang: c.lang,
@@ -833,7 +844,7 @@ async function main() {
               c,
               JSON.parse(
                 fs.readFileSync(
-                  path.join(root, "_locales", c.lang, "messages.json"),
+                  path.join(root, catalogFile(c.lang)),
                 ),
               ),
             );

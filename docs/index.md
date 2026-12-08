@@ -5,11 +5,14 @@ title: Documentation / Dokumentation
 permalink: /documentation.html
 ---
 
-# Thundy AV documentation
+# Thundy AV – Dokumentation / Documentation
 
 | Deutsch | English |
 | --- | --- |
-| [Übersicht und Inhaltsverzeichnis](guide-de.md) | [Overview and contents](guide-en.md) |
+| [Vollständiges Inhaltsverzeichnis](guide-de.md) | [Full contents](guide-en.md) |
+| [Einrichten und E-Mails prüfen](guide-de.md#einrichten-und-e-mails-pruefen) | [Set up Thundy and check mail](guide-en.md#set-up-and-check-mail) |
+| [Thunderbird im Unternehmen betreiben](guide-de.md#thunderbird-im-unternehmen-betreiben) | [Deploy Thunderbird in an organization](guide-en.md#deploy-thunderbird) |
+| [Sicherheitsvorfälle untersuchen](guide-de.md#sicherheitsvorfaelle-untersuchen) | [Investigate security incidents](guide-en.md#investigate-security-incidents) |
 | [Verwalteter Thunderbird und `policies.json`](UNTERNEHMENSRICHTLINIE.md) | [Managed Thunderbird and `policies.json`](enterprise-policy.en.md) |
 | [Python-Empfänger mit TLS, SMTP und Testereignis](python-receiver.md) | [Python receiver with TLS, SMTP and a test event](python-receiver.en.md) |
 | [Datenschutz und Datenflüsse](privacy_policy.md#deutsch) | [Privacy and data flows](privacy_policy.md#english) |

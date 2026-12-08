@@ -1,4 +1,8 @@
 {
+  "authNoTrustedResult": { "message": "Ei tulosta luotetusta lähteestä" },
+  "linkAuditUnlimitedEntries": { "message": "Rajoittamaton merkintöjen määrä" },
+  "linkAuditUnlimitedDays": { "message": "Rajoittamaton säilytysaika" },
+  "linkPreviousFinding": { "message": "Aiempi havainto" },
   "protectionSeverity_low": { "message": "Pieni riski" },
   "protectionSeverity_unknown": { "message": "Tuntematon riski" },
   "protectionSeverity_caution": { "message": "Kohonnut riski" },
@@ -12,8 +16,8 @@
   "linkAutoOpenBelow": { "message": "Avaa suoraan tämän pistemäärän alittuessa" },
   "linkOpeningOptionsHelp": { "message": "Jätä pistemäärä tyhjäksi, jos linkin valintaikkuna näytetään aina." },
   "linkAuditRetentionTitle": { "message": "Linkkilokin säilytys" },
-  "linkAuditLimit": { "message": "Merkintöjen enimmäismäärä (tyhjä = rajaton)" },
-  "linkAuditDays": { "message": "Säilytysaika päivinä (tyhjä = rajaton)" },
+  "linkAuditLimit": { "message": "Merkintöjen enimmäismäärä" },
+  "linkAuditDays": { "message": "Säilytysaika päivinä" },
   "protectionManagedColors": { "message": "Organisaatiosi määrittää riskitasojen värit." },
   "linkOpenedAutomatically": { "message": "Avattu automaattisesti" },
   "providerSwitchHelp": {
@@ -2358,7 +2362,7 @@
     "message": "Ulkoinen tarkastus edistyy"
   },
   "scanProgress": {
-    "message": "Täydelliset resursseja"
+    "message": "Käsitellyt tarkistukset"
   },
   "scanMigrationNotice": {
     "message": "Valitse automaattinen skannausasetukset. siihen asti, aikaisempi lähettäjä ja manuaalinen sääntöjä sovelletaan."

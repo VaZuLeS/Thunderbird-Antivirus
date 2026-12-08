@@ -1,4 +1,8 @@
 {
+  "authNoTrustedResult": { "message": "Intet betroet resultat" },
+  "linkAuditUnlimitedEntries": { "message": "Ubegrænset antal poster" },
+  "linkAuditUnlimitedDays": { "message": "Ubegrænset opbevaringstid" },
+  "linkPreviousFinding": { "message": "Tidligere fund" },
   "protectionSeverity_low": { "message": "Lav risiko" },
   "protectionSeverity_unknown": { "message": "Ukendt risiko" },
   "protectionSeverity_caution": { "message": "Forhøjet risiko" },
@@ -12,8 +16,8 @@
   "linkAutoOpenBelow": { "message": "Åbn direkte under denne score" },
   "linkOpeningOptionsHelp": { "message": "Lad feltet være tomt for altid at vise linkdialogen." },
   "linkAuditRetentionTitle": { "message": "Opbevaring af linkloggen" },
-  "linkAuditLimit": { "message": "Maks. antal poster (tomt = ubegrænset)" },
-  "linkAuditDays": { "message": "Opbevaring i dage (tomt = ubegrænset)" },
+  "linkAuditLimit": { "message": "Maks. antal poster" },
+  "linkAuditDays": { "message": "Opbevaring i dage" },
   "protectionManagedColors": { "message": "Din organisation vælger farverne for risikoniveauerne." },
   "linkOpenedAutomatically": { "message": "Åbnet automatisk" },
   "providerSwitchHelp": {
@@ -2358,7 +2362,7 @@
     "message": "Udvendig kontrol i fremskridt"
   },
   "scanProgress": {
-    "message": "Kompletterede ressourcer"
+    "message": "Behandlede kontroller"
   },
   "scanMigrationNotice": {
     "message": "Vælg en automatisk skanningsløsning i indstillingerne. Indtil da gælder de foregående sender- og manuelle regler."

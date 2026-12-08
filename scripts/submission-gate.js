@@ -64,7 +64,7 @@ function liveTestSummary(rootDir, version) {
       filled: !summaryLine.includes('__') && (!!okMatch || !!failMatch),
       okCount: okMatch ? parseInt(okMatch[1], 10) : 0,
       failCount: failMatch ? parseInt(failMatch[1], 10) : 0,
-      source: path.relative(rootDir, file)
+      source: path.relative(rootDir, file).split(path.sep).join('/')
     };
   }
   return { present: false, filled: false, okCount: 0, failCount: 0, source: null };

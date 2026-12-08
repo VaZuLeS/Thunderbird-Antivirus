@@ -1,4 +1,8 @@
 {
+  "authNoTrustedResult": { "message": "Níl toradh ó fhoinse iontaofa" },
+  "linkAuditUnlimitedEntries": { "message": "Líon neamhtheoranta iontrálacha" },
+  "linkAuditUnlimitedDays": { "message": "Tréimhse choinneála neamhtheoranta" },
+  "linkPreviousFinding": { "message": "Toradh roimhe seo" },
   "protectionSeverity_low": { "message": "Riosca íseal" },
   "protectionSeverity_unknown": { "message": "Riosca anaithnid" },
   "protectionSeverity_caution": { "message": "Riosca méadaithe" },
@@ -12,8 +16,8 @@
   "linkAutoOpenBelow": { "message": "Oscail go díreach faoi bhun an scóir seo" },
   "linkOpeningOptionsHelp": { "message": "Fág an scór folamh chun an dialóg naisc a thaispeáint i gcónaí." },
   "linkAuditRetentionTitle": { "message": "Tréimhse choinneála loga na nasc" },
-  "linkAuditLimit": { "message": "Uasmhéid iontrálacha (folamh = gan teorainn)" },
-  "linkAuditDays": { "message": "Laethanta coinneála (folamh = gan teorainn)" },
+  "linkAuditLimit": { "message": "Uasmhéid iontrálacha" },
+  "linkAuditDays": { "message": "Laethanta coinneála" },
   "protectionManagedColors": { "message": "Socraíonn d’eagraíocht dathanna na leibhéal riosca." },
   "linkOpenedAutomatically": { "message": "Osclaíodh go huathoibríoch" },
   "providerSwitchHelp": {
@@ -2358,7 +2362,7 @@
     "message": "Seiceáil sheachtrach ar siúl"
   },
   "scanProgress": {
-    "message": "Acmhainní críochnaithe"
+    "message": "Seiceálacha próiseáilte"
   },
   "scanMigrationNotice": {
     "message": "Roghnaigh mód scanta uathoibríoch i suímh. Go dtí sin, cuirfear rialacha an tseoltóra agus na lámhleabhair roimhe seo i bhfeidhm."

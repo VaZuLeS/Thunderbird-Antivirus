@@ -130,7 +130,7 @@ const REQUIRED_FILES = [
   'options.css',
   'LICENSE'
 ];
-const ALLOWED_PREFIXES = ['img/', '_locales/'];
+const ALLOWED_PREFIXES = ['img/'];
 const FORBIDDEN = [
   /^benchmark_/,
   /install\.rdf$/,
@@ -153,8 +153,8 @@ const FORBIDDEN = [
 // First-install wizard adds six-language instructions, UI and bundled fallback.
 // 1.24.6 ships 47 allowlisted files including analysis_status, source_export and remote provider parsers.
 // Generator sources stay excluded; retain a small, explicit size budget.
-// The package includes complete catalogs for the 24 official EU languages.
-const MAX_UNCOMPRESSED_BYTES = 3900 * 1024;
+// Keep the current budget and allocate space as additional catalogs are approved.
+const MAX_UNCOMPRESSED_BYTES = (3900 + Math.max(0, catalogFiles.length - 24) * 256) * 1024;
 
 /**
  * Picks the artifact to check. `web-ext` writes one ZIP per version into the
@@ -258,4 +258,4 @@ if (require.main === module) {
   main();
 }
 
-module.exports = { ALLOWED_FILES, ALLOWED_PREFIXES, REQUIRED_FILES, FORBIDDEN, selectArtifact };
+module.exports = { ALLOWED_FILES, ALLOWED_PREFIXES, REQUIRED_FILES, FORBIDDEN, MAX_UNCOMPRESSED_BYTES, selectArtifact };

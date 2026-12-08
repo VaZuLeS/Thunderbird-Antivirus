@@ -1,4 +1,8 @@
 {
+  "authNoTrustedResult": { "message": "Inget resultat från en betrodd källa" },
+  "linkAuditUnlimitedEntries": { "message": "Obegränsat antal poster" },
+  "linkAuditUnlimitedDays": { "message": "Obegränsad lagringstid" },
+  "linkPreviousFinding": { "message": "Tidigare fynd" },
   "protectionSeverity_low": { "message": "Låg risk" },
   "protectionSeverity_unknown": { "message": "Okänd risk" },
   "protectionSeverity_caution": { "message": "Förhöjd risk" },
@@ -12,8 +16,8 @@
   "linkAutoOpenBelow": { "message": "Öppna direkt under detta poängvärde" },
   "linkOpeningOptionsHelp": { "message": "Lämna fältet tomt för att alltid visa länkdialogen." },
   "linkAuditRetentionTitle": { "message": "Lagring av länkloggen" },
-  "linkAuditLimit": { "message": "Maximalt antal poster (tomt = obegränsat)" },
-  "linkAuditDays": { "message": "Antal dagar att spara (tomt = obegränsat)" },
+  "linkAuditLimit": { "message": "Maximalt antal poster" },
+  "linkAuditDays": { "message": "Antal dagar att spara" },
   "protectionManagedColors": { "message": "Din organisation anger färgerna för risknivåerna." },
   "linkOpenedAutomatically": { "message": "Öppnades automatiskt" },
   "providerSwitchHelp": {
@@ -2358,7 +2362,7 @@
     "message": "Extern kontroll i framsteg"
   },
   "scanProgress": {
-    "message": "Fullständiga resurser"
+    "message": "Bearbetade kontroller"
   },
   "scanMigrationNotice": {
     "message": "Välj en automatisk skanningsläge i inställningar. Fram till dess gäller föregående avsändare och manuella regler."

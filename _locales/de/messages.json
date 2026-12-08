@@ -1,4 +1,8 @@
 {
+  "authNoTrustedResult": { "message": "Kein Ergebnis aus vertrauenswürdiger Quelle" },
+  "linkAuditUnlimitedEntries": { "message": "Eintragszahl unbegrenzt" },
+  "linkAuditUnlimitedDays": { "message": "Aufbewahrungsdauer unbegrenzt" },
+  "linkPreviousFinding": { "message": "Früherer Befund" },
   "protectionSeverity_low": { "message": "Geringes Risiko" },
   "protectionSeverity_unknown": { "message": "Risiko unbekannt" },
   "protectionSeverity_caution": { "message": "Erhöhtes Risiko" },
@@ -12,8 +16,8 @@
   "linkAutoOpenBelow": { "message": "Unter dieser Punktzahl direkt öffnen" },
   "linkOpeningOptionsHelp": { "message": "Feld leer lassen, damit der Linkdialog immer erscheint." },
   "linkAuditRetentionTitle": { "message": "Aufbewahrung des Linkprotokolls" },
-  "linkAuditLimit": { "message": "Maximale Einträge (leer = unbegrenzt)" },
-  "linkAuditDays": { "message": "Aufbewahrung in Tagen (leer = unbegrenzt)" },
+  "linkAuditLimit": { "message": "Maximale Einträge" },
+  "linkAuditDays": { "message": "Aufbewahrung in Tagen" },
   "protectionManagedColors": { "message": "Die Organisation legt die Schweregradfarben fest." },
   "linkOpenedAutomatically": { "message": "Automatisch geöffnet" },
   "providerSwitchHelp": {
@@ -2361,7 +2365,7 @@
     "message": "Externe Prüfung läuft"
   },
   "scanProgress": {
-    "message": "Abgeschlossene Ressourcen"
+    "message": "Bearbeitete Prüfschritte"
   },
   "scanMigrationNotice": {
     "message": "Automatischen Scanmodus in den Einstellungen wählen. Bis dahin gelten die bisherigen Absender- und manuellen Regeln."

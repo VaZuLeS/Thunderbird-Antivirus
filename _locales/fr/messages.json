@@ -1,4 +1,8 @@
 {
+  "authNoTrustedResult": { "message": "Aucun résultat de source fiable" },
+  "linkAuditUnlimitedEntries": { "message": "Nombre d’entrées illimité" },
+  "linkAuditUnlimitedDays": { "message": "Durée de conservation illimitée" },
+  "linkPreviousFinding": { "message": "Détection antérieure" },
   "protectionSeverity_low": { "message": "Risque faible" },
   "protectionSeverity_unknown": { "message": "Risque inconnu" },
   "protectionSeverity_caution": { "message": "Risque accru" },
@@ -12,8 +16,8 @@
   "linkAutoOpenBelow": { "message": "Ouvrir directement en dessous de ce score" },
   "linkOpeningOptionsHelp": { "message": "Laissez le score vide pour toujours afficher la confirmation du lien." },
   "linkAuditRetentionTitle": { "message": "Conservation du journal des liens" },
-  "linkAuditLimit": { "message": "Nombre maximal d’entrées (vide = illimité)" },
-  "linkAuditDays": { "message": "Durée en jours (vide = illimitée)" },
+  "linkAuditLimit": { "message": "Nombre maximal d’entrées" },
+  "linkAuditDays": { "message": "Durée en jours" },
   "protectionManagedColors": { "message": "Votre organisation définit les couleurs des niveaux de risque." },
   "linkOpenedAutomatically": { "message": "Ouvert automatiquement" },
   "providerSwitchHelp": {
@@ -2358,7 +2362,7 @@
     "message": "Analyse externe en cours"
   },
   "scanProgress": {
-    "message": "Ressources traitées"
+    "message": "Vérifications traitées"
   },
   "scanMigrationNotice": {
     "message": "Choisissez le mode automatique dans les paramètres. Les règles précédentes restent applicables jusque-là."

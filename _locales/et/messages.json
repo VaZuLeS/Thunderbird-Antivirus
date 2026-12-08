@@ -1,4 +1,8 @@
 {
+  "authNoTrustedResult": { "message": "Usaldusväärsest allikast tulemus puudub" },
+  "linkAuditUnlimitedEntries": { "message": "Piiramatu kirjete arv" },
+  "linkAuditUnlimitedDays": { "message": "Piiramatu säilitusaeg" },
+  "linkPreviousFinding": { "message": "Varasem leid" },
   "protectionSeverity_low": { "message": "Madal risk" },
   "protectionSeverity_unknown": { "message": "Teadmata risk" },
   "protectionSeverity_caution": { "message": "Suurenenud risk" },
@@ -12,8 +16,8 @@
   "linkAutoOpenBelow": { "message": "Ava kohe sellest skoorist väiksema korral" },
   "linkOpeningOptionsHelp": { "message": "Lingidialoogi alati kuvamiseks jäta skoor tühjaks." },
   "linkAuditRetentionTitle": { "message": "Lingilogi säilitamine" },
-  "linkAuditLimit": { "message": "Kirjete ülempiir (tühi = piiramatu)" },
-  "linkAuditDays": { "message": "Säilitusaeg päevades (tühi = piiramatu)" },
+  "linkAuditLimit": { "message": "Kirjete ülempiir" },
+  "linkAuditDays": { "message": "Säilitusaeg päevades" },
   "protectionManagedColors": { "message": "Riskitasemete värvid määrab sinu organisatsioon." },
   "linkOpenedAutomatically": { "message": "Automaatselt avatud" },
   "providerSwitchHelp": {
@@ -2358,7 +2362,7 @@
     "message": "Välised kontrollid edendavad"
   },
   "scanProgress": {
-    "message": "Täiustatud ressursid"
+    "message": "Töödeldud kontrollid"
   },
   "scanMigrationNotice": {
     "message": "Valige automaatse skaneerimise režiim seadetes. seni, eelmine saatja ja käsitsi reeglid kehtivad."

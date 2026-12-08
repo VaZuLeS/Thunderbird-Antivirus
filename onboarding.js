@@ -58,11 +58,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   async function loadLanguage(value) {
     const token = ++languageLoad;
     try {
-      const response = await fetch(
-        browser.runtime.getURL("_locales/" + value + "/messages.json"),
-      );
-      if (!response.ok) throw new Error("CATALOG");
-      const result = await response.json();
+      const result = await ThundyI18n.loadCatalog(value);
       if (token !== languageLoad) return;
       catalog = result;
       language = value;

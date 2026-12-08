@@ -1,4 +1,8 @@
 {
+  "authNoTrustedResult": { "message": "Nema rezultata iz pouzdanog izvora" },
+  "linkAuditUnlimitedEntries": { "message": "Neograničen broj zapisa" },
+  "linkAuditUnlimitedDays": { "message": "Neograničeno razdoblje čuvanja" },
+  "linkPreviousFinding": { "message": "Prethodni nalaz" },
   "protectionSeverity_low": { "message": "Nizak rizik" },
   "protectionSeverity_unknown": { "message": "Nepoznat rizik" },
   "protectionSeverity_caution": { "message": "Povećan rizik" },
@@ -12,8 +16,8 @@
   "linkAutoOpenBelow": { "message": "Otvori izravno ispod ove ocjene" },
   "linkOpeningOptionsHelp": { "message": "Ostavi ocjenu praznom da se dijalog za poveznicu uvijek prikaže." },
   "linkAuditRetentionTitle": { "message": "Zadržavanje zapisa o poveznicama" },
-  "linkAuditLimit": { "message": "Najviše zapisa (prazno = neograničeno)" },
-  "linkAuditDays": { "message": "Dani zadržavanja (prazno = neograničeno)" },
+  "linkAuditLimit": { "message": "Najviše zapisa" },
+  "linkAuditDays": { "message": "Dani zadržavanja" },
   "protectionManagedColors": { "message": "Organizacija određuje boje razina rizika." },
   "linkOpenedAutomatically": { "message": "Automatski otvoreno" },
   "providerSwitchHelp": {
@@ -2358,7 +2362,7 @@
     "message": "Vanjski kontrolni postupak"
   },
   "scanProgress": {
-    "message": "Popunjeni izvori"
+    "message": "Obrađene provjere"
   },
   "scanMigrationNotice": {
     "message": "Odaberite način automatskog skeniranja u postavkama. do tada se primjenjuju rječni i rječni propisi."

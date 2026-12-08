@@ -349,7 +349,7 @@ const ThundyScans=(()=>{
     });
     async function display(tab,message){
         if(typeof settingsReady!=='undefined')await settingsReady;
-        await injectIntoMessageDisplay(tab.id,function(id){document.documentElement.dataset.thundyAnalysisMessage=String(id);},[message.id]);
+        await bindDisplayedAnalysisMessage(tab.id,message.id);
         await injectTimeOfClickProtection(tab.id,[],message.id);
         let full;
         try{full=await readFullForAnalysis(message);}catch(_){const context=await getMessageAnalysisContext(message,tab.id,{fullMessage:null,attachments:[]});context.scanJob={state:'failed',manualAllowed:mayTransmitExternally()};await context.flush();return;}

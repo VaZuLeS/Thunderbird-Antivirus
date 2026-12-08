@@ -6,7 +6,7 @@ const { JSDOM } = require('jsdom');
 const runtime = fs.readFileSync('runtime.js', 'utf8');
 const gateway = fs.readFileSync('api_gateway.js', 'utf8');
 function setup(settings = {}, trackSources = false) {
-    const requests = [], injections = [], listeners = [];
+    const requests = [], injections = [], listeners = [], settingsListeners = [];
     const config = { externalAnalysisConsent: false, privacyTier: 'strict', ...settings };
     const message = { id: 7, headerMessageId: 'mail-7', author: 'Alice <alice@example.com>', subject: 'Hello' };
     const full = { headers: {}, parts: [{ contentType: 'text/plain', body: 'Visit https://example.com/' }] };
@@ -15,7 +15,7 @@ function setup(settings = {}, trackSources = false) {
         DOMParser: new JSDOM().window.DOMParser, crypto: globalThis.crypto, AbortController, setTimeout, clearTimeout, TextEncoder, TextDecoder,
         browser: {
             runtime: { id: 'test', getURL: p => p, getManifest: () => ({ version: '1.20.0' }), onMessage: { addListener: f => listeners.push(f) } },
-            storage: { local: { get: async () => ({ ...config }), set: async values => Object.assign(config, values) }, onChanged: { addListener() {} } },
+            storage: { local: { get: async () => ({ ...config }), set: async values => Object.assign(config, values) }, onChanged: { addListener: fn => settingsListeners.push(fn) } },
             permissions: { contains: async () => true, request: async () => true },
             messages: { get: async () => message, getFull: async () => full, listAttachments: async () => [{ name: 'file.html', contentType: 'text/html', partName: '1', size: 4 }], getAttachmentFile: async () => new File(['test'], 'file.html') },
             messageDisplay: { getDisplayedMessages: async () => ({ messages: [message] }), onMessagesDisplayed: { addListener() {} } },
@@ -26,7 +26,7 @@ function setup(settings = {}, trackSources = false) {
         openDB: async () => ({}), getFromStore: async () => null, updateStore: async () => {},
     });
     vm.runInContext(fs.readFileSync('i18n.js', 'utf8') + '\n' + runtime + '\n' + gateway + '\n' + fs.readFileSync('risk.js', 'utf8') + '\n' + fs.readFileSync('sanitize.js', 'utf8') + '\n' + [...(trackSources ? ['provider_results.js','analysis_status.js'] : ['provider_results.js']), 'scan_policy.js', 'providers.js', 'message_ui.js', 'vendor/tldts.js', 'link_audit.js', 'background.js'].map(file => fs.readFileSync(file, 'utf8')).join('\n') + '\n globalThis.configure = async () => { await loadSettings(); }; globalThis.forceTier = value => { privacyTier = value; };', context);
-    return { context, config, requests, injections, listeners, message, full };
+    return { context, config, requests, injections, listeners, settingsListeners, message, full };
 }
 
 test('opening an unauthorized sender never sends data across all privacy tiers', async () => {
@@ -483,6 +483,113 @@ test('optional waiting only polls accepted result IDs and exits immediately unde
     assert.equal(state.requests.length,0);
 });
 
+test('an open link review adopts the correct late finding without a provider request or a second audit event', async () => {
+    const state = setup();
+    const url = 'https://example.com/';
+    state.context.browser.storage.managed = {get:async()=>({thundyPolicy:{schemaVersion:1,revision:7,links:{unknown:'warn'}}})};
+    vm.runInContext(['managed_policy.js','security.js','security_links.js'].map(file=>fs.readFileSync(file,'utf8')).join('\n'),state.context);
+    await state.context.configure();
+    const request = {...auditRequest('late-result'),url};
+    sourceRecords(state,{links:[{url,urlscan:{uuid:'accepted-id',status:'SUBMITTED'}}]});
+    const checked = await state.context.handleAuditedLinkCheck(request,auditSender);
+    assert.equal(checked.pending,true);
+    assert.equal(checked.protection.mode,'warn');
+    let reads = 0;
+    const before = {links:[{url,urlscan:{uuid:'accepted-id',status:'SUBMITTED'}}]};
+    const read = state.context.getFromStore;
+    state.context.getFromStore = (...args) => { reads++; return read(...args); };
+    const unchanged = await state.context.readLinkInteractionStatus({...request,revision:checked.revision},auditSender);
+    assert.equal(unchanged.review,undefined);
+    assert.equal(reads,0);
+    state.context.captureLinkReviewChange('mail-7',before)({...before,links:[...before.links,{url:'https://other.invalid/'}]});
+    assert.equal((await state.context.readLinkInteractionStatus({...request,revision:checked.revision},auditSender)).review,undefined);
+    assert.equal(reads,0);
+    const observe = state.context.captureLinkReviewChange('mail-7',before);
+    const changed = {links:[{url,urlscan:{uuid:'accepted-id',status:'MALICIOUS',observedAt:1000,
+        assessment:{assessmentVersion:1,completion:'complete',signals:[{code:'urlscan',verdict:'malicious',value:100}]},
+        detections:[{kind:'brand',value:'PayPal'},{kind:'category',value:'phishing'}]}}]};
+    sourceRecords(state,changed);
+    observe(changed);
+    const latest = await state.context.readLinkInteractionStatus({...request,revision:checked.revision},auditSender);
+    assert.equal(latest.review.protection.mode,'block');
+    assert.equal(latest.review.presentation.severity,'critical');
+    assert.equal(latest.review.scans[0].detections.find(row=>row.kind==='brand').value,'PayPal');
+    sourceRecords(state,{links:[]});
+    const unavailable = await state.context.readLinkInteractionStatus(request,auditSender);
+    assert.equal(unavailable.review.protection.mode,'block');
+    assert.equal(unavailable.review.scans[0].retained,true);
+    assert.equal((await state.context.readLinkAudit()).records.length,1);
+    assert.equal(state.requests.length,0);
+    state.message.id = 8;
+    assert.equal((await state.context.readLinkInteractionStatus(request,auditSender)).success,false);
+});
+
+test('standard mail authentication displays trusted server results without adding ARC points', async () => {
+    const state = setup();
+    await state.context.configure();
+    const trusted = 'mail.example.test; spf=softfail; dkim=pass; dmarc=pass; arc=fail';
+    const result = state.context.calculateThreatScore('person@example.test',[],{authHeaders:[trusted]});
+    assert.equal(result.authentication.trusted,true);
+    assert.deepEqual(Array.from(result.authentication.results.arc),['fail']);
+    assert.deepEqual(Array.from(result.authentication.results.spf),['softfail']);
+    assert.equal(result.localRawScore,50);
+    assert.equal(result.localContributions.reduce((sum,rule)=>sum+rule.points,0),result.localRawScore);
+    const notAvailable = state.context.calculateThreatScore('person@example.test',[],{});
+    assert.equal(notAvailable.authentication.trusted,false);
+    assert.equal(notAvailable.localRawScore,0);
+});
+
+test('link waiting shows an inline progress view and keeps open provider details focused after a new result', async () => {
+    const state = setup({thundySecurityV1:{schemaVersion:1,policy:{enabled:true,threshold:50,unknown:'warn',autoOpenBelow:20,waitForResults:true,revision:1}}});
+    vm.runInContext(['managed_policy.js','security.js'].map(file=>fs.readFileSync(file,'utf8')).join('\n'),state.context);
+    await state.context.configure();
+    await state.context.injectTimeOfClickProtection(1,[],7);
+    const {func,args} = state.injections.find(entry=>entry.func.toString().includes('__thundyAutomaticLinkOpening'));
+    const dom = new JSDOM('<a href="https://example.com/">Visit</a>',{pretendToBeVisual:true});
+    const wait = async predicate => {
+        for (let attempt=0;attempt<100;attempt++) {
+            if (predicate()) return;
+            await new Promise(resolve=>setTimeout(resolve,10));
+        }
+        assert.ok(predicate());
+    };
+    try {
+        const timers = dom.window.setTimeout.bind(dom.window);
+        dom.window.setTimeout = (fn,delay) => timers(fn,Math.min(delay,20));
+        const pending = {provider:'urlscan',verdict:'unknown',completion:'pending'};
+        const check = {origin:'stored',outcome:'incomplete'};
+        let resolveCheck, review, sent = [];
+        const browser = {runtime:{sendMessage:async request=>{
+            sent.push(request.action);
+            if (request.action === 'checkLinkState') return new Promise(resolve=>{resolveCheck=resolve;});
+            if (request.action === 'getLinkInteractionStatus') return review ? {success:true,review} :
+                {success:true,progress:{waiting:true,version:1,pending:true,scans:[pending]}};
+            return {success:true};
+        }}};
+        vm.runInContext('('+func.toString()+')(...args)',vm.createContext({document:dom.window.document,URL,args,browser}));
+        dom.window.document.querySelector('a').click();
+        const host = dom.window.document.getElementById('thundy-link-dialog'), root = host.shadowRoot;
+        await wait(()=>host.getAttribute('role')==='region');
+        assert.equal(root.querySelector('.primary'),null);
+        const initial = {status:'UNKNOWN',check,pending:true,scans:[pending],protection:{mode:'warn',reason:'unknown'},auditSaved:true};
+        review = initial;
+        resolveCheck(initial);
+        await wait(()=>host.getAttribute('role')==='alertdialog' && !root.querySelector('.view-toggle').hidden);
+        root.querySelector('.view-toggle').click();
+        const details = root.querySelector('.scan-detail');
+        details.open = true;
+        details.querySelector('summary').focus();
+        review = {...initial,status:'MALICIOUS',pending:false,protection:{mode:'block',reason:'malicious'},
+            scans:[{...pending,completion:'complete',verdict:'malicious',detections:[{kind:'brand',value:'PayPal'}]}]};
+        await wait(()=>root.querySelector('.scan-summary').textContent.includes('PayPal'));
+        assert.equal(root.querySelector('.scan-detail').open,true);
+        assert.equal(root.activeElement.dataset.reviewFocus,'urlscan');
+        assert.equal(root.querySelector('.primary'),null);
+        assert.equal(sent.filter(action=>action==='checkLinkState').length,1);
+        assert.ok(!sent.includes('openCheckedLink'));
+    } finally { dom.window.close(); }
+});
+
 test('audited link decisions persist URL, local score and provider verdict independently without network', async () => {
     const state = setup(); await state.context.configure();
     const request = auditRequest(); const result = await state.context.handleAuditedLinkCheck(request, auditSender);
@@ -685,6 +792,55 @@ test('message-bound sources expose successful clean external checks and cached r
 test('disabled external analysis exposes local-only status and stored findings without performing requests',async()=>{
  const s=setup({},true);s.context.getFromStore=async()=>({attachments:[{state:'KNOWN',report:{verdict:'malicious'},report_fetched_at:'2026-10-01T08:00:00Z'}]});await s.context.configure();
  const c=await s.context.getMessageAnalysisContext(s.message);const snapshot=await c.snapshot();assert.equal(s.requests.length,0);assert.equal(snapshot.rows.length,0);assert.equal(snapshot.sourceHistory.rows[0].source,'stored');assert.equal(snapshot.sourceHistory.rows[0].verdict,'malicious');assert.equal(snapshot.availability.hybridanalysis,'unconfigured');
+});
+
+test('inline provider IDs follow stored credentials and update an already bound message', async () => {
+ const s = setup({
+  apikey:'synthetic-hybrid', urlhausApikey:'  ', urlscanApikey:'synthetic-urlscan',
+  ipReputationProvider:'virustotal', ipReputationApiKey:'synthetic-ip',
+  disabledProviders:['hybridanalysis','virustotal']
+ }, true);
+ vm.runInContext(fs.readFileSync('provider_registry.js','utf8'),s.context);
+ await s.context.configure();
+ const context = await s.context.getMessageAnalysisContext(s.message, 1);
+ const verdict = s.context.calculateThreatScore(s.message.author, [], {attachmentFindings:[
+  {name:'fixture.zip',provider:'Hybrid Analysis',verdict:'malicious',source:'archive',observedAt:100}
+ ]});
+ const manyFindings = s.context.calculateThreatScore(s.message.author, [], {
+  urlhausDomains:Array.from({length:20},(_,index)=>'fixture-'+index+'.invalid'),
+  attachmentFindings:[{name:'fixture.zip',provider:'Hybrid Analysis',verdict:'malicious'}]
+ });
+ assert.equal(s.context.projectInlineThreatReasons(manyFindings,['urlhaus'],20).hiddenVerdict,'malicious');
+ s.context.recordLocalCoverage(context,{state:'checked'},verdict);
+ await context.flush();
+ let updated;
+ context.schedule = () => { updated = context.flush(); };
+ const change = async values => {
+  const changes = Object.fromEntries(Object.entries(values).map(([key,newValue])=>[key,{oldValue:s.config[key],newValue}]));
+  Object.assign(s.config,values);
+  for (const listener of s.settingsListeners) listener(changes,'local');
+  await new Promise(setImmediate);
+  await updated;
+  return s.injections.filter(({args})=>args?.[3]?.surface==='message').at(-1).args[0];
+ };
+ let snapshot = await context.snapshot();
+ assert.deepEqual(Array.from(snapshot.inlineProviderIds),['urlscan','virustotal']);
+ assert.equal(snapshot.inlineReasons.hiddenVerdict,'malicious');
+ assert.doesNotMatch(snapshot.inlineReasons.reasons.join(' '),/Hybrid Analysis/);
+ assert.match(snapshot.local.reasons.join(' '),/Hybrid Analysis/);
+ snapshot = await change({ipReputationEnabled:false,urlscanApikey:''});
+ assert.deepEqual(Array.from(snapshot.inlineProviderIds),[]);
+ const anonymousBanner = s.injections.findLast(({args})=>args?.[0]===verdict.score&&Array.isArray(args[1]));
+ assert.ok(anonymousBanner.args[1].includes(s.context.msg('analysisVerdict_malicious')));
+ assert.doesNotMatch(anonymousBanner.args[1].join(' '),/Hybrid Analysis/);
+ snapshot = await change({ipReputationProvider:'abuseipdb',ipReputationEnabled:true});
+ assert.deepEqual(Array.from(snapshot.inlineProviderIds),['abuseipdb']);
+ snapshot = await change({ipReputationProvider:'none',virustotalApikey:'synthetic-files',disabledProviders:[]});
+ assert.deepEqual(Array.from(snapshot.inlineProviderIds),['hybridanalysis','virustotal']);
+ assert.match(snapshot.inlineReasons.archivedAttachmentReasons.join(' '),/Hybrid Analysis/);
+ const banner = s.injections.findLast(({args})=>args?.[0]===verdict.score&&Array.isArray(args[1]));
+ assert.match(banner.args[1].join(' '),/Hybrid Analysis/);
+ assert.equal(s.requests.length,0);
 });
 test('urlscan submission is visible before its later report and VirusTotal IP scope is distinct', {timeout:15000}, async()=>{
  const s=setup({externalAnalysisConsent:true,privacyTier:'max',urlscanApikey:'url-key',ipReputationProvider:'virustotal',ipReputationApiKey:'ip-key'},true);await s.context.configure();

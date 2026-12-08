@@ -337,7 +337,7 @@ test('message and popup distinguish a flagged attachment from clean links and co
    }}});
    vm.runInContext('globalThis.render='+a.render.toString(),c);
    const row=(provider,scope,resource,verdict,signals=[])=>({provider,scope,resource,verdict,signals,state:'checked',source:'stored'});
-   const data={messageId:7,attachmentActions:true,local:{state:'checked',score:5},rows:[
+   const data={messageId:7,inlineProviderIds:['hybridanalysis','urlscan'],attachmentActions:true,local:{state:'checked',score:5},rows:[
     row('hybridanalysis','report','attachment:1.2','malicious',[{code:'threat_score',value:93}]),
     row('urlscan','url','link:0','none')
    ],resourceLabels:{'attachment:1.2':'document.pdf','link:0':'https://example.invalid/doc?x=5#view'}};
@@ -365,7 +365,7 @@ test('overview states, bound cached VirusTotal finding and focus survive live up
    const document=dom.window.document,catalog=JSON.parse(fs.readFileSync('_locales/'+lang+'/messages.json')),labels=a.labels(k=>catalog[k]?.message);
    document.documentElement.dataset.thundyAnalysisMessage='7';
    const c=vm.createContext({document,Date});vm.runInContext('globalThis.render='+a.render.toString(),c);
-   const data={messageId:7,attachmentActions:true,local:{state:'checked',score:0},rows:[],
+   const data={messageId:7,inlineProviderIds:['virustotal'],attachmentActions:true,local:{state:'checked',score:0},rows:[],
     resourceLabels:{'attachment:1':'other.txt','attachment:2':'result.txt'}};
    const render=patch=>c.render({...data,...patch},labels,'',{surface:'message'});
    const root=render().shadowRoot;
@@ -405,7 +405,7 @@ test('inline cards hide inspection by default and retain the score and detection
   document.documentElement.dataset.thundyAnalysisMessage='7';
   const c=vm.createContext({document,Date});vm.runInContext('globalThis.render='+a.render.toString(),c);
   const labels=a.labels(key=>key);
-  const data={messageId:7,rows:[],local:{state:'checked',heuristicScore:100,localRawScore:140,localContributions:[{label:'SPF',points:50},{label:'Other rules',points:90}]},
+  const data={messageId:7,inlineProviderIds:['virustotal'],rows:[],local:{state:'checked',heuristicScore:100,localRawScore:140,localContributions:[{label:'SPF',points:50},{label:'Other rules',points:90}]},
    resourceLabels:{'attachment:1':'sample.bin'},resourceDetections:{'attachment:1':[{provider:'virustotal',detections:[
     {kind:'family',value:'Emotet'},{kind:'category',value:'trojan'}]}]}};
   const root=c.render(data,labels,'',{surface:'message'}).shadowRoot;
@@ -428,6 +428,102 @@ test('inline cards hide inspection by default and retain the score and detection
  } finally {dom.window.close();}
 });
 
+test('expert view binds ATT&CK techniques to the reported resource and displays trusted authentication and subtotals',()=>{
+    const a = model();
+    const dom = new JSDOM('<body data-thundy-analysis-view="expert"></body>');
+    try {
+        const sent = [];
+        const c = vm.createContext({document:dom.window.document,Date,browser:{runtime:{sendMessage:async request=>{sent.push(request);}}}});
+        vm.runInContext('globalThis.render='+a.render.toString(),c);
+        const mitre = (id,technique) => [{key:'attck_id',value:id},{key:'technique',value:technique}];
+        const report = (...rows) => ({sections:[{id:'mitre',rows}]});
+        const data = {rows:[],resourceLabels:{'attachment:1':'sample.bin'},local:{state:'checked',heuristicScore:90,
+            localRawScore:90,localContributions:[{points:50,label:'First signal'},{points:40,label:'Second signal'}],
+            authentication:{trusted:true,results:{spf:['fail'],dkim:['pass'],dmarc:['pass'],arc:['none']}}},
+            hybridReports:{'attachment:1':report(mitre('T1566.001','Spearphishing Attachment'),mitre('T1566.001','duplicate'),
+                mitre('T1566/?foreign=1','invalid')),
+                'attachment:2':report(mitre('T1566.002','unbound'))}};
+        const root = c.render(data,a.labels(key=>key),'').shadowRoot;
+        const techniques = root.querySelector('[data-key="attack-techniques"]');
+        assert.equal(techniques.querySelectorAll('li').length,1);
+        assert.match(techniques.textContent,/sample\.bin.*T1566\.001.*Spearphishing Attachment/);
+        techniques.querySelector('button').click();
+        assert.equal(sent[0].technique,'T1566.001');
+        const methods = [...root.querySelectorAll('[data-key="mail-authentication"] dd')].map(node=>node.textContent);
+        assert.deepEqual(methods,['fail','pass','pass','none']);
+        const subtotal = root.querySelector('[data-key="local-score-breakdown"] ol li:last-child');
+        assert.match(subtotal.textContent,/Second signal.*50 \+ 40 = 90/);
+    } finally { dom.window.close(); }
+});
+
+test('inline renders only configured services and keeps anonymous warnings as settings change', async () => {
+ const a = model(), dom = new JSDOM('<html lang="de"><body></body></html>', {pretendToBeVisual:true});
+ try {
+  const catalog = JSON.parse(fs.readFileSync('_locales/de/messages.json'));
+  const labels = a.labels(key => catalog[key]?.message);
+  const calls = [];
+  const c = vm.createContext({document:dom.window.document, Date, browser:{runtime:{
+   sendMessage:async request => { calls.push(request.action); return {success:true}; }
+  }}});
+  vm.runInContext('globalThis.render='+a.render.toString(), c);
+  const bound = {provider:'hybridanalysis',scope:'report',resource:'link:0',state:'checked',source:'stored',verdict:'malicious'};
+  const data = {
+   messageId:7, inlineProviderIds:['virustotal'], local:{state:'checked',score:0}, rows:[bound],
+   resourceLabels:{'link:0':'https://fixture.invalid/'},
+   resourceDetections:{'link:0':[{provider:'hybridanalysis',detections:[{kind:'family',value:'ExampleFamily'}]}]},
+   hybridReports:{'link:0':{schemaVersion:1,sections:[{id:'mitre',rows:[]}]}},
+   urlscanReports:{'link:0':'https://urlscan.io/result/fixture/'},
+   sourceHistory:{rows:[{...bound,provider:'abuseipdb',scope:'ip',resource:null}]},
+   providerAccess:{hybridanalysis:{configured:false},virustotal:{configured:true}},
+   availability:{hybridanalysis:'unconfigured',virustotal:'permission',abuseipdb:'provider_disabled'},
+   scanJob:{state:'blocked',migration:true,providers:{virustotal:{checks:[{reason:'permission'}]},abuseipdb:{checks:[{reason:'provider_disabled'}]}}}
+  };
+  const render = (inlineProviderIds, surface = 'message') => c.render({...data,inlineProviderIds},labels,'',{surface}).shadowRoot;
+  const root = render(data.inlineProviderIds);
+  assert.deepEqual([...root.querySelectorAll('.services [data-provider]')].map(node=>node.dataset.provider),['virustotal']);
+  assert.match(root.querySelector('.scan-actions').textContent,/VirusTotal/);
+  assert.ok(root.querySelector('[data-provider="virustotal"]').textContent.includes(labels.analysisReason_permission));
+  assert.ok(root.querySelector('.finding-card > p.warning').textContent.includes(labels.analysisVerdict_malicious));
+  assert.ok(root.querySelector('.finding-card').textContent.includes(labels.analysisHistoryFlagged));
+  assert.doesNotMatch(root.textContent,/Hybrid Analysis|URLhaus|AbuseIPDB|urlscan\.io|ExampleFamily/);
+  assert.equal(root.querySelector('button[data-focus-key*="report"]'),null);
+  assert.ok(!root.textContent.includes(labels.analysisStoredDataIncomplete));
+  root.querySelector('[data-key="inline-inspection"]').open = true;
+  root.querySelector('[data-focus-key="view-switch"]').click();
+  root.querySelector('[data-focus-key="scan-start"]').focus();
+  render([]);
+  assert.equal(root.querySelector('.scan-actions'),null);
+  assert.equal(root.querySelector('.services'),null);
+  assert.equal(root.querySelector('[data-key="provider-technical"]'),null);
+  assert.match(root.querySelector('.local-score').textContent,/0 \/ 100/);
+  const settings = root.querySelector('.finding-card > [data-focus-key="scan-settings"]');
+  assert.equal(root.activeElement, settings);
+  settings.click();
+  assert.deepEqual(calls,['openScanSettings']);
+  render(['hybridanalysis']);
+  assert.ok(root.querySelector('[data-provider="hybridanalysis"] .service-results'));
+  assert.ok(root.querySelector('[data-focus-key^="hybrid-report:"]'));
+  assert.ok(root.querySelector('[data-focus-key="scan-start"]'));
+  const activePopup = render(['virustotal'], 'popup');
+  const popupScan = activePopup.querySelector('[data-focus-key="scan-start"]');
+  assert.ok(popupScan);
+  assert.ok(activePopup.querySelector('.scan-actions').textContent.includes(labels.scanMigrationNotice));
+  popupScan.focus();
+  const popup = render([], 'popup');
+  assert.equal(popup.querySelector('.scan-actions'),null);
+  assert.equal(popup.activeElement?.dataset.focusKey,'scan-settings');
+  assert.ok(!popup.textContent.includes(labels.scanMigrationNotice));
+  assert.match(popup.querySelector('.local-score').textContent,/0 \/ 100/);
+  assert.match(popup.querySelector('[data-provider="hybridanalysis"]').textContent,/Hybrid Analysis/);
+  assert.match(popup.querySelector('[data-key="unbound-history"]').textContent,/AbuseIPDB/);
+  assert.equal(data.rows[0],bound);
+  const fresh = c.render({messageId:7,inlineProviderIds:[],rows:[],local:{state:'checked',score:0},
+   scanJob:{state:'running'}},labels,'',{surface:'message'}).shadowRoot;
+  assert.equal(fresh.querySelector('.finding-card h2').textContent,labels.analysisLocalNoFinding);
+  assert.equal(fresh.querySelector('.scan-actions'),null);
+ } finally { dom.window.close(); }
+});
+
 test('archived attachment evidence stays visible beside the separate decision score in both views',()=>{
  const a=model();
  for(const lang of ['en','de','fr','es','it','pl']){
@@ -440,7 +536,8 @@ test('archived attachment evidence stays visible beside the separate decision sc
    try{
     const c=vm.createContext({document:dom.window.document,Date});
     vm.runInContext('globalThis.render='+a.render.toString(),c);
-    const data={messageId:7,rows:[],local:{state:'checked',heuristicScore:0,score:30,riskModelVersion:2,
+    const data={messageId:7,inlineProviderIds:['hybridanalysis'],inlineReasons:{reasons:['First','Second','Third',warning],archivedAttachmentReasons:[warning]},
+     rows:[],local:{state:'checked',heuristicScore:0,score:30,riskModelVersion:2,
      reasons:['First','Second','Third',warning],archivedAttachmentReasons:[warning]}};
     const root=c.render(data,labels,'',{surface}).shadowRoot;
     const visible=()=>[...root.querySelectorAll('.card')].find(card=>!card.hidden);
@@ -450,7 +547,7 @@ test('archived attachment evidence stays visible beside the separate decision sc
     root.querySelector('[data-focus-key="view-switch"]').click();
     assert.equal(visible().querySelector('li.warning').textContent,warning);
     assert.equal(visible().querySelector('img'),null);
-    assert.equal(visible().querySelector('.services li'),null);
+    assert.equal(visible().querySelector('.service-results'),null);
    } finally{dom.window.close();}
   }
  }
@@ -519,10 +616,69 @@ test('scan actions stay visible in both views, use accepted state and disable ru
  vm.runInContext(source,c);vm.runInContext('ThundyAnalysis.render(data,labels);',c);
  let root=dom.window.document.getElementById('thundy-analysis-status').shadowRoot;
  const button=root.querySelector('[data-focus-key="scan-start"]');assert.equal(button.textContent,catalog.scanRefresh.message);assert.equal(root.querySelector('.scan-actions').hidden,false);
- button.click();await new Promise(setImmediate);assert.equal(calls[0].action,'getMessageAnalysis');assert.equal(calls[1].operation,'refresh');assert.equal(calls[1].contextToken,'document');assert.ok(root.textContent.includes(catalog.scanState_queued.message));assert.equal(button.disabled,true);
+ const progress=dom.window.document.getElementById('thundy-scan-progress').shadowRoot;
+ button.click();await new Promise(setImmediate);assert.equal(calls[0].action,'getMessageAnalysis');assert.equal(calls[1].operation,'refresh');assert.equal(calls[1].contextToken,'document');assert.equal(progress.querySelector('.scan-state').textContent,catalog.scanState_queued.message);assert.equal(button.disabled,true);
  root.querySelector('[data-focus-key="view-switch"]').click();assert.equal(root.querySelector('.scan-actions').hidden,false);
  data.scanJob.state='running';vm.runInContext('ThundyAnalysis.render(data,labels);',c);root=dom.window.document.getElementById('thundy-analysis-status').shadowRoot;assert.equal(root.querySelector('[data-focus-key="scan-start"]').disabled,true);
- assert.ok(root.textContent.includes(catalog.scanRunning.message));
+ assert.equal(progress.querySelector('.scan-state').textContent,catalog.scanState_running.message);
+ } finally {dom.window.close();}
+});
+
+for (const inline of [false,true]) test('top progress follows the scan without replacing the message finding; inline='+inline,async()=>{
+ const a=model(),catalog=JSON.parse(fs.readFileSync('_locales/en/messages.json'));
+ const dom=new JSDOM('<html data-thundy-analysis-message="7"><body><main><header>Popup</header><div id="analysisSourceMount"></div></main></body></html>');
+ try {
+  const document=dom.window.document;
+  const labels=a.labels(key=>catalog[key]?.message);
+  const context=vm.createContext({document,URL,Date});
+  const render=vm.runInContext('('+a.render.toString()+')',context);
+  const data={messageId:7,inlineProviderIds:['urlscan'],local:{state:'checked',score:0},rows:[]};
+  const surface=inline?{surface:'message',bound:true}:{};
+  const parent=inline?document.body:document.querySelector('main');
+  const summary=render({...data,scanJob:{state:'queued',total:0,completed:0}},labels,'',surface).shadowRoot;
+  const host=parent.firstElementChild, progress=host.shadowRoot;
+  assert.equal(host.id,'thundy-scan-progress');
+  if(inline) assert.equal(summary.querySelector('.inline-inspection').open,false);
+  const bar=progress.querySelector('[role=progressbar]'), status=progress.querySelector('[role=status]');
+  const badge=progress.querySelector('.finding-badge');
+  assert.equal(bar.hidden,false);assert.equal(bar.hasAttribute('aria-valuenow'),false);
+  assert.equal(badge.dataset.finding,'unknown');
+
+  const flagged={provider:'urlscan',resource:'link:0',scope:'url',state:'checked',responses:1,verdict:'malicious'};
+  render({...data,rows:[flagged],scanJob:{state:'running',total:8,completed:3}},labels,'',surface);
+  assert.equal(parent.firstElementChild,host);
+  assert.equal(bar.getAttribute('aria-valuenow'),'3');assert.equal(bar.getAttribute('aria-valuemax'),'8');
+  assert.equal(bar.style.getPropertyValue('--scan-completed'),'37.5%');
+  assert.equal(badge.dataset.finding,'malicious');
+  assert.equal(summary.querySelector('.scan-actions').textContent.includes(catalog.scanProgress.message),false);
+
+  render({...data,rows:[{...flagged,state:'submitted',completion:'pending'}],scanJob:{state:'completed',total:8,completed:8}},labels,'',surface);
+  assert.equal(bar.getAttribute('aria-valuenow'),'8');
+  assert.equal(status.textContent,catalog.scanState_pending.message);
+  assert.equal(progress.querySelector('.thundy-surface').dataset.tone,'warning');
+  assert.equal(badge.dataset.finding,'malicious');
+
+  render({...data,scanJob:{state:'failed',total:8,completed:2}},labels,'',surface);
+  assert.equal(status.textContent,catalog.scanState_failed.message);
+  assert.equal(progress.querySelector('.thundy-surface').dataset.tone,'error');
+  assert.equal(badge.dataset.finding,'unknown');
+
+  render({...data,scanJob:{state:'completed',total:8,completed:8}},labels,'',surface);
+  assert.equal(status.textContent,catalog.scanState_completed.message);
+  assert.equal(badge.dataset.finding,'none');
+  render({...data,inlineProviderIds:[],scanJob:inline?{state:'running',total:8,completed:3}:null},labels,'',surface);
+  assert.equal(status.textContent,catalog.analysisLocalChecked.message);assert.equal(bar.hidden,true);
+  assert.equal(bar.hasAttribute('aria-valuenow'),false);
+
+  if(inline) {
+   context.browser={scripting:{executeScript:async ({func,args})=>func(...args)}};
+   const bind=vm.runInContext(fs.readFileSync('message_ui.js','utf8')+'\nbindDisplayedAnalysisMessage;',context);
+   await bind(1,8);
+   assert.equal(host.isConnected,false);
+  } else document.documentElement.dataset.thundyAnalysisMessage='8';
+  assert.equal(render(data,labels,'',surface),null);
+  render({...data,messageId:8,local:{state:'checked',score:50}},labels,'',surface);
+  assert.equal(parent.firstElementChild.shadowRoot.querySelector('.finding-badge').dataset.finding,'suspicious');
  } finally {dom.window.close();}
 });
 
@@ -604,7 +760,8 @@ test('deferred capacity is translated and never presented as a complete safe ana
    const catalog=JSON.parse(fs.readFileSync('_locales/'+lang+'/messages.json'));
    const data={local:{state:'checked',score:0},rows:[],scanJob:{state:'deferred',assessmentIncomplete:true,manualAllowed:true}};
    const host=c.a.render(data,c.a.labels(key=>catalog[key]?.message));
-   assert.ok(host.shadowRoot.textContent.includes(catalog.scanState_deferred.message));
+   const progress=dom.window.document.getElementById('thundy-scan-progress').shadowRoot;
+   assert.equal(progress.querySelector('.scan-state').textContent,catalog.scanState_deferred.message);
    assert.ok(host.shadowRoot.textContent.includes(catalog.analysisSimpleIncomplete.message));
   } finally {dom.window.close();}
  }
@@ -627,7 +784,7 @@ for(const serialized of [false,true])test('manual scan renews an expired display
   root.querySelector('[data-focus-key="scan-start"]').click();await new Promise(setImmediate);
   assert.equal(admitted,1,'the visible Check now action must survive display-cache expiry');
   assert.equal(calls[0].action,'getMessageAnalysis');assert.equal(calls[1].contextToken,'current-context');
-  assert.ok(root.textContent.includes(catalog.scanState_queued.message));
+  assert.equal(dom.window.document.getElementById('thundy-scan-progress').shadowRoot.querySelector('.scan-state').textContent,catalog.scanState_queued.message);
  } finally {dom.window.close();}
 });
 
@@ -639,7 +796,7 @@ for(const fresh of [null,{success:false},{success:true,messageId:8,contextToken:
   const root=dom.window.document.getElementById('thundy-analysis-status').shadowRoot,button=root.querySelector('[data-focus-key="scan-start"]');
   button.click();await new Promise(setImmediate);
   assert.equal(calls.length,1);assert.equal(calls[0].action,'getMessageAnalysis');assert.equal(button.disabled,false);
-  assert.ok(root.textContent.includes(catalog.scanState_failed.message));
+  assert.equal(dom.window.document.getElementById('thundy-scan-progress').shadowRoot.querySelector('.scan-state').textContent,catalog.scanState_failed.message);
  } finally {dom.window.close();}
 });
 

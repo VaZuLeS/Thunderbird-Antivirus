@@ -16,17 +16,17 @@ MAX_BYTES = 3900 * 1024
 MAX_ENTRIES = 1024
 
 
-def canonicalize(source, destination):
+def canonicalize(source, destination, max_bytes=MAX_BYTES):
     entries = {}
     with zipfile.ZipFile(source) as archive:
         members = archive.infolist()
         if not members or len(members) > MAX_ENTRIES:
             raise ValueError('Empty or excessive archive entry list')
-        if sum(item.file_size for item in members) > MAX_BYTES:
+        if sum(item.file_size for item in members) > max_bytes:
             raise ValueError('Archive exceeds package size budget')
         seen = set()
         for item in members:
-            name = item.filename
+            name = item.orig_filename
             parts = name.rstrip('/').split('/')
             if (not name or '\\' in name or '\x00' in name or ':' in name
                     or any(part in ('', '.', '..') for part in parts)):
@@ -71,9 +71,10 @@ def canonicalize(source, destination):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 3:
-        sys.exit('Usage: reproducible-package.py FRESH_UNSIGNED_BUILD NEW_CANDIDATE')
+    if len(sys.argv) not in (3, 4):
+        sys.exit('Usage: reproducible-package.py FRESH_UNSIGNED_BUILD NEW_CANDIDATE [MAX_BYTES]')
     try:
-        print(json.dumps(canonicalize(sys.argv[1], sys.argv[2])))
+        max_bytes = int(sys.argv[3]) if len(sys.argv) == 4 else MAX_BYTES
+        print(json.dumps(canonicalize(sys.argv[1], sys.argv[2], max_bytes)))
     except (OSError, ValueError, zipfile.BadZipFile, RuntimeError) as error:
         sys.exit('Package canonicalization rejected: ' + str(error))

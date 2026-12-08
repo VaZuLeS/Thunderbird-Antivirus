@@ -5,6 +5,15 @@ const root = path.resolve(__dirname, '..');
 const guides = ['guide-de.md', 'guide-en.md', 'python-receiver.md', 'python-receiver.en.md',
     'UNTERNEHMENSRICHTLINIE.md', 'enterprise-policy.en.md', 'LOCAL_SCORE.md', 'quickstart.md', 'support_faq.md', 'privacy_policy.md'];
 const pagesRoot = path.join(root, 'docs');
+const navigation = new Set(['index.md', ...guides].map(file => path.join(pagesRoot, file)));
+
+function containsFragment(source, fragment) {
+    for (const [, heading] of source.matchAll(/^#{1,6} +(.+?) *#* *$/gm)) {
+        const id = heading.toLowerCase().replace(/[^\p{L}\p{N}\p{M}_ -]/gu, '').replaceAll(' ', '-');
+        if (id === fragment) return true;
+    }
+    return [...source.matchAll(/\bid=["']([^"']+)["']/g)].some(([, id]) => id === fragment);
+}
 const files = ['README.md', 'README.de.md', 'examples/python-receiver/README.md', ...[...new Set([
     ...guides,
     'VEROEFFENTLICHUNG_1_25_9.md', 'VEROEFFENTLICHUNG_1_25_8.md', 'KORREKTUREN_POLLING_UND_VORBEREITUNG_2026_11_16.md', 'LINKDIALOG_UND_SPEICHERFEHLER_2026_11_17.md', 'live_test_1_25_9.md', 'releases/1.25.9.md', 'FEHLERKORREKTUREN_1_25_8.md', 'live_test_1_25_8.md', 'releases/1.25.8.md', 'VEROEFFENTLICHUNG_1_25_7.md', 'API_DEBUGMODUS_1_25_7.md', 'live_test_1_25_7.md', 'releases/1.25.7.md', 'VEROEFFENTLICHUNG_1_25_5.md', 'SCHUTZPROFILE_1_25_5.md', 'live_test_1_25_5.md', 'releases/1.25.5.md', 'PRODUKTANALYSE_AUFGABENPLAN_2026-11-09.md', 'VEROEFFENTLICHUNG_1_25_6.md', 'HYBRID_QUELLENAKTUALISIERUNG_1_25_6.md', 'live_test_1_25_6.md', 'releases/1.25.6.md', 'VEROEFFENTLICHUNG_1_25_4.md', 'SPEICHERWIEDERANLAUF_2026_11_10.md', 'SPEICHERABNAHME_2026_11_10.md', 'ENTWICKLUNG_2026_11_10.md', 'live_test_1_25_4.md', 'releases/1.25.4.md', 'IDENTITAETSVERTRAG_2026_11_10.md', 'INLINE_SCAN_KONTEXT.md', 'ENTWICKLUNG_2026_11_09.md', 'IDENTITAET_FOLGEVERTRAG_2026_11_09.md', 'HYBRID_REFERENZEN_2026_11_09.md', 'UNABHAENGIGE_ABNAHMEN_2026_11_09.md', 'URLSCAN_KONTINGENTE.md', 'VEROEFFENTLICHUNG_1_25_3.md', 'live_test_1_25_3.md', 'releases/1.25.3.md', 'EINSTELLUNGEN_ADMIN_UND_ANSICHT.md', 'HYBRID_FACHANSICHT.md', 'VEROEFFENTLICHUNG_1_25_2.md', 'live_test_1_25_2.md', 'releases/1.25.2.md', 'VEROEFFENTLICHUNG_1_25_1.md', 'live_test_1_25_1.md', 'releases/1.25.1.md', 'AUTOMATISCHE_PRUEFUNGEN.md', 'ANBIETER_AUSWERTUNG.md', 'VEROEFFENTLICHUNG_1_25_0.md', 'live_test_1_25_0.md', 'releases/1.25.0.md', 'EXTERNE_ANALYSEN_UND_LINKFREIGABE.md', 'VEROEFFENTLICHUNG_1_24_3.md', 'VEROEFFENTLICHUNG_1_24_4.md', 'VEROEFFENTLICHUNG_1_24_5.md', 'HOTFIX_QUELLENLADEFEHLER_1_24_6.md', 'live_test_1_24_6.md', 'releases/1.24.6.md', 'VEROEFFENTLICHUNG_1_24_7.md', 'live_test_1_24_7.md', 'releases/1.24.7.md', 'VEROEFFENTLICHUNG_1_24_8.md', 'live_test_1_24_8.md', 'releases/1.24.8.md', 'AUSFUEHRUNG_WEITERENTWICKLUNG_1_24_3.md', 'WEITERENTWICKLUNG_VERTRAEGE.md', 'CI_WEITERENTWICKLUNG.md',
@@ -33,14 +42,21 @@ for (const file of files) {
     const urls = [...text.matchAll(/\]\(([^)]+)\)|\bhref=["']([^"']+)["']/g)].map(match => match[1] || match[2]);
     const inDocs = file.startsWith('docs/') && !excludedDirs.some(dir => path.resolve(root, file).startsWith(dir + path.sep));
     for (let url of urls) {
-        if (/^(?:https?:|mailto:|#)/i.test(url)) continue;
-        url = decodeURIComponent(url.split('#')[0]);
-        const target = path.resolve(root, path.dirname(file), url);
+        if (/^(?:https?:|mailto:)/i.test(url)) continue;
+        const [pathname, fragment] = url.split('#', 2).map(decodeURIComponent);
+        const original = path.resolve(root, file);
+        if (!pathname && !navigation.has(original)) continue;
+        const target = pathname ? path.resolve(path.dirname(original), pathname) : original;
         const renderedSource = target.endsWith('.html') ? target.slice(0, -5) + '.md' : target;
+        const source = permalinks.get(pathname) || (fs.existsSync(target) ? target : renderedSource);
         const isExcludedInPages = inDocs && excludedDirs.some(dir => target === dir || target.startsWith(dir + path.sep));
-        const isCurrentGuide = inDocs && (guides.includes(file.slice('docs/'.length)) || file === 'docs/index.md');
-        const outsidePages = isCurrentGuide && !target.startsWith(pagesRoot + path.sep);
-        if (outsidePages || isExcludedInPages || (!fs.existsSync(target) && !fs.existsSync(renderedSource) && !permalinks.has(url))) missing.push({ file, url });
+        const outsidePages = inDocs && navigation.has(original) && !target.startsWith(pagesRoot + path.sep);
+        if (outsidePages || isExcludedInPages || !fs.existsSync(source)) {
+            missing.push({ file, url });
+        } else if (fragment && navigation.has(original) && navigation.has(source) &&
+            !containsFragment(fs.readFileSync(source, 'utf8'), fragment)) {
+            missing.push({ file, url, reason: 'missing navigation fragment' });
+        }
         checked++;
     }
 }

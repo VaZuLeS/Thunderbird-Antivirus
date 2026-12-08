@@ -128,7 +128,15 @@ const ThundySettings = (() => {
         const attachmentControls = [];
         const linkControls = [enabled,threshold,unknown];
         const auditControls = [];
-        let waitForResults, autoOpenBelow, auditLimit, auditDays, auditSource, colorsSource;
+        let waitForResults, autoOpenBelow, auditLimit, auditDays, unlimitedEntries, unlimitedDays, auditSource, colorsSource;
+        const applyAuditLimitState = () => {
+            const locked = current.linkAudit?.managed || !current.unlocked;
+            unlimitedEntries.disabled = unlimitedDays.disabled = locked;
+            auditLimit.disabled = locked || unlimitedEntries.checked;
+            auditDays.disabled = locked || unlimitedDays.checked;
+            if (!auditLimit.disabled && auditLimit.value === '') auditLimit.value = 2000;
+            if (!auditDays.disabled && auditDays.value === '') auditDays.value = 30;
+        };
         let attachmentMode, attachmentThreshold, attachmentUnknown, attachmentSource;
         if (location.pathname.endsWith('/options.html')) {
             const waitHelp = document.createElement('p');
@@ -144,12 +152,18 @@ const ThundySettings = (() => {
             auditTitle.textContent = t('linkAuditRetentionTitle');
             auditLimit = field('linkAuditLimit','number');
             auditDays = field('linkAuditDays','number');
+            unlimitedEntries = field('linkAuditUnlimitedEntries','checkbox');
+            unlimitedDays = field('linkAuditUnlimitedDays','checkbox');
             for (const input of [auditLimit,auditDays]) {
-                input.min = '1';input.max = String(Number.MAX_SAFE_INTEGER);
+                input.min = '1';input.max = String(Number.MAX_SAFE_INTEGER);input.required = true;
                 auditControls.push(input);
             }
+            for (const input of [unlimitedEntries,unlimitedDays]) {
+                auditControls.push(input);
+                input.addEventListener('change',applyAuditLimitState);
+            }
             auditSource = document.createElement('p');
-            auditGroup.append(auditTitle,auditLimit.parentElement,auditDays.parentElement,auditSource);
+            auditGroup.append(auditTitle,auditLimit.parentElement,unlimitedEntries.parentElement,auditDays.parentElement,unlimitedDays.parentElement,auditSource);
             colorsSource = document.createElement('p');
             colorsSource.hidden = true;
             form.append(auditGroup,colorsSource);
@@ -283,10 +297,12 @@ const ThundySettings = (() => {
                     waitForResults.checked = current.policy.waitForResults === true;
                     autoOpenBelow.value = current.policy.autoOpenBelow ?? '';
                     const audit = current.linkAudit || {maxRecords:2000,retentionDays:30};
+                    unlimitedEntries.checked = audit.maxRecords === null;
+                    unlimitedDays.checked = audit.retentionDays === null;
                     auditLimit.value = audit.maxRecords ?? '';
                     auditDays.value = audit.retentionDays ?? '';
                     auditSource.textContent = t(audit.invalid ? 'managedPolicyInvalid' : audit.managed ? 'managedByCompany' : 'managedLocal');
-                    for (const input of auditControls) input.disabled = audit.managed || !current.unlocked;
+                    applyAuditLimitState();
                     colorsSource.hidden = !current.severityColorsManaged;
                     colorsSource.textContent = t(current.severityColorsInvalid ? 'managedPolicyInvalid' : 'protectionManagedColors');
                 }
@@ -313,8 +329,8 @@ const ThundySettings = (() => {
         form.onsubmit=event=>{event.preventDefault();run(async()=>{confirm(admin.value,adminConfirm.value);confirm(approval.value,approvalConfirm.value);const result=await command('configure',{adminPassword:admin.value||undefined,approvalPassword:approval.value||undefined,
             ...(!current.policy.managed ? {policy:{enabled:enabled.checked,threshold:Number(threshold.value),unknown:unknown.checked?'approval':'warn',
                 ...(waitForResults ? {waitForResults:waitForResults.checked,autoOpenBelow:autoOpenBelow.value === '' ? null : autoOpenBelow.valueAsNumber} : {})}} : {}),
-            ...(auditLimit && !current.linkAudit?.managed ? {linkAudit:{maxRecords:auditLimit.value === '' ? null : auditLimit.valueAsNumber,
-                retentionDays:auditDays.value === '' ? null : auditDays.valueAsNumber}} : {}),
+            ...(auditLimit && !current.linkAudit?.managed ? {linkAudit:{maxRecords:unlimitedEntries.checked ? null : auditLimit.valueAsNumber,
+                retentionDays:unlimitedDays.checked ? null : auditDays.valueAsNumber}} : {}),
             ...(attachmentMode && !current.attachmentPolicy?.managed ? {attachmentPolicy:{mode:attachmentMode.value,threshold:Number(attachmentThreshold.value),unknown:attachmentUnknown.value}} : {})
         });token=null;output.textContent=result.recovery?t('securityRecoverySave')+' '+result.recovery:t('securitySaved');});};
         lock.onclick=()=>run(async()=>{await command('lock');token=null;});

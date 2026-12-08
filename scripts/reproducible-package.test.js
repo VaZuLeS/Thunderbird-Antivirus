@@ -17,6 +17,7 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
  z.comment=b'variable comment' if variant else b''
  for name,body in entries:
   i=zipfile.ZipInfo(name,(2026 if variant else 2001,2,3,4,5,6))
+  i.filename=name # Keep the on-disk fixture independent of host separator normalization.
   i.create_system=3; i.external_attr=(0o100777 if variant else 0o100600)<<16
   i.comment=b'entry comment' if variant else b''; i.compress_type=zipfile.ZIP_STORED if variant else zipfile.ZIP_DEFLATED
   z.writestr(i,body.encode('utf-8'))
@@ -60,7 +61,7 @@ test('signed metadata, duplicate names, unsafe paths, symlinks and excessive pay
     [['manifest.json','x'.repeat(3900*1024+1)]]
   ]) {
     const input=path.join(root,'input.zip'),output=path.join(root,'output.zip');zip(input,entries);
-    const r=normalize(input,output);assert.notEqual(r.status,0);assert.equal(fs.existsSync(output),false);
+    const r=normalize(input,output);assert.notEqual(r.status,0,entries[0][0]);assert.equal(fs.existsSync(output),false);
   }
   const input=path.join(root,'link.zip'),output=path.join(root,'output.zip');
   execFileSync('python3',['-c',`import zipfile,sys

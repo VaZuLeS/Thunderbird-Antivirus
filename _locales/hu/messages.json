@@ -1,4 +1,8 @@
 {
+  "authNoTrustedResult": { "message": "Nincs megbízható forrásból származó eredmény" },
+  "linkAuditUnlimitedEntries": { "message": "Korlátlan bejegyzésszám" },
+  "linkAuditUnlimitedDays": { "message": "Korlátlan megőrzési idő" },
+  "linkPreviousFinding": { "message": "Korábbi észlelés" },
   "protectionSeverity_low": { "message": "Alacsony kockázat" },
   "protectionSeverity_unknown": { "message": "Ismeretlen kockázat" },
   "protectionSeverity_caution": { "message": "Fokozott kockázat" },
@@ -12,8 +16,8 @@
   "linkAutoOpenBelow": { "message": "Közvetlen megnyitás ez alatt a pontszám alatt" },
   "linkOpeningOptionsHelp": { "message": "Hagyd üresen a pontszámot a hivatkozási párbeszédablak állandó megjelenítéséhez." },
   "linkAuditRetentionTitle": { "message": "Hivatkozásnapló megőrzése" },
-  "linkAuditLimit": { "message": "Bejegyzések maximális száma (üres = korlátlan)" },
-  "linkAuditDays": { "message": "Megőrzés napokban (üres = korlátlan)" },
+  "linkAuditLimit": { "message": "Bejegyzések maximális száma" },
+  "linkAuditDays": { "message": "Megőrzés napokban" },
   "protectionManagedColors": { "message": "A szervezet állítja be a kockázati szintek színeit." },
   "linkOpenedAutomatically": { "message": "Automatikusan megnyitva" },
   "providerSwitchHelp": {
@@ -2358,7 +2362,7 @@
     "message": "Külső kontroll a haladásban"
   },
   "scanProgress": {
-    "message": "Teljes források"
+    "message": "Feldolgozott ellenőrzések"
   },
   "scanMigrationNotice": {
     "message": "Válasszon egy automatikus szkennelési módot a beállításokban. addig a múltbeli küldő és kézi szabályozások alkalmazandók."

@@ -284,6 +284,50 @@ class DeliveryTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn(EXAMPLE["id"], mail["Message-ID"])
         self.assertEqual(queue.status()["smtp_accepted"], 1)
 
+    async def test_event_status_lists_only_delivery_metadata(self):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        queue = Queue(folder / "inbox.sqlite3", 1, 30)
+        now = int(time.time())
+        identifier = EXAMPLE["id"]
+        queue.accept(EXAMPLE, "private-device", now)
+        config = folder / "receiver.toml"
+        config.write_text('[storage]\ndatabase="inbox.sqlite3"\nqueue_limit=1\n', encoding="utf-8")
+
+        def lookup(event_id):
+            return subprocess.run([
+                sys.executable, "-B", str(Path(__file__).with_name("receiver.py")), "status",
+                "--config", str(config), "--event-id", event_id,
+            ], capture_output=True, text=True)
+
+        found = lookup(identifier.upper())
+        self.assertEqual(found.returncode, 0, found.stderr)
+        pending = json.loads(found.stdout)
+        self.assertEqual(set(pending), {"id", "state", "received_at", "failed_attempts", "smtp_accepted_at",
+                                       "failed_at", "next_attempt_at", "retry_available_until"})
+        self.assertEqual((pending["id"], pending["state"], pending["failed_attempts"]), (identifier, "pending", 0))
+        self.assertEqual(pending["received_at"], pending["next_attempt_at"])
+        queue.complete(queue.claim(now), now, "SMTP 451")
+        scheduled = queue.event_status(identifier, now)
+        self.assertEqual((scheduled["state"], scheduled["failed_attempts"]), ("retry_scheduled", 1))
+        self.assertGreater(scheduled["next_attempt_at"], pending["received_at"])
+        self.assertEqual(json.loads(lookup(identifier).stdout), scheduled)
+
+        later = now + 400
+        queue.complete(queue.claim(later), later, "SMTP 550", "permanent")
+        failed = queue.event_status(identifier, later)
+        self.assertEqual((failed["state"], failed["failed_attempts"]), ("failed", 2))
+        self.assertIsNone(failed["next_attempt_at"])
+        self.assertIsNotNone(failed["retry_available_until"])
+        self.assertIsNone(queue.event_status(identifier, later + PAYLOAD_SECONDS)["retry_available_until"])
+        self.assertEqual(queue.retry(identifier, later), "queued")
+        queue.complete(queue.claim(later), later)
+        sent = json.loads(lookup(identifier).stdout)
+        self.assertEqual((sent["state"], sent["received_at"]), ("smtp_accepted", pending["received_at"]))
+        self.assertEqual(sent["smtp_accepted_at"], failed["failed_at"])
+        self.assertIsNone(sent["retry_available_until"])
+        self.assertEqual(lookup(identifier[:-1] + "2").returncode, 1)
+        self.assertEqual(lookup("invalid-id").returncode, 2)
+
     async def test_relay_fault_throttles_other_events_and_expires_payloads(self):
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         _, relay = fake_relay(self.addCleanup)

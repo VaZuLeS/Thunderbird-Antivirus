@@ -1,4 +1,8 @@
 {
+  "authNoTrustedResult": { "message": "Chýba výsledok z dôveryhodného zdroja" },
+  "linkAuditUnlimitedEntries": { "message": "Neobmedzený počet záznamov" },
+  "linkAuditUnlimitedDays": { "message": "Neobmedzená doba uchovávania" },
+  "linkPreviousFinding": { "message": "Predchádzajúci nález" },
   "protectionSeverity_low": { "message": "Nízke riziko" },
   "protectionSeverity_unknown": { "message": "Neznáme riziko" },
   "protectionSeverity_caution": { "message": "Zvýšené riziko" },
@@ -12,8 +16,8 @@
   "linkAutoOpenBelow": { "message": "Otvoriť priamo pod týmto skóre" },
   "linkOpeningOptionsHelp": { "message": "Nechajte skóre prázdne, aby sa dialóg odkazu zobrazoval vždy." },
   "linkAuditRetentionTitle": { "message": "Uchovávanie protokolu odkazov" },
-  "linkAuditLimit": { "message": "Maximálny počet záznamov (prázdne = bez obmedzenia)" },
-  "linkAuditDays": { "message": "Doba uchovania v dňoch (prázdne = bez obmedzenia)" },
+  "linkAuditLimit": { "message": "Maximálny počet záznamov" },
+  "linkAuditDays": { "message": "Doba uchovania v dňoch" },
   "protectionManagedColors": { "message": "Farby stupňov rizika určuje vaša organizácia." },
   "linkOpenedAutomatically": { "message": "Otvorené automaticky" },
   "providerSwitchHelp": {
@@ -2358,7 +2362,7 @@
     "message": "Externá kontrola v pokroku"
   },
   "scanProgress": {
-    "message": "Kompletné zdroje"
+    "message": "Spracované kontroly"
   },
   "scanMigrationNotice": {
     "message": "V nastaveniach vyberte režim automatického skenovania. až do tej doby sa použijú predchádzajúcimi odosielateľmi a manuálnymi pravidlami."

@@ -1,4 +1,8 @@
 {
+  "authNoTrustedResult": { "message": "Sin resultado de una fuente de confianza" },
+  "linkAuditUnlimitedEntries": { "message": "Número de entradas ilimitado" },
+  "linkAuditUnlimitedDays": { "message": "Periodo de conservación ilimitado" },
+  "linkPreviousFinding": { "message": "Hallazgo anterior" },
   "protectionSeverity_low": { "message": "Riesgo bajo" },
   "protectionSeverity_unknown": { "message": "Riesgo desconocido" },
   "protectionSeverity_caution": { "message": "Riesgo elevado" },
@@ -12,8 +16,8 @@
   "linkAutoOpenBelow": { "message": "Abrir directamente por debajo de esta puntuación" },
   "linkOpeningOptionsHelp": { "message": "Deja la puntuación vacía para mostrar siempre el diálogo del enlace." },
   "linkAuditRetentionTitle": { "message": "Conservación del registro de enlaces" },
-  "linkAuditLimit": { "message": "Máximo de entradas (vacío = sin límite)" },
-  "linkAuditDays": { "message": "Días de conservación (vacío = sin límite)" },
+  "linkAuditLimit": { "message": "Máximo de entradas" },
+  "linkAuditDays": { "message": "Días de conservación" },
   "protectionManagedColors": { "message": "Tu organización define los colores de gravedad." },
   "linkOpenedAutomatically": { "message": "Abierto automáticamente" },
   "providerSwitchHelp": {
@@ -2358,7 +2362,7 @@
     "message": "Análisis externo en curso"
   },
   "scanProgress": {
-    "message": "Recursos completados"
+    "message": "Comprobaciones procesadas"
   },
   "scanMigrationNotice": {
     "message": "Elija el modo automático en ajustes. Hasta entonces se mantienen las reglas anteriores."

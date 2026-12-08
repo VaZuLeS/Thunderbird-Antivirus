@@ -7,7 +7,7 @@ from pathlib import Path
 import shutil
 
 
-def check(m, base, out, report, restart, fixture):
+def check(m, base, out, report, restart, fixture, wait_for):
     def options():
         m.js('window.gTabmail.openTab("contentTab",{url:arguments[0]});', [base + 'options.html'])
         # The existing Marionette page actor waits for the document below.
@@ -131,6 +131,63 @@ def check(m, base, out, report, restart, fixture):
             scope='Actual native IndexedDB/storage/profile restore; injected transaction abort and controlled cleanup timestamps; real loopback IMAP when configured. No disk failure or unlimited archive guarantee.')
         if fixture:
             m = runpy.run_path(str(Path(__file__).with_name('imap-lifecycle.dev.py')))['check'](m, base, out, report, restart, fixture)
+        options()
+        seeded_archive = m.page('''return (async()=>{
+          const b=(window.wrappedJSObject||window).browser, raw=await b.runtime.getBackgroundPage(),bg=raw.wrappedJSObject||raw;
+          const legacy=(await bg.readLinkAudit()).profileId;
+          const {policy:{enabled,threshold,unknown}}=await b.runtime.sendMessage({action:'securityCommand',op:'status'});
+          const configured=await b.runtime.sendMessage({action:'securityCommand',op:'configure',
+            policy:{enabled,threshold,unknown},linkAudit:{maxRecords:null,retentionDays:null}});
+          if(!configured.success)throw Error(configured.code);
+          await bg.readLinkAudit();
+          const db=await bg.openAuditDatabase(), now=Date.now();
+          await new Promise((resolve,reject)=>{
+            const tx=db.transaction('events','readwrite'),events=tx.objectStore('events');
+            tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
+            for (let i=0;i<100000;i++) events.put({
+                id:'paged-audit-'+String(i).padStart(5,'0'),clickedAt:now-Math.floor(i/1000)*86400000,
+                url:'https://archive.example.invalid/'+i,scoreAtDecision:10,outcome:'OPENED',automaticOpen:true
+            });
+          });
+          return {legacy};
+        })();''')
+        m.js('for(const tab of [...window.gTabmail.tabInfo])if(tab.browser?.currentURI.spec.startsWith("moz-extension:"))window.gTabmail.closeTab(tab);')
+        m = restart()
+        m.js('window.gTabmail.openTab("contentTab",{url:arguments[0]});',[base+'audit.html'])
+        wait_for(lambda: m.page('return document.querySelectorAll("#auditRows tr").length===50;'))
+        archived = m.page('''return (async()=>{
+          const b=(window.wrappedJSObject||window).browser, request=(action,options={})=>b.runtime.sendMessage({action,...options});
+          const first=await request('getLinkAuditPage'),next=await request('getLinkAuditPage',{cursor:first.next});
+          const query={query:'paged-audit-99999'};
+          const cancelId='archive-cancel-search';
+          const obsolete=request('getLinkAuditPage',{requestId:cancelId,filters:{query:'absent-from-archive'}});
+          const cancelled=await request('cancelLinkAuditQuery',{requestId:cancelId});
+          const obsoleteReply=await obsolete;
+          const chosenDate=new Date(Date.now()-99*86400000);
+          const date=[chosenDate.getFullYear(),String(chosenDate.getMonth()+1).padStart(2,'0'),String(chosenDate.getDate()).padStart(2,'0')].join('-');
+          const raw=await b.runtime.getBackgroundPage(),bg=raw.wrappedJSObject||raw;
+          const globalResult=request('getLinkAuditSummary');
+          const writer=bg.updateLinkAudit('paged-audit-99999',{reviewVerification:1});
+          const oldest=await request('getLinkAuditPage',{filters:query});
+          const byDate=await request('getLinkAuditPage',{filters:{...query,from:date,to:date}});
+          const exported=await request('getLinkAudit',{filters:{query:'paged-audit-999',from:date,to:date}});
+          const global=await globalResult;
+          const written=await writer;
+          const retained=(await request('getLinkAuditPage',{filters:{...query,from:date,to:date}})).records[0]?.reviewVerification===1;
+          document.querySelector('#auditNext').click();
+          return {first:first.records.length,next:next.records.length,firstId:first.records[0].id,
+            overlap:first.records.some(r=>next.records.some(n=>n.id===r.id)),
+            profile:first.profileId,maxRecords:first.maxRecords,retentionDays:first.retentionDays,
+            oldest:oldest.records.map(r=>({id:r.id,automatic:r.automaticOpen})),exported:exported.records.length,
+            dateMatch:byDate.records[0]?.id===oldest.records[0]?.id, cancelled:cancelled.success&&!obsoleteReply.success,
+            recordCount:global.summary.total, parallelUpdate:written&&retained};
+        })();''')
+        wait_for(lambda: m.page('return document.querySelector("#auditRows tr")?.dataset.recordId==="paged-audit-00949";'), 10)
+        assert archived == {'first':50,'next':50,'firstId':'paged-audit-00999','overlap':False,
+            'profile':seeded_archive['legacy'],'maxRecords':None,'retentionDays':None,
+            'oldest':[{'id':'paged-audit-99999','automatic':True}],'exported':100,'dateMatch':True,
+            'cancelled':True,'recordCount':102000,'parallelUpdate':True}, archived
+        report['storageLifecycle']['unlimitedAudit'] = archived
         report['passed'] = True
         return m
     finally:

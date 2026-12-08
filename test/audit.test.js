@@ -54,11 +54,19 @@ test('review UI escapes evidence, paginates and exports all filtered rows', { ti
     const entries = Array.from({ length: 57 }, (_, index) => ({ ...records[0], id: String(index), clickedAt: Date.now() - index }));
     const catalog = JSON.parse(fs.readFileSync('_locales/en/messages.json'));
     let blob, download, revoked = false, exportFinished;
+    const requests = [];
     const exported = new Promise(resolve => { exportFinished = resolve; });
     const context = vm.createContext({
         document: dom.window.document, TextEncoder, crypto: crypto.webcrypto, Blob,
         URL: { createObjectURL: data => { blob = data; return 'blob:test'; }, revokeObjectURL: () => { revoked = true; } },
-        browser: { runtime: { getManifest: () => ({ version: '1.20.0' }), sendMessage: async request => request.action === 'getLinkAudit' ? { success: true, records: entries, profileId: 'profile-test', retentionDays: 30, maxRecords: 2000 } : { success: true } },
+        browser: { runtime: { getManifest: () => ({ version: '1.20.0' }), sendMessage: async request => {
+            requests.push(request);
+            const meta = {success:true,profileId:'profile-test',retentionDays:30,maxRecords:2000};
+            if (request.action === 'getLinkAuditSummary') return {...meta,summary:{outcomes:{OPENED:57},matched:57,total:57,risky:57}};
+            if (request.action === 'getLinkAuditPage') return request.cursor ?
+                {...meta,records:entries.slice(50),next:null} : {...meta,records:entries.slice(0,50),next:[entries[49].clickedAt,'49']};
+            return {...meta,records:entries};
+        } },
             downloads: { download: async data => { download = data; } }, i18n: { getUILanguage: () => 'en', getMessage: key => catalog[key]?.message || '' } }
     });
     // Preserve the native URL constructor while intercepting blob operations.
@@ -70,7 +78,10 @@ test('review UI escapes evidence, paginates and exports all filtered rows', { ti
     assert.ok(dom.window.document.querySelector('#auditRows').textContent.includes('<img src=x'));
     assert.equal(dom.window.document.querySelector('#auditRows a'), null);
     dom.window.document.getElementById('auditNext').click();
+    await new Promise(resolve => setImmediate(resolve));
     assert.equal(dom.window.document.querySelectorAll('#auditRows tr').length, 7);
+    assert.equal(requests.at(-1).cursor[1],'49');
+    assert.ok(!requests.some(request=>request.action === 'getLinkAudit'));
     const confirmation = dom.window.document.getElementById('auditFullConfirm');
     confirmation.showModal = () => { confirmation.open = true; };
     confirmation.close = () => { confirmation.open = false; };
@@ -131,7 +142,11 @@ test('returning to audit refreshes data while retaining filters, expanded eviden
         const doc = dom.window.document, catalog = JSON.parse(fs.readFileSync('_locales/en/messages.json'));
         let entries = [{ ...records[0], id: 'original', url: 'https://review.example.invalid/first' }], calls = 0;
         const context = vm.createContext({ document: doc, browser: {
-            runtime: { sendMessage: async () => { calls++; return { success: true, records: entries, profileId: 'synthetic' }; } },
+            runtime: { sendMessage: async request => {
+                if (request.action !== 'getLinkAuditPage') return {success:false};
+                calls++;
+                return {success:true,records:entries,profileId:'synthetic',next:null};
+            } },
             i18n: { getUILanguage: () => 'en', getMessage: key => catalog[key]?.message || '' }
         }});
         vm.runInContext(fs.readFileSync('i18n.js', 'utf8') + '\n' + source, context);
@@ -160,7 +175,8 @@ test('late audit responses and errors cannot replace the newest successful snaps
     try {
         const doc = dom.window.document, pending = [];
         const context = vm.createContext({ document: doc, ThundyI18n: { get: key => key }, browser: {
-            runtime: { sendMessage: () => new Promise((resolve, reject) => pending.push({resolve, reject})) }
+            runtime: { sendMessage: request => request.action === 'getLinkAuditPage' ?
+                new Promise((resolve, reject) => pending.push({resolve, reject})) : Promise.resolve({success:false}) }
         }});
         vm.runInContext(source, context);
         await new Promise(resolve => setImmediate(resolve));

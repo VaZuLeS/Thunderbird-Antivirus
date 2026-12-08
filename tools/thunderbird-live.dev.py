@@ -216,25 +216,47 @@ def native_dialogs(display):
     return mapped
 
 
-def native_download(m, display, out, button, stem, browser='window.gTabmail.currentTabInfo.browser', button_browser=None, save_button=False):
+class PreviewChanged(Exception):
+    pass
+
+
+def native_download(m, display, out, button, stem, browser='window.gTabmail.currentTabInfo.browser', button_browser=None, save_button=False, changed_label=None):
     ready_before = m.page('return document.readyState;',browser=button_browser or browser)
     known = m.page('return window.wrappedJSObject.browser.downloads.search({}).then(items=>items.map(item=>item.id));',browser=browser)
     dialogs_before=native_dialogs(display)
     # Popup report cards may rerender while the download inventory is queried.
     # Resolve a semantic locator and click in the same JS turn; no stale node ID.
-    wait_for(lambda:m.page('''const locator=arguments[0],button=typeof locator==='string'?document.getElementById(locator):[...document.querySelectorAll('#hybrid_analysis_api_content button')].filter(node=>node.textContent===window.wrappedJSObject.browser.i18n.getMessage(locator.labelKey))[locator.index];if(!button||button.disabled)return false;button.click();return true;''',[button],browser=button_browser or browser))
+    def reject_changed_preview():
+        if changed_label and m.page('''return document.getElementById("sourceExportStatus")?.textContent===arguments[0]
+          && document.getElementById("sourceExportSave")?.disabled;''', [changed_label], browser=browser):
+            raise PreviewChanged(changed_label)
+
+    def click_when_ready():
+        reject_changed_preview()
+        return m.page('''const locator=arguments[0],button=typeof locator==='string'?document.getElementById(locator):[...document.querySelectorAll('#hybrid_analysis_api_content button')].filter(node=>node.textContent===window.wrappedJSObject.browser.i18n.getMessage(locator.labelKey))[locator.index];if(!button||button.disabled)return false;button.click();return true;''',[button],browser=button_browser or browser)
+
+    def pending_dialog():
+        dialogs = native_dialogs(display) - dialogs_before
+        if not dialogs:
+            reject_changed_preview()
+        return dialogs
+
+    wait_for(click_when_ready)
     def completed():
         return m.page('''const known=new Set(arguments[0]);return window.wrappedJSObject.browser.downloads.search({}).then(items=>items.find(item=>!known.has(item.id)&&item.state==="complete")||null);''', [known],browser=browser)
     try:
         # Observe the actual native picker before sending its path.
-        dialogs=wait_for(lambda:native_dialogs(display)-dialogs_before)
+        dialogs=wait_for(pending_dialog)
         if len(dialogs)!=1:raise RuntimeError('Ambiguous native save dialog')
         native_save_path(display, out / stem, save_button=save_button, dialog_window=next(iter(dialogs)))
         item = wait_for(completed, timeout=40)
     except TimeoutError:
         # Fixed public states only: never print download URLs, paths or credentials.
         try:
-            diagnostic=m.page('return window.wrappedJSObject.browser.downloads.search({}).then(items=>({readyState:document.readyState,status:(document.getElementById("localProfileStatus")?.textContent||"").slice(0,160),downloads:items.filter(item=>!arguments[0].includes(item.id)).map(item=>({state:item.state,error:item.error||null,exists:item.exists}))}));',[known],browser=browser)
+            diagnostic=m.page('''const describedBy=typeof arguments[1]==="string"?document.getElementById(arguments[1])?.getAttribute("aria-describedby"):null;
+              return window.wrappedJSObject.browser.downloads.search({}).then(items=>({readyState:document.readyState,
+                status:(document.getElementById(describedBy||"localProfileStatus")?.textContent||"").slice(0,160),
+                downloads:items.filter(item=>!arguments[0].includes(item.id)).map(item=>({state:item.state,error:item.error||null,exists:item.exists}))}));''',[known,button],browser=browser)
         except Exception:
             diagnostic={'diagnosticUnavailable':True}
         diagnostic['readyStateBeforeClick']=ready_before
@@ -247,9 +269,9 @@ def native_download(m, display, out, button, stem, browser='window.gTabmail.curr
     return actual
 
 
-def native_json_download(m, display, out, button, stem):
+def native_json_download(m, display, out, button, stem, changed_label=None):
     # Enter can only navigate GTK location completion; confirm the Save action.
-    actual = native_download(m,display,out,button,stem,save_button=True)
+    actual = native_download(m,display,out,button,stem,save_button=True,changed_label=changed_label)
     # GTK can add/retain filename extensions. Bind to the actual newly completed
     # download ID and content, never an older file or an assumed basename.
     def content():
@@ -646,6 +668,13 @@ def check_followup(m, base, out, report, display, source_catalog):
         popup_sources = wait_for(lambda: m.page('const text=document.getElementById("thundy-analysis-status")?.shadowRoot?.querySelector(".card:not(.finding-card)")?.textContent;return text?.includes(arguments[0]) && text.includes(arguments[1])?text:null;', [source_catalog['analysisMixed']['message'],source_catalog['analysisSource_stored']['message']], browser=popup_browser))
         assert source_catalog['analysisMixed']['message'] in popup_sources, popup_sources
         assert source_catalog['analysisSource_stored']['message'] in popup_sources, popup_sources
+        previous_provider_settings = m.page('''return (async()=>{
+          const b=window.wrappedJSObject.browser,raw=await b.runtime.getBackgroundPage(),bg=raw.wrappedJSObject||raw;
+          const previous=await b.storage.local.get(['apikey','externalAnalysisConsent']);
+          await b.storage.local.set({apikey:'synthetic-hybrid',externalAnalysisConsent:false});
+          await bg.loadSettings();
+          return previous;
+        })();''', browser=popup_browser)
         if 'analysisResources' in source_catalog:
             resources = m.page('''return (async()=>{
               const b=window.wrappedJSObject.browser,p=window.wrappedJSObject.sourceProbe;
@@ -672,6 +701,13 @@ def check_followup(m, base, out, report, display, source_catalog):
         assert source_catalog['analysisSource_stored']['message'] in sources, sources
         probe['analysisSources']['nativeStoredMessage'] = True
         m.screenshot(out / 'analysis-sources-message.png')
+        options = 'window.gTabmail.tabInfo.find(tab=>tab.browser?.currentURI.spec.endsWith("/options.html")).browser'
+        m.page('''return (async()=>{
+          const b=window.wrappedJSObject.browser,raw=await b.runtime.getBackgroundPage(),bg=raw.wrappedJSObject||raw,previous=arguments[0];
+          await b.storage.local.remove(['apikey','externalAnalysisConsent'].filter(key=>!Object.hasOwn(previous,key)));
+          await b.storage.local.set(previous);
+          await bg.loadSettings();
+        })();''', [previous_provider_settings], browser=options)
     report['followup'] = {'passed': True, 'realThunderbirdAPIs': True, **probe}
 
 
@@ -687,6 +723,17 @@ def open_page(m, url):
     m.js('window.gTabmail.openTab("contentTab",{url:arguments[0]});', [url])
     wait_for(lambda: m.js('return window.gTabmail.currentTabInfo.browser?.currentURI.spec===arguments[0];', [url]))
     wait_for(lambda: m.page('return document.readyState==="complete" && !!document.querySelector("h1");'))
+
+
+def configure_offline_provider_fixture(m):
+    """Keep synthetic provider observations visible without allowing requests."""
+    m.page('''return (async()=>{
+      const b=window.wrappedJSObject.browser,page=await b.runtime.getBackgroundPage(),bg=page.wrappedJSObject||page;
+      await b.storage.local.set({externalAnalysisConsent:false,disabledProviders:[],ipReputationEnabled:true,
+        apikey:'synthetic-hybrid',virustotalApikey:'synthetic-vt',urlhausApikey:'synthetic-urlhaus',
+        urlscanApikey:'synthetic-urlscan',ipReputationProvider:'abuseipdb',ipReputationApiKey:'synthetic-ip'});
+      await bg.loadSettings();
+    })();''')
 
 
 def expert_view(m, browser='window.gTabmail.currentTabInfo.browser'):
@@ -1185,6 +1232,7 @@ def check_source_history(m, base, out, report, restart, display):
         wait_for(lambda:m.js('''const {MailServices}=ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");
           return MailServices.accounts.localFoldersServer.rootFolder.getChildNamed("Source History").getTotalMessages(false);''')==(1 if name=='A' else 2))
     open_page(m,base+'options.html')
+    configure_offline_provider_fixture(m)
     before=m.page('''return (async()=>{
       const b=window.wrappedJSObject.browser,page=await b.runtime.getBackgroundPage(),bg=page.wrappedJSObject || page;
       const find=async suffix=>(await b.messages.query({subject:"Thundy source history "+suffix})).messages.find(m=>m.subject==="Thundy source history "+suffix);
@@ -1260,6 +1308,7 @@ def check_active_sources(m, base, out, report, display, baseline=False):
     m.js('''const {MailServices}=ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");const root=MailServices.accounts.localFoldersServer.rootFolder;if(!root.containsChildNamed("Active Sources"))root.createSubfolder("Active Sources",null);const file=Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);file.initWithPath(arguments[0]);MailServices.copy.copyFileMessage(file,root.getChildNamed("Active Sources"),null,false,0,"",null,null);''',[str(fixture)])
     wait_for(lambda:m.js('''const {MailServices}=ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");return MailServices.accounts.localFoldersServer.rootFolder.getChildNamed("Active Sources").getTotalMessages(false);''')==1)
     open_page(m,base+'options.html')
+    configure_offline_provider_fixture(m)
     target=m.page('''return (async()=>{const b=window.wrappedJSObject.browser,message=(await b.messages.query({subject:"Thundy active sources"})).messages.find(item=>item.subject==="Thundy active sources");await b.messageDisplay.open({messageId:message.id,location:"tab"});return message.id;})();''')
     wait_for(lambda:m.page('return !!document.getElementById("thundy-analysis-status");'))
     options='window.gTabmail.tabInfo.find(tab=>tab.browser?.currentURI.spec.endsWith("/options.html")).browser'
@@ -1322,6 +1371,7 @@ def check_history_pages(m, base, out, report, display):
       const file=Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);file.initWithPath(arguments[0]);MailServices.copy.copyFileMessage(file,root.getChildNamed("Large History"),null,false,0,"",null,null);''',[str(fixture)])
     wait_for(lambda:m.js('''const {MailServices}=ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");return MailServices.accounts.localFoldersServer.rootFolder.getChildNamed("Large History").getTotalMessages(false);''')==1)
     open_page(m,base+'options.html')
+    configure_offline_provider_fixture(m)
     seeded=m.page('''return (async()=>{
       const b=window.wrappedJSObject.browser,page=await b.runtime.getBackgroundPage(),bg=page.wrappedJSObject||page;
       const message=(await b.messages.query({subject:"Thundy large history"})).messages.find(item=>item.subject==="Thundy large history");
@@ -1400,7 +1450,8 @@ def check_hybrid_popup(m, base, out, report, display, baseline=False, actions=Fa
       MailServices.copy.copyFileMessage(file,root.getChildNamed("Hybrid Popup"),null,false,0,"",null,null);''',[str(fixture)])
     wait_for(lambda:m.js('''const {MailServices}=ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");return MailServices.accounts.localFoldersServer.rootFolder.getChildNamed("Hybrid Popup").getTotalMessages(false)===1;'''))
     open_page(m,base+'options.html')
-    target=m.page('''return (async()=>{const b=window.wrappedJSObject.browser;await b.storage.local.set({externalAnalysisConsent:false});const message=(await b.messages.query({subject:"Thundy hybrid popup"})).messages.find(row=>row.subject==="Thundy hybrid popup");await b.messageDisplay.open({messageId:message.id,location:"tab"});return message.id;})();''')
+    configure_offline_provider_fixture(m)
+    target=m.page('''return (async()=>{const b=window.wrappedJSObject.browser;const message=(await b.messages.query({subject:"Thundy hybrid popup"})).messages.find(row=>row.subject==="Thundy hybrid popup");await b.messageDisplay.open({messageId:message.id,location:"tab"});return message.id;})();''')
     wait_for(lambda:m.page('return !!document.getElementById("thundy-analysis-status");'))
     open_page(m,base+'options.html')
     before=m.page('''return (async()=>{
@@ -1616,7 +1667,17 @@ def check_source_export(m, base, out, report, restart, display):
     m.js('document.getElementById("webextension-remote-preload-panel").hidePopup();')
     open_page(m,url)
     wait_for(lambda:m.page('return document.getElementById("sourceExportPreview")?.textContent!=="";'))
-    wait_for(lambda:m.page('''return (async()=>{const b=window.wrappedJSObject.browser,page=await b.runtime.getBackgroundPage(),bg=page.wrappedJSObject||page;const ready=await bg.getMessageAnalysisContext(await b.messages.get(arguments[0]));return !(ready.wrappedJSObject||ready).timer;})();''',[target_id]))
+    # A cleared timer does not mean the popup's asynchronous flush has broadcast.
+    # Drain that update and observe it in the export document before previewing.
+    m.page('''return (async()=>{
+      const id=arguments[0],b=window.wrappedJSObject.browser,page=await b.runtime.getBackgroundPage(),bg=page.wrappedJSObject||page;
+      const ready=await bg.getMessageAnalysisContext(await b.messages.get(id)),context=ready.wrappedJSObject||ready;
+      let listener;
+      const delivered=new Promise(resolve=>{listener=event=>{if(event.action==="analysisStatusChanged"&&event.messageId===id)resolve();};});
+      b.runtime.onMessage.addListener(listener);
+      try { await context.flush();await delivered; }
+      finally { b.runtime.onMessage.removeListener(listener); }
+    })();''',[target_id])
     assert m.page('return document.getElementById("sourceExportContent").hidden&&document.getElementById("sourceExportSave").disabled;')
     m.page('document.getElementById("sourceExportPreview").click();')
     preview=wait_for(lambda:m.page('const p=document.getElementById("sourceExportContent");return !p.hidden&&JSON.parse(p.textContent);'))
@@ -1631,9 +1692,18 @@ def check_source_export(m, base, out, report, restart, display):
     subprocess.run(['import','-window','root',str(out/'source-export-preview-root.png')],env={**os.environ,'DISPLAY':display},check=True,timeout=10)
     m.page('document.getElementById("sourceExportCancel").click();')
     assert m.page('return document.getElementById("sourceExportContent").textContent===""&&document.getElementById("sourceExportSave").disabled;')
-    m.page('document.getElementById("sourceExportPreview").click();')
-    expected=wait_for(lambda:m.page('const p=document.getElementById("sourceExportContent");return !p.hidden&&JSON.parse(p.textContent);'))
-    downloaded=native_json_download(m,display,out,'sourceExportSave','source-export-download')
+    changed_label=json.loads((ROOT/'_locales/en/messages.json').read_text())['sourceExportChanged']['message']
+    for attempt in range(3):
+        m.page('document.getElementById("sourceExportPreview").click();')
+        expected=wait_for(lambda:m.page('const p=document.getElementById("sourceExportContent");return !p.hidden&&JSON.parse(p.textContent);'))
+        try:
+            downloaded=native_json_download(m,display,out,'sourceExportSave','source-export-download',changed_label=changed_label)
+            break
+        except PreviewChanged:
+            # A late analysis update correctly rejects stale bytes. Repeat the
+            # user's explicit preview step and compare against that new preview.
+            if attempt==2:
+                raise
     assert downloaded==expected
     navigation=[probe_source_export_navigation(m,base),probe_source_export_navigation(m,base,invalidate=True)]
     report['sourceExportNavigation']={'passed':True,'cases':navigation,'scope':'Actual same-tab forward navigation and history.back; document reuse observed rather than assumed. No synthetic pageshow event.'}
@@ -2273,6 +2343,10 @@ def check_provider_results(m, base, out, report, display, message_id, individual
     report['providerResults']={'passed':True,'partialMaliciousBlocks':True,'terminalUnknownRetainsFinding':True,'brandDoesNotEscalate':True,'refreshWithoutSubmission':True,'bothViewsAgree':True,'hybridExpertDetails':True,'actionScopedQuota':True,'existingUrlscanJobs':True,'deletedResultTerminal':True,'hybridScannerList':True,'syntheticTransport':True}
 
 
+SCAN_STATUS = '''return document.getElementById("thundy-scan-progress")?.shadowRoot?.querySelector(".scan-state")?.textContent
+    ?? document.getElementById("thundy-analysis-status")?.shadowRoot?.querySelector(".scan-actions [role=status]")?.textContent;'''
+
+
 def check_inline_scan(m, base, out, report, display, fresh=False):
     """An actual Check now click, optionally after cache clear, no real providers."""
     open_page(m,base+'options.html')
@@ -2286,7 +2360,7 @@ def check_inline_scan(m, base, out, report, display, fresh=False):
         if(url==='https://urlscan.io/api/v1/result/inline-context-job/')return new bg.Response(JSON.stringify({verdicts:{overall:{malicious:false,score:0}},page:{url:'https://destination.example.invalid/test'}}),{status:200});
         throw Error('Unexpected synthetic route');
       };
-      await b.storage.local.set({scanMode:'manual',alwaysManual:true,externalAnalysisConsent:true,privacyTier:'max',autoScanLinks:false,apikey:'',virustotalApikey:'',urlhausApikey:'',urlscanApikey:'inline-synthetic-key',ipReputationProvider:'none'});
+      await b.storage.local.set({scanMode:'manual',alwaysManual:true,externalAnalysisConsent:true,privacyTier:'max',autoScanLinks:false,apikey:'',virustotalApikey:'',urlhausApikey:'',urlscanApikey:'inline-synthetic-key',disabledProviders:[],ipReputationProvider:'none'});
       await bg.loadSettings();
       const message=(await b.messages.query({subject:'Thundy AV synthetic live test'})).messages.find(item=>item.subject==='Thundy AV synthetic live test');
       const individualApproval=typeof bg.prepareProviderTransfer==='function';
@@ -2306,6 +2380,12 @@ def check_inline_scan(m, base, out, report, display, fresh=False):
     # Let the existing reconfiguration notification settle, without replaying any writes.
     m.page('return new Promise(resolve=>setTimeout(resolve,500));')
     before=snapshot()
+    provider_filter_verified='inlineProviderIds' in before
+    if provider_filter_verified:
+        assert before['inlineProviderIds']==['urlscan'],before['inlineProviderIds']
+        assert m.page('''const root=document.getElementById("thundy-analysis-status").shadowRoot;
+          return [...root.querySelectorAll(".services [data-provider]")].every(node=>node.dataset.provider==="urlscan")
+            && !!root.querySelector(".services [data-provider=urlscan]");''')
     invalidated=m.page('''return (async()=>{
       const b=window.wrappedJSObject.browser;
       const old=(await b.storage.local.get('linkAuditLog')).linkAuditLog;
@@ -2327,12 +2407,16 @@ def check_inline_scan(m, base, out, report, display, fresh=False):
     def outcome():
         state=snapshot()
         if state.get('scanJob',{}).get('state')=='completed':return state
-        failed=m.page('return document.getElementById("thundy-analysis-status")?.shadowRoot.textContent.includes("Check failed; try again");')
+        failed=m.page(SCAN_STATUS)=='Check failed; try again'
         if failed:raise AssertionError('Inline Check now failed in fresh profile' if fresh else 'Inline Check now failed after cache clear')
         return None
     finished=wait_for(outcome,45)
     completed_label=json.loads((ROOT/'_locales/en/messages.json').read_text())['scanState_completed']['message']
-    wait_for(lambda:m.page('return document.getElementById("thundy-analysis-status")?.shadowRoot.textContent.includes(arguments[0]);',[completed_label]))
+    wait_for(lambda:m.page(SCAN_STATUS)==completed_label)
+    progress_at_top=m.page('''const progress=document.getElementById("thundy-scan-progress");
+      return progress===document.body.firstElementChild && getComputedStyle(progress).position==="sticky"
+        && progress.getBoundingClientRect().height>0;''')
+    assert progress_at_top
     calls=m.page('return window.wrappedJSObject.inlineScanCalls;',browser=options)
     submissions=sum(row['method']=='POST' for row in calls)
     report_reads=sum(row['method']=='GET' and '/result/' in row['url'] for row in calls)
@@ -2340,7 +2424,7 @@ def check_inline_scan(m, base, out, report, display, fresh=False):
     unchanged=m.page('return window.wrappedJSObject.browser.storage.local.get("linkAuditLog").then(value=>JSON.stringify(value.linkAuditLog)===window.wrappedJSObject.inlineAuditBefore);',browser=options)
     assert unchanged
     m.screenshot(out/('inline-scan-fresh-profile.png' if fresh else 'inline-scan-after-cache-clear.png'))
-    report['inlineFreshManualScan' if fresh else 'inlineManualScan']={'passed':True,'realThunderbirdAPIs':True,'syntheticTransport':True,'liveProviderCalls':False,'contextRenewed':before['contextToken']!=renewed['contextToken'],'completed':finished['scanJob']['state']=='completed','visibleCompletion':True,'submissions':submissions,'acceptedReportReads':report_reads,'historicalAuditUnchanged':unchanged}
+    report['inlineFreshManualScan' if fresh else 'inlineManualScan']={'passed':True,'realThunderbirdAPIs':True,'syntheticTransport':True,'liveProviderCalls':False,'contextRenewed':before['contextToken']!=renewed['contextToken'],'completed':finished['scanJob']['state']=='completed','visibleCompletion':True,'stickyProgressAtTop':progress_at_top,'inlineProviderFilterVerified':provider_filter_verified,'submissions':submissions,'acceptedReportReads':report_reads,'historicalAuditUnchanged':unchanged}
     report['passed']=True
     report['scope']='Linux X11 GUI; actual Thunderbird APIs; controlled synthetic urlscan transport; no live provider calls'
     return setup['individualApproval']
@@ -2370,7 +2454,7 @@ def check_scan_coverage(m, base, out, report, display, baseline=False):
     assert final['scanJob']['state']==expected,final['scanJob']
     key='scanState_'+expected
     label=json.loads((ROOT/'_locales/en/messages.json').read_text())[key]['message']
-    wait_for(lambda:m.page('return document.getElementById("thundy-analysis-status")?.shadowRoot.textContent.includes(arguments[0]);',[label]))
+    wait_for(lambda:m.page(SCAN_STATUS)==label)
     if not baseline:
         assert final['scanJob']['coverage']['attachments']['readFailed']==1,final['scanJob']
         assert final['scanJob']['assessmentIncomplete'] is True
@@ -2380,7 +2464,7 @@ def check_scan_coverage(m, base, out, report, display, baseline=False):
     point=m.js('''const b=window.gTabmail.currentTabInfo.chromeBrowser,r=b.contentDocument.getElementById("thundy-av_bludau-it-services_de-messageDisplayAction-toolbarbutton").getBoundingClientRect(),p=b.getBoundingClientRect();return {x:window.mozInnerScreenX+p.x+r.x+r.width/2,y:window.mozInnerScreenY+p.y+r.y+r.height/2};''')
     native_click(display,point['x'],point['y'])
     popup='document.querySelector(\'browser[webextension-view-type="popup"]\')'
-    wait_for(lambda:m.page('return document.getElementById("thundy-analysis-status")?.shadowRoot.textContent.includes(arguments[0]);',[label],browser=popup))
+    wait_for(lambda:m.page(SCAN_STATUS,browser=popup)==label)
     if not baseline:
         wait_for(lambda:m.page('return document.getElementById("thundy-analysis-status")?.shadowRoot.textContent.includes(arguments[0]);',[warning],browser=popup))
     m.screenshot(out/'scan-coverage-popup.png')
@@ -2757,7 +2841,7 @@ def main():
                         if args.imap_fixture:check_imap_content(m,base,out,report,args.imap_fixture.resolve())
                     if args.storage_lifecycle_check:
                         base=m.js('const tab=window.gTabmail.tabInfo.find(tab=>tab.browser?.currentURI.spec.startsWith("moz-extension:"));return tab.browser.currentURI.prePath+"/";')
-                        m=runpy.run_path(str(ROOT/'tools/storage-lifecycle.dev.py'))['check'](m,base,out,report,restart_client,args.imap_fixture)
+                        m=runpy.run_path(str(ROOT/'tools/storage-lifecycle.dev.py'))['check'](m,base,out,report,restart_client,args.imap_fixture,wait_for)
                     if args.automatic_scan_check:
                         base=m.js('const tab=window.gTabmail.tabInfo.find(tab=>tab.browser?.currentURI.spec.startsWith("moz-extension:"));return tab.browser.currentURI.prePath+"/";')
                         check_automatic_scans(m,base,out,report,display)

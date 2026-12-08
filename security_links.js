@@ -41,6 +41,7 @@ const ThundyLinkSecurity = (() => {
         return Promise.race([work,timeout]).finally(() => clearTimeout(timer));
     }
     async function prepareOpening(request,sender,session) {
+        const revision = session?.review && typeof linkReviewRevision === 'function' ? linkReviewRevision(session) : null;
         const saved = await ThundySecurity.effective();
         let current;
         if (saved.policy?.enabled || request.automatic === true) {
@@ -62,7 +63,7 @@ const ThundyLinkSecurity = (() => {
         if (!['http:','https:'].includes(url.protocol)) return failure('LINK_SCHEME_INVALID');
         const message=await getFirstDisplayedMessage(sender.tab.id,{throwOnError:true});
         if (!message || message.id !== request.messageId) return failure('MESSAGE_CONTEXT_CHANGED');
-        return {saved,current,url,messageId:message.id};
+        return {saved,current,url,messageId:message.id,revision};
     }
     async function open(request,sender,{deferHandoff=false,approval=null}={}) {
         const key=auditSessionKey(request,sender), session=key&&linkAuditSessions.get(key);
@@ -71,7 +72,8 @@ const ThundyLinkSecurity = (() => {
             try { ready=await boundedValidation(prepareOpening(request,sender,session)); }
             catch (error) { return failure(['LINK_PREFLIGHT_TIMEOUT','APPROVAL_CHANGED'].includes(error.message) ? error.message : 'LINK_CONTEXT_CHANGED'); }
             if (!ready.url) return ready;
-            const {saved,current,url,messageId}=ready;
+            const {saved,current,url,messageId,revision}=ready;
+            if (revision !== null && revision !== linkReviewRevision(session)) return failure('APPROVAL_CHANGED');
             if (request.automatic === true && (!session.automaticEligible || approval ||
                 !automaticLinkOpening(current.policy,current.input,current.decision,session))) return failure('LINK_AUTOMATIC_UNAVAILABLE');
             const destination=JSON.stringify([sender.tab.id,messageId,url.href]);

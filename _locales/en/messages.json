@@ -1,19 +1,23 @@
 {
+  "authNoTrustedResult": { "message": "No result from a trusted source" },
+  "linkAuditUnlimitedEntries": { "message": "Unlimited entries" },
+  "linkAuditUnlimitedDays": { "message": "Unlimited retention period" },
+  "linkPreviousFinding": { "message": "Earlier finding" },
   "protectionSeverity_low": { "message": "Low risk" },
   "protectionSeverity_unknown": { "message": "Risk unknown" },
   "protectionSeverity_caution": { "message": "Caution" },
   "protectionSeverity_high": { "message": "High risk" },
-  "protectionSeverity_critical": { "message": "Critical risk" },
+  "protectionSeverity_critical": { "message": "Critical risk", "description": "Highest risk level. Keep the distinction from High risk." },
   "linkScanSummary": { "message": "URL scan results" },
   "linkScansPending": { "message": "URL scans are still running." },
   "linkNoScanResults": { "message": "No URL scan results are available." },
   "protectionCategoryUnavailable": { "message": "The provider gave no threat category." },
   "linkWaitForResults": { "message": "Wait for pending URL scans" },
-  "linkAutoOpenBelow": { "message": "Open directly below this score" },
+  "linkAutoOpenBelow": { "message": "Open directly below this score", "description": "Setting for links. A score strictly below the threshold can skip the link dialog." },
   "linkOpeningOptionsHelp": { "message": "Leave the score empty to always show the link dialog." },
   "linkAuditRetentionTitle": { "message": "Link audit retention" },
-  "linkAuditLimit": { "message": "Maximum entries (empty = unlimited)" },
-  "linkAuditDays": { "message": "Days to keep (empty = unlimited)" },
+  "linkAuditLimit": { "message": "Maximum entries" },
+  "linkAuditDays": { "message": "Days to keep" },
   "protectionManagedColors": { "message": "Severity colors are set by your organization." },
   "linkOpenedAutomatically": { "message": "Opened automatically" },
   "providerSwitchHelp": {
@@ -138,6 +142,7 @@
   },
   "bannerThreatScore": {
     "message": "Risk score: $SCORE$ of 100",
+    "description": "$SCORE$ is the displayed risk score, from 0 to 100. Higher values mean greater risk.",
     "placeholders": {
       "score": {
         "content": "$1"
@@ -1620,7 +1625,8 @@
     "message": "Not recorded at the time"
   },
   "coverageSummary": {
-    "message": "Coverage — detected: $1; eligible: $2; processed: $3; failed: $4; skipped: $5. Skipped items are unassessed."
+    "message": "Coverage — detected: $1; eligible: $2; processed: $3; failed: $4; skipped: $5. Skipped items are unassessed.",
+    "description": "The five placeholders are item counts in this order: detected, eligible, processed, failed, skipped. Skipped items received no assessment."
   },
   "supportTitle": {
     "message": "Local support report"
@@ -2361,7 +2367,8 @@
     "message": "External check in progress"
   },
   "scanProgress": {
-    "message": "Completed resources"
+    "message": "Checks processed",
+    "description": "Progress indicator label. The count shows completed processing, regardless of the individual check result."
   },
   "scanMigrationNotice": {
     "message": "Choose an automatic scan mode in settings. Until then, previous sender and manual rules apply."
@@ -3372,10 +3379,12 @@
     "message": "Malicious findings and threshold violations"
   },
   "reportingConsent": {
-    "message": "I agree to send the event ID, time, action, finding, decision and policy version to the company address shown above."
+    "message": "I agree to send the event ID, time, action, finding, decision and policy version to the company address shown above.",
+    "description": "First-person consent for sending the listed event fields to the organization's configured address. Preserve each field and the destination."
   },
   "reportingConsentIndicators": {
-    "message": "I agree to send the event ID, time, action, finding, decision, policy version, and link hostname or attachment SHA-256 to the company address shown above."
+    "message": "I agree to send the event ID, time, action, finding, decision, policy version, and link hostname or attachment SHA-256 to the company address shown above.",
+    "description": "First-person consent including an indicator. Preserve the alternatives: link hostname or attachment SHA-256 hash."
   },
   "reportingToken": {
     "message": "Send token from your IT team"
@@ -3483,13 +3492,15 @@
     "message": "Open source"
   },
   "transferReview": {
-    "message": "Review external submission"
+    "message": "Review external submission",
+    "description": "Opens a confirmation view before sending data to an external analysis provider."
   },
   "transferSend": {
     "message": "Send to provider"
   },
   "transferVisibility": {
-    "message": "Visibility: Unlisted. Anyone with the report link can open it."
+    "message": "Visibility: Unlisted. Anyone with the report link can open it.",
+    "description": "Unlisted describes discoverability. Possession of the link grants access to the report."
   },
   "transferAccepted": {
     "message": "The provider accepted the submission. The report may still be pending."

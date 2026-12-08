@@ -12,6 +12,8 @@ title: Python receiver for security reports
 - [HTTPS, SMTP and SQLite](#configuration)
 - [Testing and Thunderbird setup](#testing-and-thunderbird)
 - [Email contents, retention and retries](#operations-and-email-contents)
+- [Trace an event](#trace-an-event)
+- [Pilot the delivery chain](#pilot-the-delivery-chain)
 
 The standalone receiver accepts `POST /thundy/events`, stores each event in SQLite and sends a multipart HTML and plain-text email through an SMTP relay. The example recipient is `jan@myville.com`. HTTP 204 confirms storage. SMTP acceptance is tracked separately.
 
@@ -143,3 +145,36 @@ The grouping choices are `family`, `category`, `brand` and `signature`. The outp
 Temporary SMTP errors are retried with backoff. Connection, authentication and relay configuration failures pause delivery across the queue and appear in `status`. A pending event frees its slot after seven days from receipt. Permanently refused events leave the active queue immediately. Their payloads remain recoverable for up to seven days in a separate store capped by `queue_limit`. The oldest recoverable payload is evicted first when the store fills. `status` lists recoverable IDs, the error and expiry. `retry` requeues an available payload with the same event ID and email `Message-ID`.
 
 After SMTP acceptance, the receiver removes the payload from SQLite and retains receipt and delivery metadata for 30 days by default. A process failure between SMTP acceptance and the database update can lead to another email with the same `Message-ID`. The configured relay and destination mailbox apply their own retention rules.
+
+<a id="trace-an-event"></a>
+
+### Trace an event from the link audit to the mailbox
+
+1. Copy the event ID for the attempt from the Thunderbird link audit. Record the action, decision and time. Attachments have their own protection view. For a qualifying attachment report, take the event ID from the email or the receiver log.
+2. Check the receiver's HTTP acknowledgment. `204` means the receiver recorded the ID in SQLite or recognized an identical delivery. The response carries no mailbox delivery status.
+3. Starting with receiver version **1.26.4**, look up the ID on the receiver host. The JSON output shows UTC timestamps for receipt, the next attempt, final failure and SMTP acceptance where available. `failed_attempts` counts failures since the last manual requeue. The output omits the payload, device identifier, token and email address.
+
+~~~sh
+.venv/bin/python receiver.py status --event-id a1c8080d-5c2e-491e-a163-000000000001 --config receiver.toml
+~~~
+
+| State | Meaning |
+| --- | --- |
+| `pending` | Queued for the first attempt or after a manual requeue |
+| `retry_scheduled` | A temporary failure occurred. The event is queued for another attempt. A relay-wide fault may delay it. |
+| `failed` | Delivery ended in failure. If `retry_available_until` is present, the payload can be requeued until that date while it remains in the bounded recovery store. |
+| `smtp_accepted` | The relay accepted the email. |
+
+With receiver version **1.26.3**, search the service logs for the ID, for example with `journalctl -u thundy-receiver`. Use `status` for the queue overview and recoverable IDs. If the new lookup cannot find the ID, check the database in use and its retention period.
+
+4. Search the destination mailbox for the same event ID in the subject or body. Verify the email's `Message-ID` header. If SMTP accepted the email and it is missing from the inbox, look for that `Message-ID` in relay logs, quarantine and mailbox rules. A manual retry uses the same event ID and `Message-ID`.
+
+### Pilot the delivery chain
+
+Use a separate Thunderbird profile, an internal HTTPS receiver with a test mailbox and a controlled harmless HTTPS page. Use a text file created for the exercise when testing attachments. Enable reporting in `suspicious` mode, grant host access and approve reporting. Apply temporary rules to the pilot profile only.
+
+1. **Allowed.** Follow an unremarkable link below the threshold and confirm opening if prompted. Check the browser handoff and audit entry. A below-threshold opening should produce no report.
+2. **Warned.** Set `links.threshold: 0` and `links.action: warn` in the pilot policy, increment `revision` and restart Thunderbird. Follow the link again, confirm the threshold is the reason shown and cancel. Match one ID across the audit, HTTP intake and the test mailbox.
+3. **Blocked.** Change the same pilot rule to `block`, increment the revision and restart. Confirm no browser handoff and exactly one new event ID on the receiver. Separately test **Open with Thundy** or **Save with Thundy** for an attachment. An incomplete-result block is enforced locally and falls outside the current reporting rule.
+
+Record the expected and actual decisions, any false positives, and the times of the click, dialog or handoff, HTTP receipt, SMTP acceptance and inbox delivery. Record queueing or failure with its event ID and state. Restore the pilot policy and verify the effective rules after restart.

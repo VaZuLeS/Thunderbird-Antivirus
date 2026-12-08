@@ -14,6 +14,8 @@ Ein Python-Prozess nimmt Thundy-Ereignisse unter **`POST /thundy/events`** entge
 - [HTTPS, SMTP und SQLite](#konfiguration)
 - [Test und Thunderbird](#test-und-thunderbird)
 - [Betrieb, Aufbewahrung und Wiederholung](#betrieb-und-meldungsinhalt)
+- [Ereignis verfolgen](#ereignis-verfolgen)
+- [Meldekette im Pilot prüfen](#meldekette-im-pilot)
 
 **Download** Öffnen Sie unter [GitHub Releases](https://github.com/VaZuLeS/Thunderbird-Antivirus/releases/latest) die Assets und laden Sie `thundy-python-receiver-<Version>.zip` herunter. Das entpackte ZIP enthält `receiver.py`, `requirements.txt` und `receiver.example.toml`. Die [TOML-Vorlage im Repository](https://github.com/VaZuLeS/Thunderbird-Antivirus/blob/main/examples/python-receiver/receiver.example.toml) zeigt alle Einstellungsgruppen.
 
@@ -142,5 +144,40 @@ Vorübergehende Fehler führen zu gestaffelten Wiederholungen. Fehler bei der Ve
 Endgültig abgelehnte Meldungen verlassen die aktive Warteschlange sofort. Der Empfänger hält ihren Inhalt bis zu sieben Tage in einem separaten Bestand mit höchstens `queue_limit` Einträgen. Bei ausgeschöpfter Kapazität entfernt er den ältesten wiederholbaren Inhalt zuerst. `status` listet die wiederholbaren Ereignisse mit ID, Fehler und Ablaufzeitpunkt auf. Nach Behebung der Ursache lässt sich eine Meldung mit `receiver.py retry --event-id <UUID> --config receiver.toml` erneut einreihen. Die Ereignis-ID und die `Message-ID` der E-Mail bleiben gleich. Bei voller aktiver Warteschlange meldet der Befehl einen Fehler und der Inhalt bleibt bis zum ursprünglichen Ablaufzeitpunkt erhalten.
 
 Nach SMTP-Annahme entfernt der Empfänger den Inhalt aus SQLite. Empfangs- und Zustellmetadaten bleiben standardmäßig 30 Tage erhalten. HTTP 204 quittiert die Aufnahme in SQLite, SMTP-Annahme quittiert die Übergabe an das Relay. Fällt der Prozess nach SMTP-Annahme unmittelbar vor dem SQLite-Update aus, kann eine erneute E-Mail mit derselben Ereignis-ID und `Message-ID` entstehen.
+
+<a id="ereignis-verfolgen"></a>
+
+### Ereignis vom Linkprotokoll bis zum Postfach verfolgen
+
+1. Kopieren Sie beim betroffenen Versuch die Ereignis-ID aus dem Thunderbird-Linkprotokoll. Halten Sie Aktion, Schutzentscheidung und Zeitpunkt fest. Anhänge erscheinen nur in ihrer eigenen Schutzansicht und in qualifizierenden Meldungen. Bei einem Anhang verwenden Sie die ID aus der empfangenen Meldung oder dem Empfängerprotokoll.
+2. Prüfen Sie die HTTP-Quittung des Empfängers. `204` bedeutet, dass der Empfänger die ID in SQLite aufgenommen oder eine identische Zustellung erkannt hat. Die Antwort enthält keinen Zustellstatus zum Postfach.
+3. Fragen Sie ab Empfängerversion **1.26.4** die ID auf dem Empfängerhost ab. Die JSON-Ausgabe enthält UTC-Zeiten für Empfang, nächsten Versuch, endgültigen Fehler und SMTP-Annahme, soweit vorhanden. `failed_attempts` zählt fehlgeschlagene Versuche seit der letzten manuellen Einreihung. Die Ausgabe enthält weder Ereignisinhalt noch Gerätekennung, Token oder Mailadresse.
+
+~~~sh
+.venv/bin/python receiver.py status --event-id a1c8080d-5c2e-491e-a163-000000000001 --config receiver.toml
+~~~
+
+| Zustand | Bedeutung |
+| --- | --- |
+| `pending` | Für den ersten Versuch oder nach manueller Einreihung gespeichert |
+| `retry_scheduled` | Nach einem vorübergehenden Fehler wartet die Meldung auf einen weiteren Versuch. Ein relayweiter Fehler kann den Versuch verzögern. |
+| `failed` | Endgültig fehlgeschlagen. Mit `retry_available_until` kann der Inhalt bis zum genannten Zeitpunkt erneut eingereiht werden, solange er im begrenzten Wiederholungsbestand liegt. |
+| `smtp_accepted` | Das Relay hat die E-Mail angenommen. |
+
+Mit Empfängerversion **1.26.3** durchsuchen Sie die Dienstprotokolle nach der ID, beispielsweise mit `journalctl -u thundy-receiver`. Verwenden Sie `status` für die Übersicht und die Liste wiederholbarer Fehler. Fehlt eine ID bei der neuen Abfrage, prüfen Sie zuerst die konfigurierte Datenbank und die Aufbewahrungsfrist.
+
+4. Suchen Sie nach derselben Ereignis-ID im Zielpostfach, im Betreff oder in der Mail. Prüfen Sie auch den Header `Message-ID`. Wenn das Relay die E-Mail angenommen hat und der Eingang fehlt, suchen Sie die `Message-ID` in Relay-Protokollen, Quarantäne und Postfachfiltern. Eine manuelle Wiederholung verwendet dieselbe ID und dieselbe `Message-ID`.
+
+<a id="meldekette-im-pilot"></a>
+
+### Meldekette im Pilot prüfen
+
+Verwenden Sie ein separates Thunderbird-Profil, einen internen HTTPS-Empfänger mit Testpostfach und eine gewartete, harmlose HTTPS-Testseite. Nutzen Sie für Anhänge eine eigens erzeugte Textdatei. Aktivieren Sie die Firmenmeldungen im Modus `suspicious` und bestätigen Sie Berechtigung und Zustimmung. Die Testregeln gelten nur im Pilotprofil.
+
+1. **Erlaubt.** Klicken Sie auf einen unauffälligen Link unterhalb der Schwelle und bestätigen Sie die Öffnung, falls ein Dialog erscheint. Prüfen Sie Browserübergabe und Audit-Eintrag. Für eine erlaubte Öffnung unterhalb der Meldeschwelle bleibt der Empfänger leer.
+2. **Gewarnt.** Setzen Sie im Pilot `links.threshold: 0` und `links.action: warn`, erhöhen Sie `revision` und starten Sie Thunderbird neu. Klicken Sie erneut, prüfen Sie den Schwellenwert als Grund und brechen Sie ab. Gleichen Sie eine ID zwischen Audit, HTTP-Aufnahme und Testpostfach ab.
+3. **Blockiert.** Stellen Sie dieselbe Pilotregel auf `block` um, erhöhen Sie die Revision und starten Sie neu. Prüfen Sie, dass der Browser geschlossen bleibt und genau eine neue Meldungs-ID aufgenommen wird. Für einen Anhang prüfen Sie getrennt **Mit Thundy öffnen** oder **Mit Thundy speichern**. Eine Sperre wegen unvollständiger Prüfung wird lokal durchgesetzt und fällt außerhalb der aktuellen Melderegel.
+
+Erfassen Sie Entscheidung, Sollentscheidung, eventuelle Fehlalarme sowie die Zeiten von Klick, Dialog oder Browserübergabe, HTTP-Aufnahme, SMTP-Annahme und Eingang. Dokumentieren Sie Rückstau oder Fehler mit Ereignis-ID und Zustand. Stellen Sie anschließend die Pilotrichtlinie wieder her und prüfen Sie die aktiven Regeln nach dem Neustart.
 
 Im Quellrepository prüft `python -m unittest discover -v -s examples/python-receiver` den Vertrag mit dem JavaScript-Sender, die HTTPS-Annahme und die SMTP-Zustellung. Für die Vertragstests braucht die Testumgebung Node.js und für das lokale HTTPS-Zertifikat OpenSSL. Der laufende Empfänger benötigt beides nicht.
