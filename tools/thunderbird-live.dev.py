@@ -646,6 +646,13 @@ def check_followup(m, base, out, report, display, source_catalog):
         popup_sources = wait_for(lambda: m.page('const text=document.getElementById("thundy-analysis-status")?.shadowRoot?.querySelector(".card:not(.finding-card)")?.textContent;return text?.includes(arguments[0]) && text.includes(arguments[1])?text:null;', [source_catalog['analysisMixed']['message'],source_catalog['analysisSource_stored']['message']], browser=popup_browser))
         assert source_catalog['analysisMixed']['message'] in popup_sources, popup_sources
         assert source_catalog['analysisSource_stored']['message'] in popup_sources, popup_sources
+        previous_provider_settings = m.page('''return (async()=>{
+          const b=window.wrappedJSObject.browser,raw=await b.runtime.getBackgroundPage(),bg=raw.wrappedJSObject||raw;
+          const previous=await b.storage.local.get(['apikey','externalAnalysisConsent']);
+          await b.storage.local.set({apikey:'synthetic-hybrid',externalAnalysisConsent:false});
+          await bg.loadSettings();
+          return previous;
+        })();''', browser=popup_browser)
         if 'analysisResources' in source_catalog:
             resources = m.page('''return (async()=>{
               const b=window.wrappedJSObject.browser,p=window.wrappedJSObject.sourceProbe;
@@ -672,6 +679,13 @@ def check_followup(m, base, out, report, display, source_catalog):
         assert source_catalog['analysisSource_stored']['message'] in sources, sources
         probe['analysisSources']['nativeStoredMessage'] = True
         m.screenshot(out / 'analysis-sources-message.png')
+        options = 'window.gTabmail.tabInfo.find(tab=>tab.browser?.currentURI.spec.endsWith("/options.html")).browser'
+        m.page('''return (async()=>{
+          const b=window.wrappedJSObject.browser,raw=await b.runtime.getBackgroundPage(),bg=raw.wrappedJSObject||raw,previous=arguments[0];
+          await b.storage.local.remove(['apikey','externalAnalysisConsent'].filter(key=>!Object.hasOwn(previous,key)));
+          await b.storage.local.set(previous);
+          await bg.loadSettings();
+        })();''', [previous_provider_settings], browser=options)
     report['followup'] = {'passed': True, 'realThunderbirdAPIs': True, **probe}
 
 
