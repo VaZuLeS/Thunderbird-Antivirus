@@ -53,3 +53,11 @@ Nach einem Neustart erscheinen frühere Befunde in der Historie ohne Zuordnung z
 Die Historienansicht kennzeichnet ihre begrenzte Auswahl. Score, Linkprüfung und Downloadschutz durchsuchen die gespeicherten Berichte des jeweiligen Ressourcentyps auch jenseits dieser Auswahl. Ein späterer laufender oder fehlgeschlagener Anbieterabruf lässt eine passende historische URL-Warnung bestehen. Für ihre Ablösung ist ein neuerer abgeschlossener Befund desselben Anbieters erforderlich.
 
 Die Fachansicht erstellt Linkbeschriftungen, aktuelle Beobachtungen und Berichtsdetails aus demselben gelesenen Datensatz. Die Linkreferenz bleibt während der laufenden Ansicht an die vollständige URL gebunden. Beobachtungen zu entfernten Links erscheinen in der unzugeordneten Historie. Beim Öffnen prüft Thunderbird die Bindung der angezeigten Ressource erneut.
+
+## Nachprüfung mit Thundy AV 1.26.4
+
+Thunderbird 153.8.0 unter Linux las die synthetischen Testnachrichten auf einem isolierten Dovecot per IMAP. Das geprüfte XPI hatte die SHA-256-Prüfsumme `2188f253061f7e7a9431b224dfd70d45b971f4515abbf97f589df79e4ce1aa35`. Die Probe deckte doppelte Message-IDs, Kopieren, Verschieben, Flags, Löschen, Komprimieren und Neustart ab. Die Prüfung von IndexedDB bestätigte den atomaren Schreibabbruch sowie die Wiederherstellung des Profils einschließlich Analyse- und Auditdaten. Der IMAP-Server behielt dabei seinen eigenen Datenstand.
+
+Die lokale mbox-Probe mit denselben Paketbytes bestand ebenfalls. Sie prüfte doppelte Message-IDs, unterschiedliche Anhangbytes, getrennte Vorkommen nach dem Kopieren, Ordnerwechsel, Statusänderungen, Komprimieren und Wiederherstellen. Audit und Einstellungen blieben erhalten.
+
+Thunderbird führte die Ordneraktionen über die privilegierte Teststeuerung aus. Dem Add-on fehlten weiterhin `accountsRead`, `onCopied`, `onMoved` und `onDeleted`. Für eine additive Migration bleibt die Vorkommensbindung deshalb auf überprüfbare Nachweise angewiesen. Mehrdeutige Altbefunde bleiben gemäß dem Schreibvertrag als Historie lesbar.

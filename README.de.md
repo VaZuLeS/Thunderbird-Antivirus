@@ -2,7 +2,7 @@
 
 Lokale Risikoheuristik für Nachrichten, HTML-Entschärfung und Link-Entscheidungsprotokoll. Externe Analysen bleiben freiwillig; ohne ausdrückliche Zustimmung werden keine Provider angefragt. Lokale Heuristik ersetzt keinen vollständigen Virenscanner.
 
-**Version 1.26.3:** [GitHub-Veröffentlichungsstatus und Download](https://github.com/VaZuLeS/Thunderbird-Antivirus/releases/tag/v1.26.3), unsignierte Distribution. [Freigabeumfang und verbleibende Voraussetzungen](docs/VEROEFFENTLICHUNG_1_26_3.md). Eine ATN-Signierung oder automatische Verteilung wird damit nicht zugesagt. Mindestversion laut Manifest: Thunderbird 140.0; die tatsächlich geprüften Linux-Versionen und verbleibenden Grenzen stehen im [aktuellen Produktstand](docs/AKTUELLER_PRODUKTSTAND.md).
+**Version 1.26.4:** [GitHub-Veröffentlichungsstatus und Download](https://github.com/VaZuLeS/Thunderbird-Antivirus/releases/tag/v1.26.4), unsignierte Distribution. [Freigabeumfang und verbleibende Voraussetzungen](docs/VEROEFFENTLICHUNG_1_26_4.md). Eine ATN-Signierung oder automatische Verteilung wird damit nicht zugesagt. Mindestversion laut Manifest: Thunderbird 140.0; die tatsächlich geprüften Linux-Versionen und verbleibenden Grenzen stehen im [aktuellen Produktstand](docs/AKTUELLER_PRODUKTSTAND.md).
 
 [Dokumentation und Inhaltsverzeichnis](docs/guide-de.md) · [English](docs/guide-en.md) · [Firmenrichtlinie einrichten](docs/UNTERNEHMENSRICHTLINIE.md) · [Python-Empfänger einrichten](docs/python-receiver.md)
 
