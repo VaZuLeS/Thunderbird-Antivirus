@@ -7,7 +7,8 @@ const fs = require("node:fs"),
 const { chromium } = require("playwright"),
   { AxeBuilder } = require("@axe-core/playwright"),
   { languages, createReviews, addonMock } = require("./ui-fixtures.dev.cjs");
-const addonLanguages = Object.keys(require("../scripts/locale-catalogs.js").locales);
+const { locales, catalogFile } = require("../scripts/locale-catalogs.js");
+const addonLanguages = Object.keys(locales);
 const {
   messageHtml,
   prepareMessage,
@@ -317,7 +318,7 @@ async function interaction(page, c) {
       await page.locator('#hybridReportSearch').fill('');
     }
   } else if (c.view === 'api_debug.html') {
-    const catalog=JSON.parse(fs.readFileSync(path.join(root,'_locales',c.lang,'messages.json')));
+    const catalog=JSON.parse(fs.readFileSync(path.join(root,catalogFile(c.lang))));
     await page.waitForFunction(()=>!!document.getElementById('diagStatus').textContent);
     if(c.populated){
       await page.locator('#diagRuns button').waitFor();
@@ -333,7 +334,7 @@ async function interaction(page, c) {
     }else{assert.equal(await page.locator('#diagStatus').textContent(),catalog.diagOff.message);assert.equal(await page.locator('#diagExport').isDisabled(),true);}
     assert.equal(await page.evaluate(()=>uiTest.permissionRequests),0);
   } else if (c.view === 'security.html') {
-    const catalog=JSON.parse(fs.readFileSync(path.join(root,'_locales',c.lang,'messages.json')));
+    const catalog=JSON.parse(fs.readFileSync(path.join(root,catalogFile(c.lang))));
     if(c.scenario === 'expired') {
       assert.equal(await page.locator('#approvalForm').isVisible(),false);
       assert.equal(await page.locator('#status').textContent(),catalog.securityExpired.message);
@@ -548,7 +549,7 @@ async function interaction(page, c) {
     await page.locator('#localProfileInput').fill(JSON.stringify(imported));await page.locator('#localProfilePreview').click();
     await page.waitForFunction(()=>!document.getElementById('localProfileApply').disabled);
     assert.deepEqual(await page.evaluate(()=>browser.storage.local.get(null)),savedBefore,'Protection preview changed saved data');
-    const catalog=JSON.parse(fs.readFileSync(path.join(root,'_locales',c.lang,'messages.json')));
+    const catalog=JSON.parse(fs.readFileSync(path.join(root,catalogFile(c.lang))));
     assert.ok((await page.locator('#localProfileDiff').textContent()).includes(catalog.localProfileYes.message));
     await page.evaluate(()=>uiTest.failSave=true);await page.locator('#localProfileApply').click();
     await page.waitForFunction(()=>!document.getElementById('localProfileApply').disabled);
@@ -589,7 +590,7 @@ async function interaction(page, c) {
     const sourceText = await page.locator("#thundy-analysis-status .card:not(.finding-card):visible").innerText();
     for (const brand of ["Hybrid Analysis","VirusTotal","URLhaus","AbuseIPDB","urlscan.io"])
       assert.ok(sourceText.includes(brand), "missing source: " + brand);
-    const sourceCatalog = JSON.parse(fs.readFileSync(path.join(root,"_locales",c.lang,"messages.json")));
+    const sourceCatalog = JSON.parse(fs.readFileSync(path.join(root,catalogFile(c.lang))));
     for (const key of ["analysisMixed","analysisSource_cache","analysisSource_stored","analysisState_submitted","analysisPartial"])
       assert.ok(sourceText.includes(sourceCatalog[key].message), "missing state: " + key);
 
@@ -644,7 +645,7 @@ async function interaction(page, c) {
         "decision-time score disappeared",
       );
       const catalog = JSON.parse(
-        fs.readFileSync(path.join(root, "_locales", c.lang, "messages.json")),
+        fs.readFileSync(path.join(root, catalogFile(c.lang))),
       );
       const historical = await row.locator("td").nth(3).textContent();
       assert.ok(historical.includes(catalog.auditVerdictAtDecision.message));
@@ -824,7 +825,7 @@ async function main() {
             await context.addInitScript(addonMock, {
               catalog: JSON.parse(
                 fs.readFileSync(
-                  path.join(root, "_locales", c.lang, "messages.json"),
+                  path.join(root, catalogFile(c.lang)),
                 ),
               ),
               lang: c.lang,
@@ -843,7 +844,7 @@ async function main() {
               c,
               JSON.parse(
                 fs.readFileSync(
-                  path.join(root, "_locales", c.lang, "messages.json"),
+                  path.join(root, catalogFile(c.lang)),
                 ),
               ),
             );

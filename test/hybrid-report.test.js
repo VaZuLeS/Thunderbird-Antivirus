@@ -78,7 +78,7 @@ test('compact inline keeps warnings and score visible while preserving focused c
  for(const lang of ['en','de','fr','es','it','pl']){
   const catalog=JSON.parse(fs.readFileSync('_locales/'+lang+'/messages.json')),dom=new JSDOM('<html><body></body></html>');let requests=[];
   const c=setup({document:dom.window.document,browser:{runtime:{sendMessage:async req=>{requests.push(req);return {success:true};}}}});vm.runInContext(source+'\nglobalThis.analysis=ThundyAnalysis;',c);
-  const labels=c.analysis.labels(key=>catalog[key]?.message||'MISSING:'+key),data={messageId:42,contextToken:'bound',local:{state:'checked',score:0},scanJob:{state:'failed',reason:'source_capacity',manualAllowed:false},sourcePersistenceFailed:true,sourcePersistenceReason:'storage_failed',rows:[],hybridReports:{'attachment:1':{schemaVersion:1,sections:[],resourceToken:token}}};
+  const labels=c.analysis.labels(key=>catalog[key]?.message||'MISSING:'+key),data={messageId:42,contextToken:'bound',inlineProviderIds:['hybridanalysis'],local:{state:'checked',score:0},scanJob:{state:'failed',reason:'source_capacity',manualAllowed:false},sourcePersistenceFailed:true,sourcePersistenceReason:'storage_failed',rows:[],hybridReports:{'attachment:1':{schemaVersion:1,sections:[],resourceToken:token}}};
   const render=()=>c.analysis.render(data,labels,'',{surface:'message'}),host=render(),root=host.shadowRoot;
   assert.ok(root.querySelector('.finding-card .local-score').textContent.includes('0 / 100'));
   assert.equal(root.querySelector('[data-key=inline-inspection]').open,false);
@@ -104,7 +104,7 @@ test('inline names the strongest resource and attributes only comparable cross-p
   const c = setup({document:dom.window.document,browser:{runtime:{sendMessage:async request=>{calls.push(request);return {success:true};}}}});
   vm.runInContext(fs.readFileSync('analysis_status.js','utf8')+'\nglobalThis.analysis=ThundyAnalysis;',c);
   const labels = c.analysis.labels(key=>key);
-  const data = {messageId:42,contextToken:'bound',local:{state:'checked',score:0,reasons:['reason one','reason two','reason three']},
+  const data = {messageId:42,contextToken:'bound',inlineProviderIds:['hybridanalysis','urlscan','urlhaus','virustotal'],local:{state:'checked',score:0,heuristicReasons:['reason one','reason two','reason three']},
    resourceLabels:{'attachment:1':'fixture.zip','link:0':'https://example.invalid/'},rows:[]};
   const render = () => c.analysis.render(data,labels,'',{surface:'message'}).shadowRoot;
   const visibleCard = root => root.querySelector('.card:not([hidden])');
@@ -209,7 +209,7 @@ test('inline evidence action opens only the bound Hybrid report or focuses the e
   vm.runInContext(fs.readFileSync('analysis_status.js','utf8')+'\nglobalThis.analysis=ThundyAnalysis;',c);
   const labels = c.analysis.labels(key=>key);
   const warning = {provider:'hybridanalysis',resource:'attachment:1',scope:'file',verdict:'malicious',state:'checked'};
-  const data = {messageId:42,contextToken:'bound',local:{state:'checked',score:0},rows:[warning],
+  const data = {messageId:42,contextToken:'bound',inlineProviderIds:['hybridanalysis','virustotal'],local:{state:'checked',score:0},rows:[warning],
    resourceLabels:{'attachment:1':'fixture.zip'},hybridReports:{'attachment:1':{schemaVersion:1,sections:[],resourceToken:token}}};
   const render = () => c.analysis.render(data,labels,'',{surface:'message'}).shadowRoot;
   const root = render();

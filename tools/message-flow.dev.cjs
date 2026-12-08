@@ -43,7 +43,7 @@ async function prepareMessage(page, c, catalog) {
   const payload = await injection(catalog, c.scheme, c.density);
   const context = vm.createContext({URL, Date});
   vm.runInContext(fs.readFileSync(path.join(__dirname,"../provider_results.js"),"utf8")+"\n"+fs.readFileSync(path.join(__dirname,"../analysis_status.js"),"utf8") + "\nglobalThis.analysis=ThundyAnalysis;", context);
-  await page.evaluate(({source, labels, theme}) => {
+  await page.evaluate(({source, labels, theme, inlineProviderIds}) => {
     document.documentElement.dataset.thundyAnalysisMessage = "42";
     const rows = [
       {provider:"hybridanalysis",resource:"attachment:1.2",scope:"report",responses:1,state:"checked",verdict:"none",source:"remote"},
@@ -52,8 +52,8 @@ async function prepareMessage(page, c, catalog) {
       {provider:"abuseipdb",resource:"message",scope:"ip",state:"failed",verdict:"malicious",source:"stored",responses:1,failures:1},
       {provider:"urlscan",resource:"link:1",scope:"url",responses:1,state:"submitted",verdict:"unknown",source:"remote"}
     ];
-    (0,eval)("("+source+")")({messageId:42,scanJob:{id:"synthetic-job",state:"completed",completed:2,total:2,manualAllowed:true},local:{state:"checked"},rows,resourceLabels:{"attachment:1.2":"same.txt (1.2)","attachment:1.3":"same.txt (1.3)","link:0":"https://first.invalid/path","link:1":"https://second.invalid/path"}},labels,theme,{surface:"message"});
-  }, {source:context.analysis.render.toString(),labels:context.analysis.labels(key=>catalog[key]?.message||key),theme:Object.entries(design.resolve({thundyDensity:c.density}, {}, c.scheme === "dark").colors).map(([k,v])=>k+":"+v).join(";")+";"});
+    (0,eval)("("+source+")")({messageId:42,inlineProviderIds:inlineProviderIds ?? rows.map(row=>row.provider),scanJob:{id:"synthetic-job",state:"completed",completed:2,total:2,manualAllowed:true},local:{state:"checked",score:0},rows,resourceLabels:{"attachment:1.2":"same.txt (1.2)","attachment:1.3":"same.txt (1.3)","link:0":"https://first.invalid/path","link:1":"https://second.invalid/path"}},labels,theme,{surface:"message"});
+  }, {source:context.analysis.render.toString(),labels:context.analysis.labels(key=>catalog[key]?.message||key),inlineProviderIds:c.inlineProviderIds,theme:Object.entries(design.resolve({thundyDensity:c.density}, {}, c.scheme === "dark").colors).map(([k,v])=>k+":"+v).join(";")+";"});
 
   await page.evaluate(
     ({ source, args, lang }) => {
@@ -95,6 +95,44 @@ async function prepareMessage(page, c, catalog) {
 }
 async function checkMessage(page, c, tags) {
   assert.equal(await page.locator('body').getAttribute('data-thundy-analysis-view'),'simple');
+  const progress = page.locator('#thundy-scan-progress');
+  assert.equal(await progress.evaluate(host => host === document.body.firstElementChild),true);
+  assert.equal(await progress.getByRole('progressbar').getAttribute('aria-valuenow'),'2');
+  assert.equal(await progress.locator('.thundy-surface').getAttribute('data-state'),'pending');
+  assert.equal(await progress.locator('.finding-badge').getAttribute('data-finding'),'malicious');
+  const sticky = await progress.evaluate(host => {
+    const spacer = document.createElement('div');
+    spacer.style.height = '150vh';
+    document.body.append(spacer);
+    document.scrollingElement.scrollTop = 300;
+    const result = Math.abs(host.getBoundingClientRect().top) <= 1;
+    document.scrollingElement.scrollTop = 0;
+    spacer.remove();
+    return result;
+  });
+  assert.equal(sticky,true,'scan indicator stays at the top while the message scrolls');
+  await page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.id = 'thundy-focus-probe';
+    probe.style.cssText = 'padding-block:80vh';
+    const first = document.createElement('button');
+    first.textContent = 'Previous focus target';
+    const next = document.createElement('button');
+    next.textContent = 'Next focus target';
+    probe.append(first, next);
+    document.body.append(probe);
+    document.scrollingElement.scrollTop = first.offsetTop - 8;
+    next.focus({preventScroll:true});
+  });
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await progress.evaluate(host => {
+    const probe = document.getElementById('thundy-focus-probe');
+    const target = probe.firstElementChild;
+    const clear = document.activeElement === target && target.getBoundingClientRect().top >= host.getBoundingClientRect().bottom;
+    probe.remove();
+    document.scrollingElement.scrollTop = 0;
+    return clear;
+  }),true,'reverse tab navigation scrolls focused controls clear of the indicator');
   const inspection = page.locator('#thundy-analysis-status [data-key="inline-inspection"]');
   assert.equal(await inspection.evaluate(el=>el.open),false);
   await inspection.locator(':scope > summary').press('Enter');
@@ -104,7 +142,7 @@ async function checkMessage(page, c, tags) {
   assert.equal(await sources.evaluate(el=>getComputedStyle(el).backgroundColor),c.scheme === "dark" ? "rgb(25, 37, 50)" : "rgb(255, 255, 255)");
   for (const brand of ["Hybrid Analysis","VirusTotal","URLhaus","AbuseIPDB","urlscan.io"])
     assert.ok((await sources.innerText()).includes(brand));
-  const sourceAxe = await new AxeBuilder({page}).include("#thundy-analysis-status").withTags(tags).analyze();
+  const sourceAxe = await new AxeBuilder({page}).include("#thundy-analysis-status").include("#thundy-scan-progress").withTags(tags).analyze();
   assert.deepEqual(sourceAxe.violations,[]);
 
   const link = page.locator("#message-link"),

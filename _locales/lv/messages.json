@@ -2362,7 +2362,7 @@
     "message": "Ārējais pārbaudījums progresa gaitā"
   },
   "scanProgress": {
-    "message": "Pilnīgi iegūtie resursu"
+    "message": "Apstrādātās pārbaudes"
   },
   "scanMigrationNotice": {
     "message": "Izvēlieties automātiskās skenēšanas režīmu iestatījumos. līdz tam piemēro agrākos sūtītājus un manuālus noteikumus."

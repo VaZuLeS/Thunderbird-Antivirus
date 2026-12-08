@@ -125,6 +125,20 @@ let providerPreferences = {};
 function providerEnabled(id, scope) {
     return typeof ThundyProviders === 'undefined' || ThundyProviders.enabled(providerPreferences,id,scope);
 }
+function getInlineProviderIds() {
+    const hasKey = value => typeof value === 'string' && value.trim().length > 0;
+    const providers = Object.entries({
+        hybridanalysis: apikey_hybridanalysis,
+        virustotal: apikey_virustotal,
+        urlhaus: urlhausApikey,
+        urlscan: urlscanApikey
+    }).filter(([id, key]) => hasKey(key) && providerEnabled(id)).map(([id]) => id);
+    if (['virustotal', 'abuseipdb'].includes(ipReputationProvider) && hasKey(ipReputationApiKey) &&
+        providerEnabled(ipReputationProvider, 'ip') && !providers.includes(ipReputationProvider)) {
+        providers.push(ipReputationProvider);
+    }
+    return providers;
+}
 let externalAnalysisConsent = false;
 
 let sharedDBPromise = null;
@@ -341,6 +355,12 @@ async function getMessageAnalysisContext(message, tabId = null, inventory = {}) 
                     const {local,rows} = data;
                     const protection = security ? ThundySecurity.decision({...ThundySecurity.defaults,...security.policy},{score:local.score,coverage:local.state,verdict:rows.some(row=>row.verdict==='malicious')?'MALICIOUS':rows.length && rows.every(row=>['none','suspicious'].includes(row.verdict)&&row.state==='checked')?rows.some(row=>row.verdict==='suspicious')?'SUSPICIOUS':'CLEAN':'UNKNOWN'}) : null;
                     const view = { ...data, displayPreferences, hybridReports, hybridReportsTruncated, urlscanReports, scanJob:context.scanJob || {state:'idle',migration:displaySettings.scanMode===undefined,manualAllowed:mayTransmitExternally()}, scanRunId:context.scanRunId || null, contextToken:context.snapshotId, protection, providerAccess, providerNames:typeof ThundyProviders !== 'undefined' ? Object.fromEntries(Object.entries(ThundyProviders.registry).map(([id,v])=>[id,v.name])) : undefined, sourceHistory, attachmentActions:typeof ThundyAttachmentDownload !== 'undefined', sourcePersistenceFailed:context.persistenceFailed, sourcePersistenceReason:context.persistenceReason || null, sourcePersistenceError:context.persistenceError || null, diagnosticRun:context.diagnosticRun||null, reportArchiveBlocked:typeof wasReportArchiveBlocked === 'function' && wasReportArchiveBlocked(key), resourceLabels, availability, diagnostics: { backoffs }, messageId: message.id };
+                    view.inlineProviderIds = getInlineProviderIds();
+                    const threat = context.bannerThreat;
+                    const assessment = local.assessment;
+                    const relevantThreat = assessment && threat?.assessment?.runtimeId === assessment.runtimeId &&
+                        threat.assessment.revision === assessment.revision ? threat : local;
+                    view.inlineReasons = projectInlineThreatReasons(relevantThreat, view.inlineProviderIds, 20);
                     view.sourceSessionOnly = context.sourceSessionOnly === true;
                     view.resourceDetections = resourceDetections;
                     view.attachmentRisk = attachmentRisk;
@@ -537,13 +557,26 @@ browser.storage.onChanged.addListener((changes, area) => {
   if (area === 'local') {
     if (['externalAnalysisConsent','privacyTier','disabledProviders','apikey','urlscanApikey'].some(key => changes[key])) providerTransfers.clear();
     const providerSwitchChanged = !!(changes.disabledProviders || changes.ipReputationEnabled);
+    const providerSetupChanged = providerSwitchChanged || ['apikey','virustotalApikey','urlhausApikey','urlscanApikey',
+        'ipReputationProvider','ipReputationApiKey'].some(key => changes[key]);
     for (const key of ['disabledProviders','ipReputationEnabled']) {
         if (changes[key]) providerPreferences[key] = changes[key].newValue;
     }
     if (changes.ipReputationProvider) ipReputationProvider = changes.ipReputationProvider.newValue || 'none';
     if (changes.ipReputationApiKey) ipReputationApiKey = changes.ipReputationApiKey.newValue || '';
-    if(providerSwitchChanged||changes.analysisDefaultView||changes.analysisShowHybridDetails)for(const ready of messageAnalyses.values())Promise.resolve(ready).then(context=>context.schedule()).catch(()=>{});
-    if (typeof ThundyScans !== 'undefined' && (providerSwitchChanged || ['scanMode','alwaysManual','autoScanLinks','externalAnalysisConsent','privacyTier','scanningEnabledSenders','apikey','virustotalApikey','urlscanApikey','urlhausApikey','ipReputationProvider','ipReputationApiKey'].some(key=>changes[key]))) { ThundyScans.reconfigure();apiGateway.abortAll(); }
+    if (providerSetupChanged || changes.analysisDefaultView || changes.analysisShowHybridDetails) {
+        for (const ready of messageAnalyses.values()) Promise.resolve(ready).then(async context => {
+            context.schedule();
+            if (!providerSetupChanged || !context.bannerThreat) return;
+            for (const tab of context.tabs) {
+                try {
+                    const active = await getFirstDisplayedMessage(tab, {throwOnError: true});
+                    if (!context.disposed && active?.id === context.messageId) await injectThreatBanner(tab, context.bannerThreat);
+                } catch (_) { /* closed or changed message */ }
+            }
+        }).catch(()=>{});
+    }
+    if (typeof ThundyScans !== 'undefined' && (providerSetupChanged || ['scanMode','alwaysManual','autoScanLinks','externalAnalysisConsent','privacyTier','scanningEnabledSenders'].some(key=>changes[key]))) { ThundyScans.reconfigure();apiGateway.abortAll(); }
     if (changes.thundySecurityV1) {
         for (const ready of messageAnalyses.values()) Promise.resolve(ready).then(async context => {
             for (const tabId of context.tabs || []) { try { const current=await getFirstDisplayedMessage(tabId,{throwOnError:true});if(current?.id===context.messageId) await injectTimeOfClickProtection(tabId,[],current.id); }catch(_){} }
@@ -1098,6 +1131,7 @@ async function collectThreatEvaluationOptions({ message, fullMessage, filteredUr
     replyTo: becData.replyTo,
     parsedUrlCache,
     maliciousIps,
+    ipReputationProvider,
     attachmentFindings,
     linkFindings
   };
@@ -1143,6 +1177,7 @@ function recordLocalCoverage(context, coverage, threat = null, assessment = thre
   assessment ||= beginLocalAssessment(context.messageId);
   const previous=context.model.data.local?.assessment;
   if(previous?.runtimeId===assessment.runtimeId&&previous.revision>=assessment.revision)return false;
+  if (threat) context.bannerThreat = {...threat, assessment};
   context.model.data.local = {...coverage,source:'local',observedAt:assessment.observedAt,assessment,...(threat ? {
     score:threat.score,heuristicScore:threat.heuristicScore,riskModelVersion:threat.riskModelVersion,
     localRawScore:threat.localRawScore,localContributions:threat.localContributions,authentication:threat.authentication,
@@ -1295,7 +1330,7 @@ async function handleDisplayedMessage(tab, message) {
   if (!message || message.id === undefined || message.id === null) return;
   let analysisContext = null;
   try {
-    if (typeof ThundyAnalysis !== 'undefined') await injectIntoMessageDisplay(tab.id, function(id) { document.documentElement.dataset.thundyAnalysisMessage = String(id); }, [message.id]);
+    if (typeof ThundyAnalysis !== 'undefined') await bindDisplayedAnalysisMessage(tab.id, message.id);
     const senderEmail = extractEmailAddress(message.author || '');
 
     const stored = await browser.storage.local.get('scanningEnabledSenders');

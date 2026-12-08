@@ -2,10 +2,11 @@ const { test } = require("node:test"),
   assert = require("node:assert/strict"),
   fs = require("node:fs");
 const { JSDOM } = require("jsdom");
+const { locales: shippedLocales, catalogFile } = require("../scripts/locale-catalogs.js");
 const locales = Object.fromEntries(
-  Object.keys(require("../scripts/locale-catalogs.js").locales).map((lang) => [
+  Object.keys(shippedLocales).map((lang) => [
     lang,
-    JSON.parse(fs.readFileSync("_locales/" + lang + "/messages.json", "utf8")),
+    JSON.parse(fs.readFileSync(catalogFile(lang), "utf8")),
   ]),
 );
 const tick = () => new Promise((r) => setImmediate(r));
@@ -50,7 +51,7 @@ async function fixture(
     i18n: {
       getUILanguage: () => language,
       getMessage: (key) =>
-        (locales[language.split("-")[0]] || locales.en)[key]?.message || "",
+        (locales[language] || locales[language.split("-")[0]] || locales.en)[key]?.message || "",
     },
     storage: {
       local: {
@@ -74,9 +75,7 @@ async function fixture(
   };
   dom.window.fetch = async (url) => {
     state.fetches.push(url);
-    const lang = url.match(
-      /^moz-extension:\/\/test\/_locales\/([a-z]{2})\/messages.json$/,
-    )?.[1];
+    const lang = Object.keys(locales).find(code => url === "moz-extension://test/" + catalogFile(code));
     assert.ok(locales[lang], "only bundled catalogs");
     return { ok: true, json: async () => locales[lang] };
   };

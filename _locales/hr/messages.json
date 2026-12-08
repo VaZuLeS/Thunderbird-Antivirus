@@ -2362,7 +2362,7 @@
     "message": "Vanjski kontrolni postupak"
   },
   "scanProgress": {
-    "message": "Popunjeni izvori"
+    "message": "Obrađene provjere"
   },
   "scanMigrationNotice": {
     "message": "Odaberite način automatskog skeniranja u postavkama. do tada se primjenjuju rječni i rječni propisi."

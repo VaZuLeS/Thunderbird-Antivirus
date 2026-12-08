@@ -2362,7 +2362,7 @@
     "message": "Analyse externe en cours"
   },
   "scanProgress": {
-    "message": "Ressources traitées"
+    "message": "Vérifications traitées"
   },
   "scanMigrationNotice": {
     "message": "Choisissez le mode automatique dans les paramètres. Les règles précédentes restent applicables jusque-là."

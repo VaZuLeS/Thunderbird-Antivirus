@@ -27,7 +27,8 @@ const ThundyI18n = (() => {
     "message": "High risk"
   },
   "protectionSeverity_critical": {
-    "message": "Critical risk"
+    "message": "Critical risk",
+    "description": "Highest risk level. Keep the distinction from High risk."
   },
   "linkScanSummary": {
     "message": "URL scan results"
@@ -45,7 +46,8 @@ const ThundyI18n = (() => {
     "message": "Wait for pending URL scans"
   },
   "linkAutoOpenBelow": {
-    "message": "Open directly below this score"
+    "message": "Open directly below this score",
+    "description": "Setting for links. A score strictly below the threshold can skip the link dialog."
   },
   "linkOpeningOptionsHelp": {
     "message": "Leave the score empty to always show the link dialog."
@@ -187,6 +189,7 @@ const ThundyI18n = (() => {
   },
   "bannerThreatScore": {
     "message": "Risk score: $SCORE$ of 100",
+    "description": "$SCORE$ is the displayed risk score, from 0 to 100. Higher values mean greater risk.",
     "placeholders": {
       "score": {
         "content": "$1"
@@ -1669,7 +1672,8 @@ const ThundyI18n = (() => {
     "message": "Not recorded at the time"
   },
   "coverageSummary": {
-    "message": "Coverage — detected: $1; eligible: $2; processed: $3; failed: $4; skipped: $5. Skipped items are unassessed."
+    "message": "Coverage — detected: $1; eligible: $2; processed: $3; failed: $4; skipped: $5. Skipped items are unassessed.",
+    "description": "The five placeholders are item counts in this order: detected, eligible, processed, failed, skipped. Skipped items received no assessment."
   },
   "supportTitle": {
     "message": "Local support report"
@@ -2410,7 +2414,8 @@ const ThundyI18n = (() => {
     "message": "External check in progress"
   },
   "scanProgress": {
-    "message": "Completed resources"
+    "message": "Checks processed",
+    "description": "Progress indicator label. The count shows completed processing, regardless of the individual check result."
   },
   "scanMigrationNotice": {
     "message": "Choose an automatic scan mode in settings. Until then, previous sender and manual rules apply."
@@ -3421,10 +3426,12 @@ const ThundyI18n = (() => {
     "message": "Malicious findings and threshold violations"
   },
   "reportingConsent": {
-    "message": "I agree to send the event ID, time, action, finding, decision and policy version to the company address shown above."
+    "message": "I agree to send the event ID, time, action, finding, decision and policy version to the company address shown above.",
+    "description": "First-person consent for sending the listed event fields to the organization's configured address. Preserve each field and the destination."
   },
   "reportingConsentIndicators": {
-    "message": "I agree to send the event ID, time, action, finding, decision, policy version, and link hostname or attachment SHA-256 to the company address shown above."
+    "message": "I agree to send the event ID, time, action, finding, decision, policy version, and link hostname or attachment SHA-256 to the company address shown above.",
+    "description": "First-person consent including an indicator. Preserve the alternatives: link hostname or attachment SHA-256 hash."
   },
   "reportingToken": {
     "message": "Send token from your IT team"
@@ -3532,13 +3539,15 @@ const ThundyI18n = (() => {
     "message": "Open source"
   },
   "transferReview": {
-    "message": "Review external submission"
+    "message": "Review external submission",
+    "description": "Opens a confirmation view before sending data to an external analysis provider."
   },
   "transferSend": {
     "message": "Send to provider"
   },
   "transferVisibility": {
-    "message": "Visibility: Unlisted. Anyone with the report link can open it."
+    "message": "Visibility: Unlisted. Anyone with the report link can open it.",
+    "description": "Unlisted describes discoverability. Possession of the link grants access to the report."
   },
   "transferAccepted": {
     "message": "The provider accepted the submission. The report may still be pending."
@@ -3652,13 +3661,21 @@ const ThundyI18n = (() => {
         try { return browser.i18n.getUILanguage() || 'en'; } catch (_) { return 'en'; }
     }
     function language() {
-        const code = nativeLocale().toLowerCase().split(/[-_]/)[0];
-        return selectedCatalog ? preference : Object.hasOwn(languages, code) ? code : 'en';
+        if (selectedCatalog) return preference;
+        const parts = nativeLocale().toLowerCase().split(/[-_]/);
+        while (parts.length) {
+            const candidate = parts.join('-');
+            const code = Object.keys(languages).find(tag => tag.toLowerCase() === candidate);
+            if (code) return code;
+            parts.pop();
+        }
+        return 'en';
     }
     async function loadCatalog(code) {
         if (!Object.hasOwn(languages, code)) throw new Error('LOCALE_INVALID');
         if (catalogs.has(code)) return catalogs.get(code);
-        const response = await fetch(browser.runtime.getURL(`_locales/${code}/messages.json`));
+        const directory = code.replaceAll('-', '_');
+        const response = await fetch(browser.runtime.getURL(`_locales/${directory}/messages.json`));
         if (!response.ok) throw new Error('LOCALE_UNAVAILABLE');
         const catalog = await response.json();
         catalogs.set(code, catalog);
@@ -3695,10 +3712,12 @@ const ThundyI18n = (() => {
         }
         const item = selectedCatalog?.[key] || fallback[key];
         if (!item) return key;
-        return item.message.replace(/\$([A-Z0-9_]+)\$/g, (all, name) => {
+        return item.message.replace(/\$\$|\$([A-Z_][A-Z0-9_]*)\$|\$(\d+)/gi, (all, name, index) => {
+            if (all === '$$') return '$';
+            if (index) return values[Number(index) - 1] ?? '';
             const placeholder = item.placeholders && item.placeholders[name.toLowerCase()];
             if (!placeholder) return all;
-            return placeholder.content.replace(/\$(\d+)/g, (_, index) => values[Number(index) - 1] ?? '');
+            return placeholder.content.replace(/\$\$|\$(\d+)/g, (_, position) => position ? values[Number(position) - 1] ?? '' : '$');
         });
     }
     function initialize(root = document) {

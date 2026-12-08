@@ -2362,7 +2362,7 @@
     "message": "Verificarea externa in progrese"
   },
   "scanProgress": {
-    "message": "Resursele completate"
+    "message": "Verificări procesate"
   },
   "scanMigrationNotice": {
     "message": "Selectați un mod de scanare automată în setări. până atunci, se aplică regulile de trimitere anterioară și manual."

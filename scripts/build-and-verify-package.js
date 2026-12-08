@@ -11,7 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { runTool } = require('./tool-process.js');
-const { selectArtifact } = require('./verify-package.js');
+const { MAX_UNCOMPRESSED_BYTES, selectArtifact } = require('./verify-package.js');
 const { packageIdentity } = require('./candidate-evidence.js');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -36,7 +36,7 @@ function buildPackage(root = ROOT, limits = {}) {
     const artifact = selectArtifact(raw);
     fs.mkdirSync(canonical);
     const candidate = path.join(canonical, path.basename(artifact));
-    run('python3', [path.join(__dirname, 'reproducible-package.py'), artifact, candidate]);
+    run('python3', [path.join(__dirname, 'reproducible-package.py'), artifact, candidate, String(MAX_UNCOMPRESSED_BYTES)]);
     run(process.execPath, [path.join(__dirname, 'verify-package.js'), canonical]);
     fs.mkdirSync(buildDir);
     fs.copyFileSync(candidate, path.join(buildDir, path.basename(candidate)), fs.constants.COPYFILE_EXCL);

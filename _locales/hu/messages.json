@@ -2362,7 +2362,7 @@
     "message": "Külső kontroll a haladásban"
   },
   "scanProgress": {
-    "message": "Teljes források"
+    "message": "Feldolgozott ellenőrzések"
   },
   "scanMigrationNotice": {
     "message": "Válasszon egy automatikus szkennelési módot a beállításokban. addig a múltbeli küldő és kézi szabályozások alkalmazandók."

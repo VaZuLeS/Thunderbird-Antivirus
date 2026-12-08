@@ -2362,7 +2362,7 @@
     "message": "Ulkoinen tarkastus edistyy"
   },
   "scanProgress": {
-    "message": "Täydelliset resursseja"
+    "message": "Käsitellyt tarkistukset"
   },
   "scanMigrationNotice": {
     "message": "Valitse automaattinen skannausasetukset. siihen asti, aikaisempi lähettäjä ja manuaalinen sääntöjä sovelletaan."

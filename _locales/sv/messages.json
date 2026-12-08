@@ -2362,7 +2362,7 @@
     "message": "Extern kontroll i framsteg"
   },
   "scanProgress": {
-    "message": "Fullständiga resurser"
+    "message": "Bearbetade kontroller"
   },
   "scanMigrationNotice": {
     "message": "Välj en automatisk skanningsläge i inställningar. Fram till dess gäller föregående avsändare och manuella regler."

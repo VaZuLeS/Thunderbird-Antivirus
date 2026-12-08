@@ -2365,7 +2365,7 @@
     "message": "Externe Prüfung läuft"
   },
   "scanProgress": {
-    "message": "Abgeschlossene Ressourcen"
+    "message": "Bearbeitete Prüfschritte"
   },
   "scanMigrationNotice": {
     "message": "Automatischen Scanmodus in den Einstellungen wählen. Bis dahin gelten die bisherigen Absender- und manuellen Regeln."

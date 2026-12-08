@@ -689,6 +689,17 @@ def open_page(m, url):
     wait_for(lambda: m.page('return document.readyState==="complete" && !!document.querySelector("h1");'))
 
 
+def configure_offline_provider_fixture(m):
+    """Keep synthetic provider observations visible without allowing requests."""
+    m.page('''return (async()=>{
+      const b=window.wrappedJSObject.browser,page=await b.runtime.getBackgroundPage(),bg=page.wrappedJSObject||page;
+      await b.storage.local.set({externalAnalysisConsent:false,disabledProviders:[],ipReputationEnabled:true,
+        apikey:'synthetic-hybrid',virustotalApikey:'synthetic-vt',urlhausApikey:'synthetic-urlhaus',
+        urlscanApikey:'synthetic-urlscan',ipReputationProvider:'abuseipdb',ipReputationApiKey:'synthetic-ip'});
+      await bg.loadSettings();
+    })();''')
+
+
 def expert_view(m, browser='window.gTabmail.currentTabInfo.browser'):
     """Select the public technical view before testing its disclosed controls."""
     wait_for(lambda:m.page('return !!document.getElementById("thundy-analysis-status")?.shadowRoot?.querySelector("[data-focus-key=view-switch]");',browser=browser))
@@ -1185,6 +1196,7 @@ def check_source_history(m, base, out, report, restart, display):
         wait_for(lambda:m.js('''const {MailServices}=ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");
           return MailServices.accounts.localFoldersServer.rootFolder.getChildNamed("Source History").getTotalMessages(false);''')==(1 if name=='A' else 2))
     open_page(m,base+'options.html')
+    configure_offline_provider_fixture(m)
     before=m.page('''return (async()=>{
       const b=window.wrappedJSObject.browser,page=await b.runtime.getBackgroundPage(),bg=page.wrappedJSObject || page;
       const find=async suffix=>(await b.messages.query({subject:"Thundy source history "+suffix})).messages.find(m=>m.subject==="Thundy source history "+suffix);
@@ -1260,6 +1272,7 @@ def check_active_sources(m, base, out, report, display, baseline=False):
     m.js('''const {MailServices}=ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");const root=MailServices.accounts.localFoldersServer.rootFolder;if(!root.containsChildNamed("Active Sources"))root.createSubfolder("Active Sources",null);const file=Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);file.initWithPath(arguments[0]);MailServices.copy.copyFileMessage(file,root.getChildNamed("Active Sources"),null,false,0,"",null,null);''',[str(fixture)])
     wait_for(lambda:m.js('''const {MailServices}=ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");return MailServices.accounts.localFoldersServer.rootFolder.getChildNamed("Active Sources").getTotalMessages(false);''')==1)
     open_page(m,base+'options.html')
+    configure_offline_provider_fixture(m)
     target=m.page('''return (async()=>{const b=window.wrappedJSObject.browser,message=(await b.messages.query({subject:"Thundy active sources"})).messages.find(item=>item.subject==="Thundy active sources");await b.messageDisplay.open({messageId:message.id,location:"tab"});return message.id;})();''')
     wait_for(lambda:m.page('return !!document.getElementById("thundy-analysis-status");'))
     options='window.gTabmail.tabInfo.find(tab=>tab.browser?.currentURI.spec.endsWith("/options.html")).browser'
@@ -1322,6 +1335,7 @@ def check_history_pages(m, base, out, report, display):
       const file=Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);file.initWithPath(arguments[0]);MailServices.copy.copyFileMessage(file,root.getChildNamed("Large History"),null,false,0,"",null,null);''',[str(fixture)])
     wait_for(lambda:m.js('''const {MailServices}=ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");return MailServices.accounts.localFoldersServer.rootFolder.getChildNamed("Large History").getTotalMessages(false);''')==1)
     open_page(m,base+'options.html')
+    configure_offline_provider_fixture(m)
     seeded=m.page('''return (async()=>{
       const b=window.wrappedJSObject.browser,page=await b.runtime.getBackgroundPage(),bg=page.wrappedJSObject||page;
       const message=(await b.messages.query({subject:"Thundy large history"})).messages.find(item=>item.subject==="Thundy large history");
@@ -1400,7 +1414,8 @@ def check_hybrid_popup(m, base, out, report, display, baseline=False, actions=Fa
       MailServices.copy.copyFileMessage(file,root.getChildNamed("Hybrid Popup"),null,false,0,"",null,null);''',[str(fixture)])
     wait_for(lambda:m.js('''const {MailServices}=ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");return MailServices.accounts.localFoldersServer.rootFolder.getChildNamed("Hybrid Popup").getTotalMessages(false)===1;'''))
     open_page(m,base+'options.html')
-    target=m.page('''return (async()=>{const b=window.wrappedJSObject.browser;await b.storage.local.set({externalAnalysisConsent:false});const message=(await b.messages.query({subject:"Thundy hybrid popup"})).messages.find(row=>row.subject==="Thundy hybrid popup");await b.messageDisplay.open({messageId:message.id,location:"tab"});return message.id;})();''')
+    configure_offline_provider_fixture(m)
+    target=m.page('''return (async()=>{const b=window.wrappedJSObject.browser;const message=(await b.messages.query({subject:"Thundy hybrid popup"})).messages.find(row=>row.subject==="Thundy hybrid popup");await b.messageDisplay.open({messageId:message.id,location:"tab"});return message.id;})();''')
     wait_for(lambda:m.page('return !!document.getElementById("thundy-analysis-status");'))
     open_page(m,base+'options.html')
     before=m.page('''return (async()=>{
@@ -2273,6 +2288,10 @@ def check_provider_results(m, base, out, report, display, message_id, individual
     report['providerResults']={'passed':True,'partialMaliciousBlocks':True,'terminalUnknownRetainsFinding':True,'brandDoesNotEscalate':True,'refreshWithoutSubmission':True,'bothViewsAgree':True,'hybridExpertDetails':True,'actionScopedQuota':True,'existingUrlscanJobs':True,'deletedResultTerminal':True,'hybridScannerList':True,'syntheticTransport':True}
 
 
+SCAN_STATUS = '''return document.getElementById("thundy-scan-progress")?.shadowRoot?.querySelector(".scan-state")?.textContent
+    ?? document.getElementById("thundy-analysis-status")?.shadowRoot?.querySelector(".scan-actions [role=status]")?.textContent;'''
+
+
 def check_inline_scan(m, base, out, report, display, fresh=False):
     """An actual Check now click, optionally after cache clear, no real providers."""
     open_page(m,base+'options.html')
@@ -2286,7 +2305,7 @@ def check_inline_scan(m, base, out, report, display, fresh=False):
         if(url==='https://urlscan.io/api/v1/result/inline-context-job/')return new bg.Response(JSON.stringify({verdicts:{overall:{malicious:false,score:0}},page:{url:'https://destination.example.invalid/test'}}),{status:200});
         throw Error('Unexpected synthetic route');
       };
-      await b.storage.local.set({scanMode:'manual',alwaysManual:true,externalAnalysisConsent:true,privacyTier:'max',autoScanLinks:false,apikey:'',virustotalApikey:'',urlhausApikey:'',urlscanApikey:'inline-synthetic-key',ipReputationProvider:'none'});
+      await b.storage.local.set({scanMode:'manual',alwaysManual:true,externalAnalysisConsent:true,privacyTier:'max',autoScanLinks:false,apikey:'',virustotalApikey:'',urlhausApikey:'',urlscanApikey:'inline-synthetic-key',disabledProviders:[],ipReputationProvider:'none'});
       await bg.loadSettings();
       const message=(await b.messages.query({subject:'Thundy AV synthetic live test'})).messages.find(item=>item.subject==='Thundy AV synthetic live test');
       const individualApproval=typeof bg.prepareProviderTransfer==='function';
@@ -2306,6 +2325,11 @@ def check_inline_scan(m, base, out, report, display, fresh=False):
     # Let the existing reconfiguration notification settle, without replaying any writes.
     m.page('return new Promise(resolve=>setTimeout(resolve,500));')
     before=snapshot()
+    if 'inlineProviderIds' in before:
+        assert before['inlineProviderIds']==['urlscan'],before['inlineProviderIds']
+        assert m.page('''const root=document.getElementById("thundy-analysis-status").shadowRoot;
+          return [...root.querySelectorAll(".services [data-provider]")].every(node=>node.dataset.provider==="urlscan")
+            && !!root.querySelector(".services [data-provider=urlscan]");''')
     invalidated=m.page('''return (async()=>{
       const b=window.wrappedJSObject.browser;
       const old=(await b.storage.local.get('linkAuditLog')).linkAuditLog;
@@ -2327,12 +2351,16 @@ def check_inline_scan(m, base, out, report, display, fresh=False):
     def outcome():
         state=snapshot()
         if state.get('scanJob',{}).get('state')=='completed':return state
-        failed=m.page('return document.getElementById("thundy-analysis-status")?.shadowRoot.textContent.includes("Check failed; try again");')
+        failed=m.page(SCAN_STATUS)=='Check failed; try again'
         if failed:raise AssertionError('Inline Check now failed in fresh profile' if fresh else 'Inline Check now failed after cache clear')
         return None
     finished=wait_for(outcome,45)
     completed_label=json.loads((ROOT/'_locales/en/messages.json').read_text())['scanState_completed']['message']
-    wait_for(lambda:m.page('return document.getElementById("thundy-analysis-status")?.shadowRoot.textContent.includes(arguments[0]);',[completed_label]))
+    wait_for(lambda:m.page(SCAN_STATUS)==completed_label)
+    progress_at_top=m.page('''const progress=document.getElementById("thundy-scan-progress");
+      return progress===document.body.firstElementChild && getComputedStyle(progress).position==="sticky"
+        && progress.getBoundingClientRect().height>0;''')
+    assert progress_at_top
     calls=m.page('return window.wrappedJSObject.inlineScanCalls;',browser=options)
     submissions=sum(row['method']=='POST' for row in calls)
     report_reads=sum(row['method']=='GET' and '/result/' in row['url'] for row in calls)
@@ -2340,7 +2368,7 @@ def check_inline_scan(m, base, out, report, display, fresh=False):
     unchanged=m.page('return window.wrappedJSObject.browser.storage.local.get("linkAuditLog").then(value=>JSON.stringify(value.linkAuditLog)===window.wrappedJSObject.inlineAuditBefore);',browser=options)
     assert unchanged
     m.screenshot(out/('inline-scan-fresh-profile.png' if fresh else 'inline-scan-after-cache-clear.png'))
-    report['inlineFreshManualScan' if fresh else 'inlineManualScan']={'passed':True,'realThunderbirdAPIs':True,'syntheticTransport':True,'liveProviderCalls':False,'contextRenewed':before['contextToken']!=renewed['contextToken'],'completed':finished['scanJob']['state']=='completed','visibleCompletion':True,'submissions':submissions,'acceptedReportReads':report_reads,'historicalAuditUnchanged':unchanged}
+    report['inlineFreshManualScan' if fresh else 'inlineManualScan']={'passed':True,'realThunderbirdAPIs':True,'syntheticTransport':True,'liveProviderCalls':False,'contextRenewed':before['contextToken']!=renewed['contextToken'],'completed':finished['scanJob']['state']=='completed','visibleCompletion':True,'stickyProgressAtTop':progress_at_top,'submissions':submissions,'acceptedReportReads':report_reads,'historicalAuditUnchanged':unchanged}
     report['passed']=True
     report['scope']='Linux X11 GUI; actual Thunderbird APIs; controlled synthetic urlscan transport; no live provider calls'
     return setup['individualApproval']
@@ -2370,7 +2398,7 @@ def check_scan_coverage(m, base, out, report, display, baseline=False):
     assert final['scanJob']['state']==expected,final['scanJob']
     key='scanState_'+expected
     label=json.loads((ROOT/'_locales/en/messages.json').read_text())[key]['message']
-    wait_for(lambda:m.page('return document.getElementById("thundy-analysis-status")?.shadowRoot.textContent.includes(arguments[0]);',[label]))
+    wait_for(lambda:m.page(SCAN_STATUS)==label)
     if not baseline:
         assert final['scanJob']['coverage']['attachments']['readFailed']==1,final['scanJob']
         assert final['scanJob']['assessmentIncomplete'] is True
@@ -2380,7 +2408,7 @@ def check_scan_coverage(m, base, out, report, display, baseline=False):
     point=m.js('''const b=window.gTabmail.currentTabInfo.chromeBrowser,r=b.contentDocument.getElementById("thundy-av_bludau-it-services_de-messageDisplayAction-toolbarbutton").getBoundingClientRect(),p=b.getBoundingClientRect();return {x:window.mozInnerScreenX+p.x+r.x+r.width/2,y:window.mozInnerScreenY+p.y+r.y+r.height/2};''')
     native_click(display,point['x'],point['y'])
     popup='document.querySelector(\'browser[webextension-view-type="popup"]\')'
-    wait_for(lambda:m.page('return document.getElementById("thundy-analysis-status")?.shadowRoot.textContent.includes(arguments[0]);',[label],browser=popup))
+    wait_for(lambda:m.page(SCAN_STATUS,browser=popup)==label)
     if not baseline:
         wait_for(lambda:m.page('return document.getElementById("thundy-analysis-status")?.shadowRoot.textContent.includes(arguments[0]);',[warning],browser=popup))
     m.screenshot(out/'scan-coverage-popup.png')

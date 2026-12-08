@@ -2362,7 +2362,7 @@
     "message": "External cheque em progresso"
   },
   "scanProgress": {
-    "message": "Recursos completos"
+    "message": "Verificações processadas"
   },
   "scanMigrationNotice": {
     "message": "Selecione um modo de escaneamento automático em definições. até então, as regras do remetente anterior e manual se aplicam."

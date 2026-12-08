@@ -2362,7 +2362,7 @@
     "message": "Välised kontrollid edendavad"
   },
   "scanProgress": {
-    "message": "Täiustatud ressursid"
+    "message": "Töödeldud kontrollid"
   },
   "scanMigrationNotice": {
     "message": "Valige automaatse skaneerimise režiim seadetes. seni, eelmine saatja ja käsitsi reeglid kehtivad."

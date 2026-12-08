@@ -2362,7 +2362,7 @@
     "message": "Externá kontrola v pokroku"
   },
   "scanProgress": {
-    "message": "Kompletné zdroje"
+    "message": "Spracované kontroly"
   },
   "scanMigrationNotice": {
     "message": "V nastaveniach vyberte režim automatického skenovania. až do tej doby sa použijú predchádzajúcimi odosielateľmi a manuálnymi pravidlami."

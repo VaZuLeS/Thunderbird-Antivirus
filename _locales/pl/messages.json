@@ -2362,7 +2362,7 @@
     "message": "Trwa kontrola zewnętrzna"
   },
   "scanProgress": {
-    "message": "Ukończone zasoby"
+    "message": "Przetworzone kontrole"
   },
   "scanMigrationNotice": {
     "message": "Wybierz tryb automatyczny w ustawieniach. Do tego czasu obowiązują poprzednie reguły."

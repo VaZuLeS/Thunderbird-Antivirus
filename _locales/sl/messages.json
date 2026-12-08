@@ -2362,7 +2362,7 @@
     "message": "Zunanji kontrolni sistem v naprijed"
   },
   "scanProgress": {
-    "message": "Popolnoma vira"
+    "message": "Obdelana preverjanja"
   },
   "scanMigrationNotice": {
     "message": "Izberite samodejni način skeniranja v nastavitvah. do tega se uporabljajo predhodna pošiljateljska in ročna pravila."

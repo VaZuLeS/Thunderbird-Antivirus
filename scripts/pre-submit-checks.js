@@ -9,7 +9,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULT_LOCALES = Object.keys(require('./locale-catalogs.js').locales);
+const { locales, catalogFile } = require('./locale-catalogs.js');
 const REQUIRED_MDM_KEYS = ['gecko'];
 const FORBIDDEN_PERMISSIONS = ['webRequest', '<all_urls>', 'management'];
 const MV3_UNSUPPORTED_KEYS = ['content_scripts', 'user_scripts', 'web_accessible_resources'];
@@ -100,7 +100,7 @@ function runChecks(rootDir) {
 
   // --- localization --------------------------------------------------------
   if (manifest.default_locale) {
-    const localeFile = path.join(rootDir, '_locales', manifest.default_locale, 'messages.json');
+    const localeFile = path.join(rootDir, catalogFile(manifest.default_locale));
     if (!fs.existsSync(localeFile)) fail('default_locale is set but _locales/' + manifest.default_locale + '/messages.json is missing');
     else ok('default locale catalogue present');
   } else {
@@ -109,18 +109,19 @@ function runChecks(rootDir) {
 
   const manifestRaw = fs.readFileSync(manifestPath, 'utf8');
   const referencedMessages = Array.from(manifestRaw.matchAll(/__MSG_([A-Za-z0-9_]+)__/g)).map((m) => m[1]);
-  for (const locale of DEFAULT_LOCALES) {
-    const localeFile = path.join(rootDir, '_locales', locale, 'messages.json');
-    if (!fs.existsSync(localeFile)) { warn('_locales/' + locale + '/messages.json is missing'); continue; }
+  for (const locale of Object.keys(locales)) {
+    const relative = catalogFile(locale);
+    const localeFile = path.join(rootDir, relative);
+    if (!fs.existsSync(localeFile)) { warn(relative + ' is missing'); continue; }
     let catalogue = {};
     try {
       catalogue = JSON.parse(fs.readFileSync(localeFile, 'utf8'));
     } catch (e) {
-      fail('_locales/' + locale + '/messages.json is not valid JSON: ' + e.message);
+      fail(relative + ' is not valid JSON: ' + e.message);
       continue;
     }
     for (const key of referencedMessages) {
-      if (!catalogue[key]) fail('__MSG_' + key + '__ is used in manifest.json but missing in _locales/' + locale + '/messages.json');
+      if (!catalogue[key]) fail('__MSG_' + key + '__ is used in manifest.json but missing in ' + relative);
     }
   }
 

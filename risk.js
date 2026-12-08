@@ -482,6 +482,7 @@ function calculateThreatScore(author, urls, options = {}) {
         authHeaders = [],
         urlhausDomains = [],
         maliciousIps = [],
+        ipReputationProvider: reputationProvider,
         attachmentFindings = [],
         linkFindings = [],
         isFirstCommunication = false,
@@ -530,13 +531,22 @@ function calculateThreatScore(author, urls, options = {}) {
     const localRawScore = score;
     const heuristicScore = Math.min(score, 100);
     const heuristicReasons = reasons.slice();
+    const providerDetailStart = reasons.details?.length || 0;
     score = evaluateUrlhaus(urlhausDomains, score, reasons);
     score = evaluateMaliciousIps(maliciousIps, score, reasons);
     const archivedAttachmentReasons = [];
     score = evaluateAttachmentFindings(attachmentFindings, score, reasons, archivedAttachmentReasons);
     score = evaluateLinkFindings(linkFindings, score, reasons);
+    // Each external reason adds one detail in display order. Keep attribution
+    // alongside the reasons so the message can hide a disabled service's name.
+    const providerReasonSources = (reasons.details || []).slice(providerDetailStart).map(({code, params}) => {
+        if (code === 'ui_090') return {provider:'urlhaus', verdict:'malicious'};
+        if (code === 'reasonMaliciousIp') return {provider:reputationProvider, verdict:'suspicious'};
+        const provider = {'hybrid analysis':'hybridanalysis', virustotal:'virustotal', 'urlscan.io':'urlscan'}[params[1]?.toLowerCase()];
+        return {provider, verdict:/malicious/i.test(code) ? 'malicious' : 'suspicious'};
+    });
     return { score: Math.min(score, 100), heuristicScore, riskModelVersion: 2, reasons,
-        heuristicReasons, providerReasons: reasons.slice(heuristicReasons.length),
+        heuristicReasons, providerReasons: reasons.slice(heuristicReasons.length), providerReasonSources,
         localRawScore, localContributions: reasons.localPoints || [],
         reasonDetails: reasons.details || [], archivedAttachmentReasons, authStatus, authentication:authEval.authentication };
 }

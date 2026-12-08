@@ -14,11 +14,21 @@ async function injectIntoMessageDisplay(tabId, func, args = []) {
     }
 }
 
+async function bindDisplayedAnalysisMessage(tabId, messageId) {
+    await injectIntoMessageDisplay(tabId, function(id) {
+        const bound = String(id);
+        if (document.documentElement.dataset.thundyAnalysisMessage !== bound) {
+            document.getElementById('thundy-scan-progress')?.remove();
+            document.documentElement.dataset.thundyAnalysisMessage = bound;
+        }
+    }, [messageId]);
+}
+
 async function bindMessageAppearance(tabId) {
     if (typeof ThundyTheme === 'undefined' || typeof ThundyTheme.watch !== 'function') return;
     await injectIntoMessageDisplay(tabId, function() {
         if (document.__thundyMessageAppearance || !browser.runtime.connect) return;
-        const hosts = ['thundy-link-dialog','thundy-threat-banner','thundy-auth-badge','thundy-optin-banner','thundy-analysis-status'];
+        const hosts = ['thundy-link-dialog','thundy-threat-banner','thundy-auth-badge','thundy-optin-banner','thundy-analysis-status','thundy-scan-progress'];
         let css;
         const apply = style => {
             if (!css || !style) return;
@@ -573,19 +583,41 @@ async function injectTimeOfClickProtection(tabId, filteredUrls, messageId = null
     await bindMessageAppearance(tabId);
 }
 
+function projectInlineThreatReasons(threat, providerIds, limit = Infinity) {
+    const archived = new Set(threat.archivedAttachmentReasons || []);
+    const reasons = (threat.heuristicReasons || (threat.providerReasons?.length ? [] : threat.reasons) || []).slice(0, limit);
+    const archivedAttachmentReasons = [];
+    let hiddenVerdict;
+    for (const [index, reason] of (threat.providerReasons || []).entries()) {
+        const source = threat.providerReasonSources?.[index];
+        if (providerIds.includes(source?.provider)) {
+            if (reasons.length < limit) reasons.push(reason);
+            if (archived.has(reason) && archivedAttachmentReasons.length < limit) archivedAttachmentReasons.push(reason);
+        } else if (hiddenVerdict !== 'malicious') {
+            hiddenVerdict = source?.verdict === 'malicious' ? 'malicious' : 'suspicious';
+        }
+    }
+    return {reasons, archivedAttachmentReasons, hiddenVerdict};
+}
+
 async function injectThreatBanner(tabId, threat) {
     {
         const theme = typeof ThundyTheme !== 'undefined' ? await ThundyTheme.snapshot() : null;
-        await injectIntoMessageDisplay(tabId, function(score, reasons, authStatus, localized, theme, assessment) {
+        const providerIds = getInlineProviderIds();
+        const {reasons, hiddenVerdict} = projectInlineThreatReasons(threat, providerIds);
+        if (hiddenVerdict) reasons.unshift(hiddenVerdict === 'malicious'
+            ? msg('analysisVerdict_malicious') : msg('analysisVerdict_suspicious'));
+        await injectIntoMessageDisplay(tabId, function(score, reasons, authStatus, localized, theme, assessment, providerConfig) {
                 if (assessment) {
                     const currentMessage=document.documentElement.dataset.thundyAnalysisMessage;
                     if(currentMessage && currentMessage!==String(assessment.messageId))return;
                     const previous=document.__thundyLocalAssessment;
                     const retired=previous?.retired || [];
                     if(retired.includes(assessment.runtimeId))return;
-                    if(previous?.messageId===assessment.messageId && previous.runtimeId===assessment.runtimeId && previous.revision>=assessment.revision)return;
+                    if (previous?.messageId === assessment.messageId && previous.runtimeId === assessment.runtimeId &&
+                        (previous.revision > assessment.revision || previous.revision === assessment.revision && previous.providerConfig === providerConfig)) return;
                     if(previous && previous.runtimeId!==assessment.runtimeId)retired.push(previous.runtimeId);
-                    document.__thundyLocalAssessment={...assessment,retired};
+                    document.__thundyLocalAssessment={...assessment,retired,providerConfig};
                 }
                 document.getElementById('thundy-threat-banner')?.remove();
                 document.getElementById('thundy-auth-badge')?.remove();
@@ -605,7 +637,9 @@ async function injectThreatBanner(tabId, threat) {
                     palette.dataset.thundyTheme = '';
                     palette.textContent = '.thundy-surface {' + (theme?.css || '') + '}';
                     root.append(palette);
-                    document.body.prepend(host);
+                    const progress = document.getElementById('thundy-scan-progress');
+                    if (progress?.parentElement === document.body) progress.after(host);
+                    else document.body.prepend(host);
                     document.__thundyMessageAppearance?.(palette);
                 }
                 if (score >= 50) {
@@ -652,7 +686,7 @@ async function injectThreatBanner(tabId, threat) {
 
                     document.getElementById('thundy-auth-badge').shadowRoot.append(badge);
                 }
-        }, [threat.score, threat.reasons, threat.authStatus, Object.fromEntries(Object.keys(I18N_FALLBACKS).map(key => [key, msg(key, key === 'bannerThreatScore' ? [String(threat.score)] : [])])), theme, threat.assessment || null]);
+        }, [threat.score, reasons, threat.authStatus, Object.fromEntries(Object.keys(I18N_FALLBACKS).map(key => [key, msg(key, key === 'bannerThreatScore' ? [String(threat.score)] : [])])), theme, threat.assessment || null, providerIds.join(',')]);
         await bindMessageAppearance(tabId);
     }
 }
@@ -784,7 +818,9 @@ async function injectOptInBanner(tabId, messageId, senderEmail, consentGiven) {
         }
 
         root.append(palette,focus,banner);
-        document.body.prepend(host);
+        const progress = document.getElementById('thundy-scan-progress');
+        if (progress?.parentElement === document.body) progress.after(host);
+        else document.body.prepend(host);
         document.__thundyMessageAppearance?.(palette);
   }, [messageId, senderEmail, consentGiven === true, Object.fromEntries(Object.keys(I18N_FALLBACKS).map(key => [key, msg(key)])), theme]);
   await bindMessageAppearance(tabId);

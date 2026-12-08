@@ -6,7 +6,7 @@ const { JSDOM } = require('jsdom');
 const runtime = fs.readFileSync('runtime.js', 'utf8');
 const gateway = fs.readFileSync('api_gateway.js', 'utf8');
 function setup(settings = {}, trackSources = false) {
-    const requests = [], injections = [], listeners = [];
+    const requests = [], injections = [], listeners = [], settingsListeners = [];
     const config = { externalAnalysisConsent: false, privacyTier: 'strict', ...settings };
     const message = { id: 7, headerMessageId: 'mail-7', author: 'Alice <alice@example.com>', subject: 'Hello' };
     const full = { headers: {}, parts: [{ contentType: 'text/plain', body: 'Visit https://example.com/' }] };
@@ -15,7 +15,7 @@ function setup(settings = {}, trackSources = false) {
         DOMParser: new JSDOM().window.DOMParser, crypto: globalThis.crypto, AbortController, setTimeout, clearTimeout, TextEncoder, TextDecoder,
         browser: {
             runtime: { id: 'test', getURL: p => p, getManifest: () => ({ version: '1.20.0' }), onMessage: { addListener: f => listeners.push(f) } },
-            storage: { local: { get: async () => ({ ...config }), set: async values => Object.assign(config, values) }, onChanged: { addListener() {} } },
+            storage: { local: { get: async () => ({ ...config }), set: async values => Object.assign(config, values) }, onChanged: { addListener: fn => settingsListeners.push(fn) } },
             permissions: { contains: async () => true, request: async () => true },
             messages: { get: async () => message, getFull: async () => full, listAttachments: async () => [{ name: 'file.html', contentType: 'text/html', partName: '1', size: 4 }], getAttachmentFile: async () => new File(['test'], 'file.html') },
             messageDisplay: { getDisplayedMessages: async () => ({ messages: [message] }), onMessagesDisplayed: { addListener() {} } },
@@ -26,7 +26,7 @@ function setup(settings = {}, trackSources = false) {
         openDB: async () => ({}), getFromStore: async () => null, updateStore: async () => {},
     });
     vm.runInContext(fs.readFileSync('i18n.js', 'utf8') + '\n' + runtime + '\n' + gateway + '\n' + fs.readFileSync('risk.js', 'utf8') + '\n' + fs.readFileSync('sanitize.js', 'utf8') + '\n' + [...(trackSources ? ['provider_results.js','analysis_status.js'] : ['provider_results.js']), 'scan_policy.js', 'providers.js', 'message_ui.js', 'vendor/tldts.js', 'link_audit.js', 'background.js'].map(file => fs.readFileSync(file, 'utf8')).join('\n') + '\n globalThis.configure = async () => { await loadSettings(); }; globalThis.forceTier = value => { privacyTier = value; };', context);
-    return { context, config, requests, injections, listeners, message, full };
+    return { context, config, requests, injections, listeners, settingsListeners, message, full };
 }
 
 test('opening an unauthorized sender never sends data across all privacy tiers', async () => {
@@ -792,6 +792,55 @@ test('message-bound sources expose successful clean external checks and cached r
 test('disabled external analysis exposes local-only status and stored findings without performing requests',async()=>{
  const s=setup({},true);s.context.getFromStore=async()=>({attachments:[{state:'KNOWN',report:{verdict:'malicious'},report_fetched_at:'2026-10-01T08:00:00Z'}]});await s.context.configure();
  const c=await s.context.getMessageAnalysisContext(s.message);const snapshot=await c.snapshot();assert.equal(s.requests.length,0);assert.equal(snapshot.rows.length,0);assert.equal(snapshot.sourceHistory.rows[0].source,'stored');assert.equal(snapshot.sourceHistory.rows[0].verdict,'malicious');assert.equal(snapshot.availability.hybridanalysis,'unconfigured');
+});
+
+test('inline provider IDs follow stored credentials and update an already bound message', async () => {
+ const s = setup({
+  apikey:'synthetic-hybrid', urlhausApikey:'  ', urlscanApikey:'synthetic-urlscan',
+  ipReputationProvider:'virustotal', ipReputationApiKey:'synthetic-ip',
+  disabledProviders:['hybridanalysis','virustotal']
+ }, true);
+ vm.runInContext(fs.readFileSync('provider_registry.js','utf8'),s.context);
+ await s.context.configure();
+ const context = await s.context.getMessageAnalysisContext(s.message, 1);
+ const verdict = s.context.calculateThreatScore(s.message.author, [], {attachmentFindings:[
+  {name:'fixture.zip',provider:'Hybrid Analysis',verdict:'malicious',source:'archive',observedAt:100}
+ ]});
+ const manyFindings = s.context.calculateThreatScore(s.message.author, [], {
+  urlhausDomains:Array.from({length:20},(_,index)=>'fixture-'+index+'.invalid'),
+  attachmentFindings:[{name:'fixture.zip',provider:'Hybrid Analysis',verdict:'malicious'}]
+ });
+ assert.equal(s.context.projectInlineThreatReasons(manyFindings,['urlhaus'],20).hiddenVerdict,'malicious');
+ s.context.recordLocalCoverage(context,{state:'checked'},verdict);
+ await context.flush();
+ let updated;
+ context.schedule = () => { updated = context.flush(); };
+ const change = async values => {
+  const changes = Object.fromEntries(Object.entries(values).map(([key,newValue])=>[key,{oldValue:s.config[key],newValue}]));
+  Object.assign(s.config,values);
+  for (const listener of s.settingsListeners) listener(changes,'local');
+  await new Promise(setImmediate);
+  await updated;
+  return s.injections.filter(({args})=>args?.[3]?.surface==='message').at(-1).args[0];
+ };
+ let snapshot = await context.snapshot();
+ assert.deepEqual(Array.from(snapshot.inlineProviderIds),['urlscan','virustotal']);
+ assert.equal(snapshot.inlineReasons.hiddenVerdict,'malicious');
+ assert.doesNotMatch(snapshot.inlineReasons.reasons.join(' '),/Hybrid Analysis/);
+ assert.match(snapshot.local.reasons.join(' '),/Hybrid Analysis/);
+ snapshot = await change({ipReputationEnabled:false,urlscanApikey:''});
+ assert.deepEqual(Array.from(snapshot.inlineProviderIds),[]);
+ const anonymousBanner = s.injections.findLast(({args})=>args?.[0]===verdict.score&&Array.isArray(args[1]));
+ assert.ok(anonymousBanner.args[1].includes(s.context.msg('analysisVerdict_malicious')));
+ assert.doesNotMatch(anonymousBanner.args[1].join(' '),/Hybrid Analysis/);
+ snapshot = await change({ipReputationProvider:'abuseipdb',ipReputationEnabled:true});
+ assert.deepEqual(Array.from(snapshot.inlineProviderIds),['abuseipdb']);
+ snapshot = await change({ipReputationProvider:'none',virustotalApikey:'synthetic-files',disabledProviders:[]});
+ assert.deepEqual(Array.from(snapshot.inlineProviderIds),['hybridanalysis','virustotal']);
+ assert.match(snapshot.inlineReasons.archivedAttachmentReasons.join(' '),/Hybrid Analysis/);
+ const banner = s.injections.findLast(({args})=>args?.[0]===verdict.score&&Array.isArray(args[1]));
+ assert.match(banner.args[1].join(' '),/Hybrid Analysis/);
+ assert.equal(s.requests.length,0);
 });
 test('urlscan submission is visible before its later report and VirusTotal IP scope is distinct', {timeout:15000}, async()=>{
  const s=setup({externalAnalysisConsent:true,privacyTier:'max',urlscanApikey:'url-key',ipReputationProvider:'virustotal',ipReputationApiKey:'ip-key'},true);await s.context.configure();
