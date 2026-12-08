@@ -234,7 +234,10 @@ def native_download(m, display, out, button, stem, browser='window.gTabmail.curr
     except TimeoutError:
         # Fixed public states only: never print download URLs, paths or credentials.
         try:
-            diagnostic=m.page('return window.wrappedJSObject.browser.downloads.search({}).then(items=>({readyState:document.readyState,status:(document.getElementById("localProfileStatus")?.textContent||"").slice(0,160),downloads:items.filter(item=>!arguments[0].includes(item.id)).map(item=>({state:item.state,error:item.error||null,exists:item.exists}))}));',[known],browser=browser)
+            diagnostic=m.page('''const describedBy=typeof arguments[1]==="string"?document.getElementById(arguments[1])?.getAttribute("aria-describedby"):null;
+              return window.wrappedJSObject.browser.downloads.search({}).then(items=>({readyState:document.readyState,
+                status:(document.getElementById(describedBy||"localProfileStatus")?.textContent||"").slice(0,160),
+                downloads:items.filter(item=>!arguments[0].includes(item.id)).map(item=>({state:item.state,error:item.error||null,exists:item.exists}))}));''',[known,button],browser=browser)
         except Exception:
             diagnostic={'diagnosticUnavailable':True}
         diagnostic['readyStateBeforeClick']=ready_before
@@ -1645,7 +1648,17 @@ def check_source_export(m, base, out, report, restart, display):
     m.js('document.getElementById("webextension-remote-preload-panel").hidePopup();')
     open_page(m,url)
     wait_for(lambda:m.page('return document.getElementById("sourceExportPreview")?.textContent!=="";'))
-    wait_for(lambda:m.page('''return (async()=>{const b=window.wrappedJSObject.browser,page=await b.runtime.getBackgroundPage(),bg=page.wrappedJSObject||page;const ready=await bg.getMessageAnalysisContext(await b.messages.get(arguments[0]));return !(ready.wrappedJSObject||ready).timer;})();''',[target_id]))
+    # A cleared timer does not mean the popup's asynchronous flush has broadcast.
+    # Drain that update and observe it in the export document before previewing.
+    m.page('''return (async()=>{
+      const id=arguments[0],b=window.wrappedJSObject.browser,page=await b.runtime.getBackgroundPage(),bg=page.wrappedJSObject||page;
+      const ready=await bg.getMessageAnalysisContext(await b.messages.get(id)),context=ready.wrappedJSObject||ready;
+      let listener;
+      const delivered=new Promise(resolve=>{listener=event=>{if(event.action==="analysisStatusChanged"&&event.messageId===id)resolve();};});
+      b.runtime.onMessage.addListener(listener);
+      try { await context.flush();await delivered; }
+      finally { b.runtime.onMessage.removeListener(listener); }
+    })();''',[target_id])
     assert m.page('return document.getElementById("sourceExportContent").hidden&&document.getElementById("sourceExportSave").disabled;')
     m.page('document.getElementById("sourceExportPreview").click();')
     preview=wait_for(lambda:m.page('const p=document.getElementById("sourceExportContent");return !p.hidden&&JSON.parse(p.textContent);'))
@@ -2339,7 +2352,8 @@ def check_inline_scan(m, base, out, report, display, fresh=False):
     # Let the existing reconfiguration notification settle, without replaying any writes.
     m.page('return new Promise(resolve=>setTimeout(resolve,500));')
     before=snapshot()
-    if 'inlineProviderIds' in before:
+    provider_filter_verified='inlineProviderIds' in before
+    if provider_filter_verified:
         assert before['inlineProviderIds']==['urlscan'],before['inlineProviderIds']
         assert m.page('''const root=document.getElementById("thundy-analysis-status").shadowRoot;
           return [...root.querySelectorAll(".services [data-provider]")].every(node=>node.dataset.provider==="urlscan")
@@ -2382,7 +2396,7 @@ def check_inline_scan(m, base, out, report, display, fresh=False):
     unchanged=m.page('return window.wrappedJSObject.browser.storage.local.get("linkAuditLog").then(value=>JSON.stringify(value.linkAuditLog)===window.wrappedJSObject.inlineAuditBefore);',browser=options)
     assert unchanged
     m.screenshot(out/('inline-scan-fresh-profile.png' if fresh else 'inline-scan-after-cache-clear.png'))
-    report['inlineFreshManualScan' if fresh else 'inlineManualScan']={'passed':True,'realThunderbirdAPIs':True,'syntheticTransport':True,'liveProviderCalls':False,'contextRenewed':before['contextToken']!=renewed['contextToken'],'completed':finished['scanJob']['state']=='completed','visibleCompletion':True,'stickyProgressAtTop':progress_at_top,'submissions':submissions,'acceptedReportReads':report_reads,'historicalAuditUnchanged':unchanged}
+    report['inlineFreshManualScan' if fresh else 'inlineManualScan']={'passed':True,'realThunderbirdAPIs':True,'syntheticTransport':True,'liveProviderCalls':False,'contextRenewed':before['contextToken']!=renewed['contextToken'],'completed':finished['scanJob']['state']=='completed','visibleCompletion':True,'stickyProgressAtTop':progress_at_top,'inlineProviderFilterVerified':provider_filter_verified,'submissions':submissions,'acceptedReportReads':report_reads,'historicalAuditUnchanged':unchanged}
     report['passed']=True
     report['scope']='Linux X11 GUI; actual Thunderbird APIs; controlled synthetic urlscan transport; no live provider calls'
     return setup['individualApproval']
