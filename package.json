@@ -60,23 +60,23 @@
     "check:docs": "node tools/docs-links.dev.cjs"
   },
   "dependencies": {
-    "lucide-react": "^1.77.0",
+    "lucide-react": "^1.81.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
-    "@types/react": "^19.0.0",
+    "@axe-core/playwright": "4.14.1",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.0.0",
-    "@vitejs/plugin-react": "6.3.0",
+    "@vitejs/plugin-react": "6.3.1",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "canonicalize": "5.1.0",
     "jsdom": "^31.0.1",
-    "playwright": "1.65.1",
-    "tldts": "7.5.5",
+    "playwright": "1.65.2",
+    "tldts": "7.6.1",
     "typescript": "^5.7.0",
-    "vite": "^8.3.8",
-    "web-ext": "10.8.0"
+    "vite": "^8.4.1",
+    "web-ext": "10.9.0"
   }
 }
