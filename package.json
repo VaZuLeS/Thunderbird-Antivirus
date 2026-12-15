@@ -76,7 +76,7 @@
     "playwright": "1.65.2",
     "tldts": "7.6.6",
     "typescript": "^5.7.0",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "web-ext": "10.9.0"
   }
 }
