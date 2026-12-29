@@ -1,0 +1,9 @@
+{
+  "name": "@thundy/domutils-compat",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "domhandler": "6.0.1",
+    "domutils-v4": "npm:domutils@4.1.2"
+  }
+}
