@@ -2460,7 +2460,7 @@ def check_provider_results(m, base, out, report, display, message_id, individual
         inline=m.page('return document.getElementById("thundy-analysis-status").dataset.surface==="message";',browser=browser)
         if inline:
             message_tab=m.js('return window.gTabmail.tabInfo.indexOf(window.gTabmail.currentTabInfo);')
-            m.page('document.getElementById("thundy-analysis-status").shadowRoot.querySelector(".hybrid-report-link button").click();',browser=browser)
+            m.page('document.getElementById("thundy-analysis-status").shadowRoot.querySelector(".hybrid-report-link button[data-focus-key*=\\"hybrid-report:link:\\"]").click();',browser=browser)
             wait_for(lambda:m.js('return window.gTabmail.currentTabInfo.browser?.currentURI.spec.startsWith(arguments[0]);',[base+'hybrid_report.html#']))
             wait_for(lambda:m.page('return document.getElementById("hybridReportContent")?.textContent.includes("T1059");'))
             result=m.page('const panel=document.getElementById("hybridReportContent");return {text:panel.textContent,activeContent:panel.querySelectorAll("script,img,a").length};')
