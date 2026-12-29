@@ -80,6 +80,7 @@ const ThundySourceExport = (() => {
         api.runtime.onMessage.addListener(onMessage);
         const dispose = () => { disposed=true;reset();api.runtime.onMessage.removeListener(onMessage); };
         document.defaultView.addEventListener('pagehide',dispose,{once:true});
+        previewButton.disabled = false;
         return {dispose};
     }
     return {project,mount};

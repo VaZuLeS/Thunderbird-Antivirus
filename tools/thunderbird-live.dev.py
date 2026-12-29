@@ -1708,7 +1708,7 @@ def check_source_export(m, base, out, report, restart, display):
     url=wait_for(lambda:m.page('const a=document.getElementById("sourceExportOpen");return a&&!a.hidden&&a.href;',browser=popup))
     m.js('document.getElementById("webextension-remote-preload-panel").hidePopup();')
     open_page(m,url)
-    wait_for(lambda:m.page('return document.getElementById("sourceExportPreview")?.textContent!=="";'))
+    wait_for(lambda:m.page('return document.getElementById("sourceExportPreview")?.disabled===false;'))
     # A cleared timer does not mean the popup's asynchronous flush has broadcast.
     # Drain that update and observe it in the export document before previewing.
     m.page('''return (async()=>{
@@ -1760,7 +1760,7 @@ def check_source_export(m, base, out, report, restart, display):
     close_extension_tabs(m)
     m.js('for(const tab of [...window.gTabmail.tabInfo])if(tab.mode.name==="mailMessageTab")window.gTabmail.closeTab(tab);')
     m=restart();open_page(m,url)
-    wait_for(lambda:m.page('return !!document.getElementById("sourceExportPreview");'))
+    wait_for(lambda:m.page('return document.getElementById("sourceExportPreview")?.disabled===false;'))
     m.page('document.getElementById("sourceExportPreview").click();')
     wait_for(lambda:m.page('return document.getElementById("sourceExportStatus").textContent.startsWith("The message context is no longer available");'))
     assert m.page('return document.getElementById("sourceExportSave").disabled&&document.getElementById("sourceExportContent").textContent==="";')
