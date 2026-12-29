@@ -134,7 +134,7 @@ def check(m, base, out, report, display, wait_for, open_page, native_click, nati
         check_block('archive')
         m.js('window.gTabmail.switchToTab(arguments[0]);',[options_index])
         m.page('''const form=document.getElementById('securitySettingsForm');
-          form.querySelector('[data-security="attachmentPolicyMode"]').value='warn';
+          Array.from(form.elements).find(el=>el.dataset.security==='attachmentPolicyMode').value='warn';
           form.requestSubmit();''')
         wait_for(lambda:m.page('''return window.wrappedJSObject.browser.storage.local.get('thundySecurityV1')
           .then(result=>result.thundySecurityV1?.attachmentPolicy?.mode==='warn');'''))
