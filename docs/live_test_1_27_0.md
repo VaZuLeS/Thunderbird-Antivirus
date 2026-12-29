@@ -1,6 +1,6 @@
 # Abnahmeprotokoll 1.27.0
 
-Am 29. Dezember 2026 bestanden 216 automatisierte Prüfungen in den sechs Testdateien für Anbieterbefunde, Quellenanzeige, Scanaufträge, Anbieterkommunikation, Sprachen und Manifest. Die Tabelle dokumentiert eine Auswahl. Die Thunderbird-Abnahme des gepackten XPI läuft getrennt in der Release-CI. Die paketgebundenen Nachweise gehören zum GitHub-Release.
+Am 29. Dezember 2026 bestanden 216 automatisierte Prüfungen in den sechs Testdateien für Anbieterbefunde, Quellenanzeige, Scanaufträge, Anbieterkommunikation, Sprachen und Manifest. Die Tabelle dokumentiert eine Auswahl. Die [Release-CI](https://github.com/VaZuLeS/Thunderbird-Antivirus/actions/runs/52598963985) prüfte das XPI unter Linux mit Thunderbird 140.12.0 und 153.9.0. Alle zwölf Upgrade- und Wiederherstellungsfälle bestanden. Die Anbieterantworten der CI waren simuliert. [Paketnachweis](audits/release-1.27.0.json)
 
 | ID | Prüffall | Status | Nachweis |
 | --- | --- | --- | --- |
