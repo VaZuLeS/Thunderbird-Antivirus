@@ -1529,6 +1529,19 @@ def check_hybrid_popup(m, base, out, report, display, baseline=False, actions=Fa
     m.page('document.getElementById("hybrid_analysis_api_content").scrollIntoView({block:"start"});',browser=popup)
     subprocess.run(['import','-window','root',str(out/'hybrid-report-details.png')],env={**os.environ,'DISPLAY':display},check=True,timeout=10)
     if actions:
+        if not action_baseline:
+            # The popup may replace the report cards while synchronizing its first snapshots.
+            wait_for(lambda:m.page('''return (async()=>{
+              const api=window.wrappedJSObject.browser;
+              const [tab]=await api.tabs.query({active:true,currentWindow:true});
+              const shown=await api.messageDisplay.getDisplayedMessages(tab.id);
+              if((shown.messages||shown)[0]?.id!==arguments[0])return false;
+              const controls=()=>[...document.querySelectorAll("#hybrid_analysis_api_content button")]
+                .filter(b=>b.textContent===api.i18n.getMessage("ui_034"));
+              const before=controls();
+              await new Promise(resolve=>setTimeout(resolve,300));
+              return before.length===2&&before.every((b,i)=>!b.disabled&&controls()[i]===b);
+            })();''',[target],browser=popup))
         controls=m.page('''const area=document.getElementById("hybrid_analysis_api_content"),buttons=[...area.querySelectorAll("button")];
           const api=window.wrappedJSObject.browser,rescans=buttons.filter(b=>b.textContent===api.i18n.getMessage("ui_034")),downloads=buttons.filter(b=>b.textContent===api.i18n.getMessage("ui_035"));
           const ids=[...area.querySelectorAll("[id]")].map(n=>n.id);
@@ -1544,11 +1557,17 @@ def check_hybrid_popup(m, base, out, report, display, baseline=False, actions=Fa
             observed=wait_for(lambda:(lambda rows:rows if rows else None)(json.loads(m.page('return JSON.stringify(window.wrappedJSObject.__reportActionRows);',browser=options))))
             expected_request={'action':'prepareProviderTransfer' if individual_approval else 'uploadAttachment','messageId':target,'partName':'1.2'}
             assert observed==[expected_request],observed
-            wait_for(lambda:m.page('''const b=document.getElementById(arguments[0]);
-                const status=b&&document.getElementById(b.getAttribute("aria-describedby"));
-                return !!status && !b.disabled && arguments[1].some(key=>
-                    status.textContent.startsWith(window.wrappedJSObject.browser.i18n.getMessage(key)));''',
-                [controls['firstRescan'],['scanNeedConsent'] if individual_approval else ['ui_045']],browser=popup))
+            def rescan_state():
+                return m.page('''const b=document.getElementById(arguments[0]);
+                  const status=b&&document.getElementById(b.getAttribute("aria-describedby"));
+                  const expected=window.wrappedJSObject.browser.i18n.getMessage(arguments[1]);
+                  return {present:!!b,disabled:b?.disabled,status:status?.textContent,
+                    matches:!!expected&&!!status&&!b.disabled&&status.textContent.startsWith(expected)};''',
+                  [controls['firstRescan'],'scanNeedConsent' if individual_approval else 'ui_045'],browser=popup)
+            try:
+                wait_for(lambda:rescan_state()['matches'])
+            except TimeoutError as error:
+                raise AssertionError(rescan_state()) from error
             assert controls['unique']
             assert m.page('const b=document.getElementById(arguments[0]);return !b.disabled&&document.getElementById(b.getAttribute("aria-describedby")).textContent==="";',[controls['secondRescan']],browser=popup)
             actual=native_download(m,display,out,{'labelKey':'ui_035','index':1},'local-cdr-report.html',browser=options,button_browser=popup,save_button=True)
