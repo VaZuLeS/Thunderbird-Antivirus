@@ -796,6 +796,8 @@ for(const fresh of [null,{success:false},{success:true,messageId:8,contextToken:
   const root=dom.window.document.getElementById('thundy-analysis-status').shadowRoot,button=root.querySelector('[data-focus-key="scan-start"]');
   button.click();await new Promise(setImmediate);
   assert.equal(calls.length,1);assert.equal(calls[0].action,'getMessageAnalysis');assert.equal(button.disabled,false);
+  const feedback = fresh?.success && fresh.contextToken ? 'analysisContextChanged' : 'scanContextUnavailable';
+  assert.ok(root.querySelector('.scan-actions').textContent.includes(catalog[feedback].message));
   assert.equal(dom.window.document.getElementById('thundy-scan-progress').shadowRoot.querySelector('.scan-state').textContent,catalog.scanState_failed.message);
  } finally {dom.window.close();}
 });
@@ -898,4 +900,178 @@ test('message score is visible in both views across six languages, with unavaila
    data.local={state:'failed',score:null};c.a.render(data,labels);assert.ok([...root.querySelectorAll('.local-score')].every(n=>!n.textContent.includes('0 / 100')));
   }}finally{dom.window.close();}
  }
+});
+
+for (const language of ['de','en']) test('link failures show their own cause and HTTP status in both resource views ('+language+')', () => {
+    const a = model();
+    const catalog = JSON.parse(fs.readFileSync('_locales/'+language+'/messages.json'));
+    for (const inline of [false,true]) {
+        const dom = new JSDOM('<html><body></body></html>');
+        try {
+            const data = {messageId:7, inlineProviderIds:['hybridanalysis','urlscan'], singleLinkChecks:true,
+                resourceLabels:{'link:0':'https://one.invalid/','link:1':'https://two.invalid/','link:2':'https://three.invalid/'},
+                rows:[
+                    {resource:'link:0',provider:'hybridanalysis',scope:'url',state:'failed',source:'attempt',
+                        verdict:'unknown',errorCode:'server_error',httpStatus:503},
+                    {resource:'link:1',provider:'urlscan',scope:'url',state:'failed',source:'attempt',
+                        verdict:'unknown',errorCode:'domain_unresolvable',httpStatus:400},
+                    {resource:'link:2',provider:'urlscan',scope:'url',state:'failed',source:'attempt',verdict:'unknown'}
+                ]};
+            const c = vm.createContext({document:dom.window.document,URL,Date,data,inline,
+                labels:a.labels(key=>catalog[key]?.message)});
+            const host = vm.runInContext('('+a.render.toString()+')(data,labels,"",{surface:inline?"message":"popup"})',c);
+            const inventory = host.shadowRoot.querySelector('[data-key="overview-resources"]');
+            const resource = ref => inventory.querySelector('li[data-resource="'+ref+'"]').textContent;
+            assert.ok(resource('link:0').includes(catalog.analysisErrorProvider.message+' (HTTP 503)'));
+            assert.ok(resource('link:1').includes(catalog.urlscanDnsError.message+' (HTTP 400)'));
+            assert.ok(resource('link:2').includes(catalog.analysisErrorNoDetail.message));
+            assert.ok(!resource('link:0').includes(catalog.urlscanDnsError.message));
+        } finally { dom.window.close(); }
+    }
+});
+
+
+for (const surface of ['popup','message']) test('blocked checks explain their cause and route to the relevant control in '+surface, async () => {
+    const a = model();
+    const catalog = JSON.parse(fs.readFileSync('_locales/de/messages.json','utf8'));
+    const labels = a.labels(key=>catalog[key]?.message);
+    const dom = new JSDOM('<html lang="de"><body></body></html>');
+    const calls = [];
+    try {
+        const browser = {runtime:{async sendMessage(request) { calls.push(request); return {success:true}; }}};
+        const c = vm.createContext({document:dom.window.document,browser,URL,Date,labels,surface});
+        vm.runInContext('globalThis.render='+a.render.toString(),c);
+        const render = scanJob => c.render({messageId:7, singleLinkChecks:true, local:{state:'checked'},
+            inlineProviderIds:['virustotal','urlscan'],resourceLabels:{'link:0':'https://example.invalid/'},
+            rows:[],scanJob:{state:'blocked',manualAllowed:true,...scanJob}},labels,'',{surface}).shadowRoot;
+        const check = (reason,kind='hash',extra={}) => ({configured:true,checks:[{kind,resourceAvailable:true,reason,...extra}]});
+        const scenarios = [
+            [{manualAllowed:false},'scanNeedConsent','scan-settings:privacy:','privacy'],
+            [{providers:{virustotal:check('sender')}},'scanSenderHelp','scan-settings:senders:','senders'],
+            [{providers:{virustotal:check('manual')}},'scanManualHelp','scan-settings:scanning:','scanning'],
+            [{providers:{virustotal:check('manual','hash',{manualReason:'permission'})}},'scanNeedHostPermission','scan-settings:providers:virustotal','providers','virustotal'],
+            [{providers:{virustotal:check('unconfigured','ip')}},'scanNeedKey','scan-settings:providers:ip','providers','ip'],
+            [{providers:{urlscan:check('policy','url')}},'scanFullNeedsMaximum','scan-settings:privacy:','privacy'],
+            [{providers:{urlscan:check('links_disabled','url')}},'scanLinkReportsDisabled','scan-settings:scanning:','scanning']
+        ];
+        for (const [job,key,focus,section,provider] of scenarios) {
+            const root = render(job);
+            const actions = root.querySelector('.scan-actions');
+            assert.ok(actions.textContent.includes(catalog[key].message),key);
+            assert.equal(actions.textContent.includes('Voraussetzungen siehe unten'),false);
+            const before = calls.length;
+            actions.querySelector('[data-focus-key="'+focus+'"]').click();
+            assert.equal(calls.length,before+1);
+            assert.equal(calls.at(-1).action,'openScanSettings');
+            assert.equal(calls.at(-1).section,section);
+            assert.equal(calls.at(-1).provider,provider);
+            if (job.manualAllowed === false) assert.equal(actions.querySelector('[data-focus-key="scan-start"]').disabled,true);
+        }
+        let root = render({providers:{urlscan:check('transfer_approval','url')}});
+        const before = calls.length;
+        root.querySelector('[data-focus-key="scan-select-link"]').click();
+        assert.equal(root.querySelector('[data-key="overview-resources"]').open,true);
+        assert.equal(calls.length,before);
+        root = render({providers:{virustotal:check('unconfigured','hash',{resourceAvailable:false})}});
+        const actions = root.querySelector('.scan-actions');
+        assert.ok(actions.textContent.includes(catalog.scanNoAttachment.message));
+        assert.equal(actions.querySelector('[data-focus-key="scan-settings:providers:virustotal"]'),null);
+    } finally { dom.window.close(); }
+});
+
+test('partial provider errors surface the documented HTTP status, retry time and existing debug report', () => {
+    const a = model(), catalog = JSON.parse(fs.readFileSync('_locales/en/messages.json','utf8'));
+    const dom = new JSDOM('<html lang="en"><body></body></html>');
+    try {
+        const retryAt = Date.now()+60000;
+        const row = {provider:'virustotal',scope:'hash',resource:'attachment:1',state:'failed',errorCode:'rate_limited',httpStatus:429,retryAt};
+        const data = {messageId:7,local:{state:'checked'},rows:[row],scanJob:{state:'incomplete',manualAllowed:true,
+            providers:{virustotal:{state:'failed',checks:[{kind:'hash',reason:null,resourceAvailable:true}]}}}};
+        const c = vm.createContext({document:dom.window.document,URL,Date,data,labels:a.labels(key=>catalog[key]?.message)});
+        const root = vm.runInContext('('+a.render.toString()+')(data,labels)',c).shadowRoot;
+        const actions = root.querySelector('.scan-actions');
+        assert.match(actions.textContent,/HTTP 429/);
+        assert.ok(actions.textContent.includes(catalog.analysisRetryAt.message));
+        assert.ok(actions.textContent.includes(new Date(retryAt).toLocaleString('en')));
+        assert.ok([...actions.querySelectorAll('button')].some(button=>button.textContent===catalog.apiDebugOpen.message));
+    } finally { dom.window.close(); }
+});
+
+test('partial verdict and archive status are independent in both provider orders',()=>{
+    for (const provider of ['urlscan','hybridanalysis']) {
+        const dom = new JSDOM('<html><body></body></html>');
+        const c = vm.createContext({document:dom.window.document,URL,Date});
+        vm.runInContext(source+'\nglobalThis.a=ThundyAnalysis;',c);
+        const catalog = JSON.parse(fs.readFileSync('_locales/de/messages.json'));
+        const labels = c.a.labels(key=>catalog[key]?.message || key);
+        const other = provider==='urlscan'?'hybridanalysis':'urlscan';
+        const data = {local:{state:'checked'},rows:[
+            {provider,scope:'url',source:'remote',responses:1,state:'checked',verdict:'malicious'},
+            {provider:other,scope:'url',source:'remote',responses:1,state:'failed',errorCode:'rate_limited',httpStatus:429,verdict:'unknown'}
+        ],journal:{live:[{provider,at:1,phase:'response',httpStatus:200}],warning:'paused'}};
+        const root = c.a.render(data,labels).shadowRoot;
+        assert.match(root.textContent,/Vorläufige Gesamtbewertung/);
+        assert.match(root.textContent,/Archiv voll/);
+        assert.match(root.querySelector('.journal').textContent,/HTTP 200/);
+        data.rows[1] = {...data.rows[0],provider:other};
+        c.a.render(data,labels);
+        assert.doesNotMatch(root.textContent,/Vorläufige Gesamtbewertung/);
+        assert.match(root.textContent,/Archiv voll/);
+        dom.window.close();
+    }
+});
+
+test('provider summaries distinguish a sensitive exclusion, original verdict and Thundy warning',()=>{
+ const dom=new JSDOM('<body></body>');
+ try {
+  const c=vm.createContext({document:dom.window.document,URL,Date});
+  vm.runInContext(source+';globalThis.a=ThundyAnalysis;globalThis.results=ThundyProviderResults',c);
+  const catalog=JSON.parse(fs.readFileSync('_locales/de/messages.json'));
+  const labels=c.a.labels(key=>catalog[key]?.message);
+  const data={local:{state:'checked'},rows:[],inlineProviderIds:['hybridanalysis','urlscan'],linkChecks:[
+   {ref:'link:0',label:'example.org',results:c.results.linkSummary({report:{finished:true,verdict:'clean',scanners:[{positives:1,total:70}]}})},
+   {ref:'link:1',label:'example.com',sensitive:true,results:c.results.linkSummary({})}]};
+  const root=c.a.render(data,labels).shadowRoot;
+  const entry=root.querySelector('[data-key="link-checks-hybridanalysis"]');
+  assert.match(entry.textContent,/1 \/ 2/);
+  assert.match(entry.textContent,/Einzelner Treffer/);
+  assert.match(entry.textContent,/Anbieterurteil/);
+  assert.match(entry.textContent,/Sensibler Link/);
+  assert.match(entry.textContent,/\+35/);
+  entry.open=true;
+  assert.equal(c.a.render(data,labels).shadowRoot.querySelector('[data-key="link-checks-hybridanalysis"]').open,true);
+  const results=c.results.linkSummary({report:{verdict:'no specific threat',multiscan_result:0,
+   scanners_v2:{clean_dns:{status:'suspicious'},vipre:{status:'no-result'},untrusted_id:{status:'clean'}}}});
+  assert.equal(results[0].isolated,false);
+  assert.equal(results[0].contribution,35);
+  assert.equal(results[0].verdict,'suspicious');
+  data.linkChecks=[{ref:'link:0',label:'example.com',results}];
+  const detail=c.a.render(data,labels).shadowRoot.querySelector('[data-key="link-checks-hybridanalysis"]').textContent;
+  assert.ok(detail.includes('clean_dns · '+labels.analysisVerdict_suspicious));
+  assert.match(detail,/vipre.*\+35/);
+  assert.doesNotMatch(detail,/Einzelner Treffer|untrusted_id/);
+ } finally {dom.window.close();}
+});
+test('link summary attributes a rejected submission only to its link and distinguishes a partial report',()=>{
+ const dom=new JSDOM('<body></body>');
+ try {
+  const c=vm.createContext({document:dom.window.document,URL,Date});
+  vm.runInContext(source+';globalThis.a=ThundyAnalysis;globalThis.results=ThundyProviderResults',c);
+  const catalog=JSON.parse(fs.readFileSync('_locales/de/messages.json'));
+  const labels=c.a.labels(key=>catalog[key]?.message);
+  const data={local:{state:'checked'},rows:[{provider:'hybridanalysis',scope:'url',resource:'link:0',state:'failed',source:'remote',
+   verdict:'unknown',errorCode:'rate_limited',httpStatus:429,failures:1,completion:'failed',retryAt:Date.now()+60000}],
+   inlineProviderIds:['hybridanalysis','urlscan'],linkChecks:[
+    {ref:'link:0',label:'example.org',results:c.results.linkSummary({})},
+    {ref:'link:1',label:'example.com',results:c.results.linkSummary({state:'UPLOADED',report:{finished:true,
+      verdict:'no specific threat',scanners_v2:{clean_dns:{status:'error'},vipre:{status:'no-result'}}}})}]};
+  const root=c.a.render(data,labels).shadowRoot;
+  const entry=root.querySelector('[data-key="link-checks-hybridanalysis"]');
+  assert.match(entry.querySelector('summary').textContent,/Kontingent.*HTTP 429/);
+  const items=entry.querySelectorAll('.service-resource');
+  assert.match(items[0].textContent,/HTTP 429/);
+  assert.doesNotMatch(items[1].textContent,/HTTP 429/);
+  assert.match(items[1].textContent,/unvollständig.*clean_dns.*vipre/i);
+  assert.doesNotMatch(root.querySelector('[data-key="link-checks-urlscan"]').textContent,/HTTP 429/);
+ } finally {dom.window.close();}
 });

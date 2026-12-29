@@ -74,10 +74,9 @@ describe('manifest invariants (store readiness)', () => {
 describe('locale coverage', () => {
   const en = JSON.parse(read('_locales/en/messages.json'));
   const de = JSON.parse(read('_locales/de/messages.json'));
-  const pending = new Set(require('../scripts/locale-catalogs.js').pendingTranslations.de);
 
-  it('covers English keys in German apart from tracked pending translations', () => {
-    assert.deepStrictEqual(Object.keys(en).filter(key => de[key] || !pending.has(key)).sort(), Object.keys(de).sort());
+  it('covers every English key in German', () => {
+    assert.deepStrictEqual(Object.keys(en).sort(), Object.keys(de).sort());
   });
 
   it('covers every string that background.js falls back to', () => {

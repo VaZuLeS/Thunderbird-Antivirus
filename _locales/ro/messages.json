@@ -1,4 +1,57 @@
 {
+  "autoUrlTitle": {
+    "message": "Trimite automat linkuri"
+  },
+  "autoUrlHelp": {
+    "message": "Permit adrese complete la scanările manuale și automate la nivel maxim. Serviciile le pot deschide și salva. Filtrul poate omite date personale."
+  },
+  "linkSensitive": {
+    "message": "Link sensibil · necesită aprobare"
+  },
+  "linkOriginal": {
+    "message": "Verdictul serviciului"
+  },
+  "linkChecked": {
+    "message": "linkuri verificate"
+  },
+  "linkIsolated": {
+    "message": "O detecție izolată în ciuda verdictului curat"
+  },
+  "linkUnconfirmed": {
+    "message": "Trimitere neconfirmată"
+  },
+  "linkSkipped": {
+    "message": "Neverificat"
+  },
+  "reasonIsolatedLink": {
+    "message": "Thundy consideră $URL$ suspect din cauza unei detecții izolate la $PROVIDER$.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "provider": {
+        "content": "$2"
+      }
+    }
+  },
+  "hybridAbuseReported": {
+    "message": "Hybrid Analysis refuză retrimiterea din cauza unei sesizări de abuz."
+  },
+  "journalPartial": {
+    "message": "Evaluare provizorie · Lipsesc rezultate"
+  },
+  "journalPaused": {
+    "message": "Arhivă plină. Înregistrare suspendată. Analiza continuă."
+  },
+  "journalGap": {
+    "message": "Istoric incomplet sau indisponibil"
+  },
+  "journalLimit": {
+    "message": "Limita arhivei"
+  },
+  "journalDelete": {
+    "message": "Șterge analiza"
+  },
   "authNoTrustedResult": { "message": "Niciun rezultat dintr-o sursă de încredere" },
   "linkAuditUnlimitedEntries": { "message": "Număr nelimitat de înregistrări" },
   "linkAuditUnlimitedDays": { "message": "Perioadă de păstrare nelimitată" },
@@ -19,7 +72,7 @@
   "linkAuditLimit": { "message": "Număr maxim de înregistrări" },
   "linkAuditDays": { "message": "Zile de păstrare" },
   "protectionManagedColors": { "message": "Organizația ta stabilește culorile nivelurilor de risc." },
-  "linkOpenedAutomatically": { "message": "Deschis automat" },
+  "linkOpenedAutomatically": { "message": "Deschidere solicitată automat" },
   "providerSwitchHelp": {
     "message": "Pornește sau oprește fiecare serviciu și salvează setările. La suspendarea unui serviciu, cheile și constatările salvate se păstrează."
   },
@@ -813,16 +866,16 @@
     "message": "Întregul nivel de privatitate:"
   },
   "ui_145": {
-    "message": "Strict (default: hashes și domenii numai, nu sunt încărcate)"
+    "message": "Strict — amprente, domenii și adrese IP publice"
   },
   "ui_146": {
-    "message": "Echilibrat (încărcați fișiere necunoscute, fără complet URLs)"
+    "message": "Echilibrat — permite și trimiterea atașamentelor aprobate individual"
   },
   "ui_147": {
-    "message": "Analiza maximă (încărcați fișiere necunoscute și completați URLs)"
+    "message": "Maxim — permite și linkurile complete aprobate individual"
   },
   "ui_148": {
-    "message": "Limitează date trimise furnizorilor de analiză. se aplică numai atunci când este activată analizele externe."
+    "message": "Nivelul se aplică tuturor furnizorilor când analiza externă este activată. Fiecare link complet sau atașament necesită aprobare individuală."
   },
   "ui_149": {
     "message": "Reputația IP (checuri pentru titluri primite):"
@@ -867,7 +920,7 @@
     "message": "Actualizează automat rapoartele de linkuri în așteptare"
   },
   "ui_163": {
-    "message": "Verificările de link-uri necesită consimțământ, autorizație de scanare și nivelul corespunzător de intimitate."
+    "message": "Actualizează rapoartele existente despre linkuri dacă modul de analiză, permisiunile și nivelul de confidențialitate permit acest lucru."
   },
   "ui_164": {
     "message": "Verificați link-urile până când le-ați dat"
@@ -2389,7 +2442,7 @@
     "message": "Verificare eșuată; încearcă din nou"
   },
   "scanState_blocked": {
-    "message": "Nu a fost lansat niciun control exterior; vezi cerințele de mai jos"
+    "message": "Verificarea externă nu a început"
   },
   "analysisReason_manual": {
     "message": "Modul manual"
@@ -3220,7 +3273,7 @@
     "message": "protecţie de ataşament"
   },
   "attachmentProtectionScope": {
-    "message": "Această regulă se aplică atunci când economisiți cu Thundy. comenzi de atașament ale Thunderbird rămân la dispozitie."
+    "message": "Protecția atașamentelor se aplică acțiunilor de deschidere și salvare ale Thundy."
   },
   "attachmentPolicyMode": {
     "message": "Când se atinge pragul"
@@ -3590,5 +3643,170 @@
   },
   "detectionCategory_scam": {
     "message": "Fraudă"
+  },
+  "settingsAdministration": {
+    "message": "Administrare"
+  },
+  "settingsAdvancedLinks": {
+    "message": "Protecție avansată pentru linkuri"
+  },
+  "settingsAdvancedAttachments": {
+    "message": "Protecție avansată pentru atașamente"
+  },
+  "settingsSaveProtection": {
+    "message": "Salvează setările de protecție"
+  },
+  "scanNeedConsent": {
+    "message": "Activează și salvează consimțământul pentru verificări externe la Confidențialitate. Revino la mesaj și repetă verificarea."
+  },
+  "scanNeedHostPermission": {
+    "message": "Thunderbird nu i-a acordat lui Thundy acces la serviciu. Acordă acces în setările furnizorului și repetă verificarea."
+  },
+  "scanNeedPrivacyTier": {
+    "message": "Nivelul de confidențialitate blochează cererea. Verifică setările de confidențialitate."
+  },
+  "scanFullNeedsMaximum": {
+    "message": "Trimiterea unui link complet necesită nivelul maxim și confirmare individuală."
+  },
+  "scanFileNeedsBalanced": {
+    "message": "Trimiterea unui fișier necesită nivelul echilibrat sau maxim și confirmare individuală."
+  },
+  "scanNeedKey": {
+    "message": "Introdu și salvează cheia API în setările furnizorului, apoi testează conexiunea."
+  },
+  "scanTransferExpired": {
+    "message": "Redeschide verificarea linkului și confirmă trimiterea."
+  },
+  "scanGrantConsent": {
+    "message": "Acordă consimțământul"
+  },
+  "scanConfigureProvider": {
+    "message": "Configurează furnizorul"
+  },
+  "scanOpenPrivacy": {
+    "message": "Deschide setările de confidențialitate"
+  },
+  "scanOpenProtection": {
+    "message": "Deschide setările de protecție"
+  },
+  "scanSelectLink": {
+    "message": "Alege linkul"
+  },
+  "scanSelectAttachment": {
+    "message": "Alege atașamentul"
+  },
+  "scanSelectLinkHelp": {
+    "message": "Pentru a trimite URL-ul complet, alege Verifică linkul complet lângă link și confirmă."
+  },
+  "scanLinkDomain": {
+    "message": "Verifică domeniul"
+  },
+  "scanLinkComplete": {
+    "message": "Verifică linkul complet"
+  },
+  "scanChooseService": {
+    "message": "Alege un furnizor de analiză."
+  },
+  "scanDomainHit": {
+    "message": "URLhaus înregistrează o amenințare pentru acest domeniu."
+  },
+  "scanDomainNoHit": {
+    "message": "URLhaus nu a găsit înregistrări pentru acest domeniu."
+  },
+  "providerConsentNotice": {
+    "message": "Analiza e-mailurilor necesită consimțământ. Testul de conexiune trimite cheia API și date de test prestabilite."
+  },
+  "analysisErrorNoDetail": {
+    "message": "Nu a fost înregistrată o cauză precisă a eșecului."
+  },
+  "analysisErrorFetchUnknown": {
+    "message": "Cererea a eșuat înainte de înregistrarea unui răspuns utilizabil."
+  },
+  "analysisErrorProvider": {
+    "message": "Furnizorul a raportat o eroare de server. Încearcă din nou mai târziu."
+  },
+  "analysisErrorHttp": {
+    "message": "Furnizorul a respins cererea."
+  },
+  "analysisErrorInvalidResponse": {
+    "message": "Răspunsul nu conținea rezultatul așteptat. Dacă eroarea persistă, deschide raportul de diagnostic API."
+  },
+  "analysisErrorResourceMismatch": {
+    "message": "Thundy nu a putut asocia rezultatul cu elementul selectat. Redeschide mesajul și selectează linkul sau atașamentul vizat."
+  },
+  "scanBlockedConsent": {
+    "message": "Verificările externe așteaptă consimțământul tău."
+  },
+  "scanBlockedManual": {
+    "message": "Verificările externe automate sunt dezactivate."
+  },
+  "scanBlockedSender": {
+    "message": "Expeditorul nu este autorizat pentru verificări externe automate."
+  },
+  "scanBlockedUnknown": {
+    "message": "Verificarea nu a pornit și cauza nu este cunoscută. Alege Verifică acum pentru a consulta cerințele."
+  },
+  "scanManualHelp": {
+    "message": "Modul este Doar manual. Alege Verifică acum pentru o singură verificare a mesajului."
+  },
+  "scanSenderHelp": {
+    "message": "Alege Verifică acum pentru o singură verificare. Pentru cele automate, adaugă adresa în regulile expeditorilor și salvează."
+  },
+  "scanOpenSenders": {
+    "message": "Deschide regulile expeditorilor"
+  },
+  "scanLinkReportsDisabled": {
+    "message": "Preluarea automată a rapoartelor în așteptare este dezactivată. Alege Verifică acum sau activează preluarea la Protecție și salvează."
+  },
+  "scanNoAttachment": {
+    "message": "Nu este disponibil niciun atașament potrivit pentru căutarea după amprentă."
+  },
+  "scanNoLink": {
+    "message": "Mesajul nu conține un link compatibil cu această verificare."
+  },
+  "scanNoPublicIp": {
+    "message": "Mesajul nu conține o adresă IP publică pentru verificarea reputației."
+  },
+  "scanProviderDisabled": {
+    "message": "Serviciul este dezactivat. Activează-l în setările furnizorului, salvează și repetă verificarea."
+  },
+  "scanInvalidKey": {
+    "message": "Furnizorul a respins cheia API. Verifică cheia și permisiunile, salveaz-o și testează conexiunea."
+  },
+  "scanContextUnavailable": {
+    "message": "Thundy nu a putut încărca datele verificării. Redeschide mesajul în Thunderbird și încearcă din nou."
+  },
+  "scanRuntimeUnavailable": {
+    "message": "Extensia nu a răspuns. Redeschide mesajul. Dacă eroarea se repetă, repornește Thunderbird."
+  },
+  "scanSettingsUnavailable": {
+    "message": "Thundy nu a putut deschide setările. În Thunderbird, deschide Suplimente și teme și accesează setările Thundy AV."
+  },
+  "scanFailure_message_read": {
+    "message": "Thundy nu a putut citi mesajul. Redeschide-l. Dacă este pe server, așteaptă ca Thunderbird să îl încarce."
+  },
+  "scanFailure_storage": {
+    "message": "Thundy nu a putut accesa stocarea locală. Repornește Thunderbird și repetă verificarea. Verifică spațiul pe disc dacă eroarea persistă."
+  },
+  "scanNoResult": {
+    "message": "Lipsește referința raportului salvat. Selectează linkul sau atașamentul și pornește o verificare individuală dacă este necesar."
+  },
+  "scanLinkReviewBusy": {
+    "message": "Sunt deschise prea multe verificări de linkuri. Așteaptă înainte să alegi din nou Verifică linkul complet."
+  },
+  "linkReviewReturn": {
+    "message": "Înapoi la mesaj"
+  },
+  "linkReviewCheckExisting": {
+    "message": "Verifică rezultatele existente"
+  },
+  "linkReviewDuplicateWarning": {
+    "message": "Este posibil ca furnizorul să fi acceptat solicitarea anterioară. Retrimiterea poate crea o scanare duplicată."
+  },
+  "linkReviewUnassigned": {
+    "message": "Furnizorul a acceptat solicitarea, dar Thundy nu a putut asocia raportul cu acest link."
+  },
+  "scanTransferInterrupted": {
+    "message": "Thundy nu a primit confirmarea trimiterii. Verifică rezultatele existente înainte să retrimiți linkul sau atașamentul."
   }
 }

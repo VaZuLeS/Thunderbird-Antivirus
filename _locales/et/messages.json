@@ -1,4 +1,57 @@
 {
+  "autoUrlTitle": {
+    "message": "Saada lingid automaatselt"
+  },
+  "autoUrlHelp": {
+    "message": "Luban täielikke aadresse käsitsi ja automaatsel kontrollimisel kõrgeimal tasemel. Teenused võivad neid avada ja salvestada. Filter ei pruugi isikuandmeid märgata."
+  },
+  "linkSensitive": {
+    "message": "Tundlik link · vaja kinnitust"
+  },
+  "linkOriginal": {
+    "message": "Teenuse hinnang"
+  },
+  "linkChecked": {
+    "message": "kontrollitud linke"
+  },
+  "linkIsolated": {
+    "message": "Üks leid hoolimata puhtast hinnangust"
+  },
+  "linkUnconfirmed": {
+    "message": "Saatmine kinnitamata"
+  },
+  "linkSkipped": {
+    "message": "Kontrollimata"
+  },
+  "reasonIsolatedLink": {
+    "message": "Thundy peab linki $URL$ kahtlaseks ühe leiu tõttu teenuses $PROVIDER$.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "provider": {
+        "content": "$2"
+      }
+    }
+  },
+  "hybridAbuseReported": {
+    "message": "Hybrid Analysis keeldub korduvast saatmisest väärkasutuse teate tõttu."
+  },
+  "journalPartial": {
+    "message": "Esialgne hinnang · Tulemused puuduvad"
+  },
+  "journalPaused": {
+    "message": "Arhiiv täis. Salvestamine peatatud. Analüüs jätkub."
+  },
+  "journalGap": {
+    "message": "Ajalugu on puudulik või pole saadaval"
+  },
+  "journalLimit": {
+    "message": "Arhiivi piirang"
+  },
+  "journalDelete": {
+    "message": "Kustuta kontroll"
+  },
   "authNoTrustedResult": { "message": "Usaldusväärsest allikast tulemus puudub" },
   "linkAuditUnlimitedEntries": { "message": "Piiramatu kirjete arv" },
   "linkAuditUnlimitedDays": { "message": "Piiramatu säilitusaeg" },
@@ -19,7 +72,7 @@
   "linkAuditLimit": { "message": "Kirjete ülempiir" },
   "linkAuditDays": { "message": "Säilitusaeg päevades" },
   "protectionManagedColors": { "message": "Riskitasemete värvid määrab sinu organisatsioon." },
-  "linkOpenedAutomatically": { "message": "Automaatselt avatud" },
+  "linkOpenedAutomatically": { "message": "Avamist taotleti automaatselt" },
   "providerSwitchHelp": {
     "message": "Lülita teenused eraldi sisse või välja ja salvesta sätted. Teenuse peatamisel jäävad võtmed ja leiud alles."
   },
@@ -813,16 +866,16 @@
     "message": "Privaatsuse tasandil:"
   },
   "ui_145": {
-    "message": "Strict (default: ainult hashid ja domeenid, ülekanded puuduvad)"
+    "message": "Range — räsid, domeenid ja avalikud IP-aadressid"
   },
   "ui_146": {
-    "message": "Tasakaalustatud (ülekandmine tundmatuid faile, täielik URLs)"
+    "message": "Tasakaalustatud — lubab ka eraldi heaks kiidetud manuseid"
   },
   "ui_147": {
-    "message": "Maksimaalne analüüs (loata tundmatuid faile ja täiendada URLs)"
+    "message": "Maksimaalne — lubab ka eraldi heaks kiidetud täislinke"
   },
   "ui_148": {
-    "message": "Piirab analüüsi pakkujatele saadetud andmeid. kehtib ainult siis, kui väline analüüs on kättesaadav."
+    "message": "See tase kehtib välisanalüüsi korral kõigi teenusepakkujate kohta. Iga täislink või manus vajab eraldi heakskiitu."
   },
   "ui_149": {
     "message": "IP maine (kontrolli saanud pealkiri):"
@@ -867,7 +920,7 @@
     "message": "Värskenda ootel lingiaruandeid automaatselt"
   },
   "ui_163": {
-    "message": "Link kontrolli nõuab nõusolekut, skaneerimise volitust ja asjakohast privaatsuse taset."
+    "message": "Värskendab olemasolevaid lingiaruandeid, kui kontrollirežiim, õigused ja privaatsustase seda lubavad."
   },
   "ui_164": {
     "message": "Kontrollige linke enne nende avamist"
@@ -2389,7 +2442,7 @@
     "message": "Kontrolli ebaõnnestunud; proovige uuesti"
   },
   "scanState_blocked": {
-    "message": "Välise kontrolli ei alustata; vaadake allpool nõudeid"
+    "message": "Välist kontrolli ei alustatud"
   },
   "analysisReason_manual": {
     "message": "Manuaalne režiim"
@@ -3220,7 +3273,7 @@
     "message": "Liigutamise kaitse"
   },
   "attachmentProtectionScope": {
-    "message": "See reegel kehtib, kui säästa Thundy. Thunderbird’i enda lisakomandid jäävad kättesaadavaks."
+    "message": "Manusekaitse kehtib Thundy avamis- ja salvestamistoimingutele."
   },
   "attachmentPolicyMode": {
     "message": "Kui piirmäär on saavutatud"
@@ -3590,5 +3643,170 @@
   },
   "detectionCategory_scam": {
     "message": "Pettus"
+  },
+  "settingsAdministration": {
+    "message": "Haldus"
+  },
+  "settingsAdvancedLinks": {
+    "message": "Täpsem lingikaitse"
+  },
+  "settingsAdvancedAttachments": {
+    "message": "Täpsem manusekaitse"
+  },
+  "settingsSaveProtection": {
+    "message": "Salvesta kaitseseaded"
+  },
+  "scanNeedConsent": {
+    "message": "Anna ja salvesta privaatsusseadetes nõusolek väliseks kontrolliks. Naase sõnumi juurde ja korda valitud kontrolli."
+  },
+  "scanNeedHostPermission": {
+    "message": "Thunderbird pole andnud Thundyle teenuse kasutusõigust. Anna õigus teenuse seadetes ja korda kontrolli."
+  },
+  "scanNeedPrivacyTier": {
+    "message": "Privaatsustase blokeerib päringu. Vaata privaatsusseadeid."
+  },
+  "scanFullNeedsMaximum": {
+    "message": "Täislingi saatmiseks on vaja kõrgeimat taset ja eraldi kinnitust."
+  },
+  "scanFileNeedsBalanced": {
+    "message": "Faili saatmiseks on vaja tasakaalustatud või kõrgeimat taset ja eraldi kinnitust."
+  },
+  "scanNeedKey": {
+    "message": "Sisesta ja salvesta teenuse seadetes API-võti ning testi ühendust."
+  },
+  "scanTransferExpired": {
+    "message": "Ava lingikontroll uuesti ja kinnita saatmine."
+  },
+  "scanGrantConsent": {
+    "message": "Anna nõusolek"
+  },
+  "scanConfigureProvider": {
+    "message": "Seadista teenus"
+  },
+  "scanOpenPrivacy": {
+    "message": "Ava privaatsusseaded"
+  },
+  "scanOpenProtection": {
+    "message": "Ava kaitseseaded"
+  },
+  "scanSelectLink": {
+    "message": "Vali link"
+  },
+  "scanSelectAttachment": {
+    "message": "Vali manus"
+  },
+  "scanSelectLinkHelp": {
+    "message": "Kogu URL-i saatmiseks vali lingi kõrval Kontrolli täislinki ja kinnita."
+  },
+  "scanLinkDomain": {
+    "message": "Kontrolli domeeni"
+  },
+  "scanLinkComplete": {
+    "message": "Kontrolli täislinki"
+  },
+  "scanChooseService": {
+    "message": "Vali analüüsiteenus."
+  },
+  "scanDomainHit": {
+    "message": "URLhaus loetleb selle domeeni kohta ohu."
+  },
+  "scanDomainNoHit": {
+    "message": "URLhaus ei leidnud selle domeeni kohta kirjeid."
+  },
+  "providerConsentNotice": {
+    "message": "E-kirjade analüüs nõuab nõusolekut. Ühenduse test saadab API-võtme ja ette määratud testandmed."
+  },
+  "analysisErrorNoDetail": {
+    "message": "Tõrke täpset põhjust ei salvestatud."
+  },
+  "analysisErrorFetchUnknown": {
+    "message": "Päring nurjus enne kasutatava vastuse salvestamist."
+  },
+  "analysisErrorProvider": {
+    "message": "Teenusepakkuja teatas serveri tõrkest. Proovi hiljem uuesti."
+  },
+  "analysisErrorHttp": {
+    "message": "Teenusepakkuja lükkas päringu tagasi."
+  },
+  "analysisErrorInvalidResponse": {
+    "message": "Vastus ei sisaldanud oodatud tulemust. Kui tõrge kordub, ava API diagnostikaaruanne."
+  },
+  "analysisErrorResourceMismatch": {
+    "message": "Thundy ei suutnud tulemust valitud üksusega siduda. Ava sõnum uuesti ja vali vastav link või manus."
+  },
+  "scanBlockedConsent": {
+    "message": "Välised kontrollid ootavad sinu nõusolekut."
+  },
+  "scanBlockedManual": {
+    "message": "Automaatsed välised kontrollid on välja lülitatud."
+  },
+  "scanBlockedSender": {
+    "message": "Saatjal puudub automaatsete väliste kontrollide luba."
+  },
+  "scanBlockedUnknown": {
+    "message": "Kontroll ei alanud ja põhjus pole teada. Nõuete vaatamiseks vali Kontrolli kohe."
+  },
+  "scanManualHelp": {
+    "message": "Režiim on Ainult käsitsi. Sõnumi ühekordseks kontrollimiseks vali Kontrolli kohe."
+  },
+  "scanSenderHelp": {
+    "message": "Ühekordseks kontrolliks vali Kontrolli kohe. Edasiste automaatsete kontrollide jaoks lisa aadress saatjareeglitesse ja salvesta."
+  },
+  "scanOpenSenders": {
+    "message": "Ava saatjareeglid"
+  },
+  "scanLinkReportsDisabled": {
+    "message": "Ootel lingiaruannete automaatne toomine on välja lülitatud. Vali Kontrolli kohe või luba toomine kaitse seadetes ja salvesta."
+  },
+  "scanNoAttachment": {
+    "message": "Räsiotsinguks sobivat manust pole."
+  },
+  "scanNoLink": {
+    "message": "Sõnumis pole linki, mida saaks selle meetodiga kontrollida."
+  },
+  "scanNoPublicIp": {
+    "message": "Sõnumis pole avalikku IP-aadressi, mille mainet saaks kontrollida."
+  },
+  "scanProviderDisabled": {
+    "message": "Teenus on välja lülitatud. Luba see teenuse seadetes, salvesta ja korda kontrolli."
+  },
+  "scanInvalidKey": {
+    "message": "Teenusepakkuja lükkas API-võtme tagasi. Kontrolli võtit ja selle õigusi, salvesta ning testi ühendust."
+  },
+  "scanContextUnavailable": {
+    "message": "Thundy ei saanud kontrolliandmeid laadida. Ava sõnum Thunderbirdis uuesti ja korda kontrolli."
+  },
+  "scanRuntimeUnavailable": {
+    "message": "Laiendus ei vastanud. Ava sõnum uuesti. Korduva tõrke korral taaskäivita Thunderbird."
+  },
+  "scanSettingsUnavailable": {
+    "message": "Thundy ei saanud seadeid avada. Ava Thunderbirdis Lisad ja teemad ning seejärel Thundy AV seaded."
+  },
+  "scanFailure_message_read": {
+    "message": "Thundy ei saanud sõnumit lugeda. Ava see uuesti. Kui sõnum on serveris, oota laadimise lõppu."
+  },
+  "scanFailure_storage": {
+    "message": "Thundy ei pääsenud kohalikule salvestusele ligi. Taaskäivita Thunderbird ja korda kontrolli. Korduva tõrke korral kontrolli vaba kettaruumi."
+  },
+  "scanNoResult": {
+    "message": "Salvestatud aruande viide puudub. Vali link või manus ja alusta vajaduse korral eraldi kontrolli."
+  },
+  "scanLinkReviewBusy": {
+    "message": "Liiga palju lingikontrolle on avatud. Oota enne, kui valid uuesti Kontrolli täislinki."
+  },
+  "linkReviewReturn": {
+    "message": "Tagasi kirja juurde"
+  },
+  "linkReviewCheckExisting": {
+    "message": "Kontrolli olemasolevaid tulemusi"
+  },
+  "linkReviewDuplicateWarning": {
+    "message": "Teenusepakkuja võis eelmise päringu juba vastu võtta. Uuesti saatmine võib käivitada korduskontrolli."
+  },
+  "linkReviewUnassigned": {
+    "message": "Teenusepakkuja võttis päringu vastu, kuid Thundy ei suutnud aruannet selle lingiga siduda."
+  },
+  "scanTransferInterrupted": {
+    "message": "Thundy ei saanud saatmiskinnitust. Enne lingi või manuse uuesti saatmist vaata olemasolevaid tulemusi."
   }
 }

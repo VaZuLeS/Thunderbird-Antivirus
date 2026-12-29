@@ -1,4 +1,57 @@
 {
+  "autoUrlTitle": {
+    "message": "Skicka länkar automatiskt"
+  },
+  "autoUrlHelp": {
+    "message": "Jag tillåter fullständiga adresser vid manuella och automatiska kontroller på högsta nivån. Tjänsterna kan öppna och spara dem. Filtret kan missa personuppgifter."
+  },
+  "linkSensitive": {
+    "message": "Känslig länk · kräver godkännande"
+  },
+  "linkOriginal": {
+    "message": "Tjänstens bedömning"
+  },
+  "linkChecked": {
+    "message": "länkar kontrollerade"
+  },
+  "linkIsolated": {
+    "message": "Enstaka träff trots ren bedömning"
+  },
+  "linkUnconfirmed": {
+    "message": "Överföring ej bekräftad"
+  },
+  "linkSkipped": {
+    "message": "Ej kontrollerad"
+  },
+  "reasonIsolatedLink": {
+    "message": "Thundy bedömer $URL$ som misstänkt efter en enstaka träff hos $PROVIDER$.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "provider": {
+        "content": "$2"
+      }
+    }
+  },
+  "hybridAbuseReported": {
+    "message": "Hybrid Analysis avvisar en ny inlämning efter en anmälan om missbruk."
+  },
+  "journalPartial": {
+    "message": "Preliminär bedömning · Resultat saknas"
+  },
+  "journalPaused": {
+    "message": "Arkivet fullt. Lagring pausad. Analysen fortsätter."
+  },
+  "journalGap": {
+    "message": "Historik ofullständig eller saknas"
+  },
+  "journalLimit": {
+    "message": "Arkivgräns"
+  },
+  "journalDelete": {
+    "message": "Ta bort kontroll"
+  },
   "authNoTrustedResult": { "message": "Inget resultat från en betrodd källa" },
   "linkAuditUnlimitedEntries": { "message": "Obegränsat antal poster" },
   "linkAuditUnlimitedDays": { "message": "Obegränsad lagringstid" },
@@ -19,7 +72,7 @@
   "linkAuditLimit": { "message": "Maximalt antal poster" },
   "linkAuditDays": { "message": "Antal dagar att spara" },
   "protectionManagedColors": { "message": "Din organisation anger färgerna för risknivåerna." },
-  "linkOpenedAutomatically": { "message": "Öppnades automatiskt" },
+  "linkOpenedAutomatically": { "message": "Öppning begärdes automatiskt" },
   "providerSwitchHelp": {
     "message": "Slå på eller av varje tjänst och spara inställningarna. Sparade nycklar och fynd finns kvar när du pausar en tjänst."
   },
@@ -813,16 +866,16 @@
     "message": "Privatsnivåer är:"
   },
   "ui_145": {
-    "message": "Strikt (default: bara hash och domäner, inga laddningar)"
+    "message": "Strikt — hashvärden, domäner och offentliga IP-adresser"
   },
   "ui_146": {
-    "message": "Balanserad (ladda upp okända filer, ingen komplett URLs)"
+    "message": "Balanserad — tillåter även bilagor som godkänts enskilt"
   },
   "ui_147": {
-    "message": "Maximal analys (ladda upp okända filer och slutföra URLs)"
+    "message": "Maximal — tillåter även fullständiga länkar som godkänts enskilt"
   },
   "ui_148": {
-    "message": "Begränsar data som sänds till analysleverantörer. gäller bara när externa analyser är aktiverade."
+    "message": "Nivån gäller alla analystjänster när extern analys är aktiverad. Varje fullständig länk eller bilaga kräver ett separat godkännande."
   },
   "ui_149": {
     "message": "IP rykte (check mottagna header):"
@@ -867,7 +920,7 @@
     "message": "Hämta väntande länkrapporter automatiskt"
   },
   "ui_163": {
-    "message": "Länkcheck kräver samtycke, en skanningstillstånd och lämplig integritet."
+    "message": "Uppdaterar befintliga länkrapporter när skanningsläge, behörigheter och sekretessnivå tillåter det."
   },
   "ui_164": {
     "message": "Kolla länkar innan du öppnar dem"
@@ -2389,7 +2442,7 @@
     "message": "Falska testet; prova igen"
   },
   "scanState_blocked": {
-    "message": "Inga externa checkar startade; se kraven under"
+    "message": "Den externa kontrollen startade inte"
   },
   "analysisReason_manual": {
     "message": "Manuell mode"
@@ -3220,7 +3273,7 @@
     "message": "Anslutningsskydd"
   },
   "attachmentProtectionScope": {
-    "message": "Den här regeln gäller när du sparar med Thundy. Thunderbird egna anslutningskommandon förblir tillgängliga."
+    "message": "Bilageskyddet gäller Thundys åtgärder för att öppna och spara."
   },
   "attachmentPolicyMode": {
     "message": "När gränsen nås"
@@ -3590,5 +3643,170 @@
   },
   "detectionCategory_scam": {
     "message": "Bedrägeri"
+  },
+  "settingsAdministration": {
+    "message": "Administration"
+  },
+  "settingsAdvancedLinks": {
+    "message": "Avancerat länkskydd"
+  },
+  "settingsAdvancedAttachments": {
+    "message": "Avancerat bilageskydd"
+  },
+  "settingsSaveProtection": {
+    "message": "Spara skyddsinställningar"
+  },
+  "scanNeedConsent": {
+    "message": "Ge och spara samtycke till externa kontroller under Sekretess. Gå tillbaka till meddelandet och upprepa den valda kontrollen."
+  },
+  "scanNeedHostPermission": {
+    "message": "Thunderbird har inte gett Thundy åtkomst. Bevilja åtkomst i tjänstens inställningar och upprepa kontrollen."
+  },
+  "scanNeedPrivacyTier": {
+    "message": "Sekretessnivån blockerar begäran. Kontrollera sekretessinställningarna."
+  },
+  "scanFullNeedsMaximum": {
+    "message": "För att skicka en fullständig länk krävs maximal nivå och separat bekräftelse."
+  },
+  "scanFileNeedsBalanced": {
+    "message": "För att skicka en fil krävs balanserad eller maximal nivå och separat bekräftelse."
+  },
+  "scanNeedKey": {
+    "message": "Ange och spara API-nyckeln i tjänstens inställningar och testa anslutningen."
+  },
+  "scanTransferExpired": {
+    "message": "Öppna länkkontrollen igen och bekräfta överföringen."
+  },
+  "scanGrantConsent": {
+    "message": "Ge samtycke"
+  },
+  "scanConfigureProvider": {
+    "message": "Konfigurera tjänsten"
+  },
+  "scanOpenPrivacy": {
+    "message": "Öppna sekretessinställningar"
+  },
+  "scanOpenProtection": {
+    "message": "Öppna skyddsinställningar"
+  },
+  "scanSelectLink": {
+    "message": "Välj länk"
+  },
+  "scanSelectAttachment": {
+    "message": "Välj bilaga"
+  },
+  "scanSelectLinkHelp": {
+    "message": "Välj Kontrollera fullständig länk bredvid länken och bekräfta för att skicka hela webbadressen."
+  },
+  "scanLinkDomain": {
+    "message": "Kontrollera domän"
+  },
+  "scanLinkComplete": {
+    "message": "Kontrollera fullständig länk"
+  },
+  "scanChooseService": {
+    "message": "Välj en analystjänst."
+  },
+  "scanDomainHit": {
+    "message": "URLhaus har registrerat ett hot för den här domänen."
+  },
+  "scanDomainNoHit": {
+    "message": "URLhaus hittade inga poster för den här domänen."
+  },
+  "providerConsentNotice": {
+    "message": "E-postanalys kräver samtycke. Anslutningstestet skickar API-nyckeln och fasta testdata."
+  },
+  "analysisErrorNoDetail": {
+    "message": "Ingen särskild orsak till felet registrerades."
+  },
+  "analysisErrorFetchUnknown": {
+    "message": "Begäran misslyckades innan ett användbart svar registrerades."
+  },
+  "analysisErrorProvider": {
+    "message": "Tjänsten rapporterade ett serverfel. Försök igen senare."
+  },
+  "analysisErrorHttp": {
+    "message": "Tjänsten avvisade begäran."
+  },
+  "analysisErrorInvalidResponse": {
+    "message": "Svaret innehöll inte det förväntade resultatet. Öppna API-diagnosrapporten om felet återkommer."
+  },
+  "analysisErrorResourceMismatch": {
+    "message": "Thundy kunde inte koppla resultatet till det valda objektet. Öppna meddelandet igen och välj rätt länk eller bilaga."
+  },
+  "scanBlockedConsent": {
+    "message": "Externa kontroller väntar på samtycke."
+  },
+  "scanBlockedManual": {
+    "message": "Automatiska externa kontroller är avstängda."
+  },
+  "scanBlockedSender": {
+    "message": "Avsändaren är inte godkänd för automatiska externa kontroller."
+  },
+  "scanBlockedUnknown": {
+    "message": "Kontrollen startade inte och orsaken är okänd. Välj Kontrollera nu för att granska kraven."
+  },
+  "scanManualHelp": {
+    "message": "Läget är Endast manuellt. Välj Kontrollera nu för en engångskontroll av meddelandet."
+  },
+  "scanSenderHelp": {
+    "message": "Välj Kontrollera nu för en engångskontroll. För framtida automatiska kontroller, lägg till adressen under avsändarregler och spara."
+  },
+  "scanOpenSenders": {
+    "message": "Öppna avsändarregler"
+  },
+  "scanLinkReportsDisabled": {
+    "message": "Automatisk hämtning av väntande länkrapporter är avstängd. Välj Kontrollera nu eller aktivera hämtning under Skydd och spara."
+  },
+  "scanNoAttachment": {
+    "message": "Det finns ingen bilaga som kan kontrolleras med ett hashvärde."
+  },
+  "scanNoLink": {
+    "message": "Meddelandet innehåller ingen länk som kontrollen kan hantera."
+  },
+  "scanNoPublicIp": {
+    "message": "Meddelandet innehåller ingen offentlig IP-adress för rykteskontroll."
+  },
+  "scanProviderDisabled": {
+    "message": "Tjänsten är avstängd. Aktivera den i tjänstens inställningar, spara och upprepa kontrollen."
+  },
+  "scanInvalidKey": {
+    "message": "Tjänsten avvisade API-nyckeln. Kontrollera nyckeln och dess behörigheter, spara och testa anslutningen."
+  },
+  "scanContextUnavailable": {
+    "message": "Thundy kunde inte läsa in kontrolldata. Öppna meddelandet igen i Thunderbird och försök på nytt."
+  },
+  "scanRuntimeUnavailable": {
+    "message": "Tillägget svarade inte. Öppna meddelandet igen. Starta om Thunderbird om felet återkommer."
+  },
+  "scanSettingsUnavailable": {
+    "message": "Thundy kunde inte öppna inställningarna. Öppna Tillägg och teman i Thunderbird och välj Thundy AV:s inställningar."
+  },
+  "scanFailure_message_read": {
+    "message": "Thundy kunde inte läsa meddelandet. Öppna det igen. Om det finns på servern, vänta tills Thunderbird har läst in det."
+  },
+  "scanFailure_storage": {
+    "message": "Thundy kom inte åt den lokala lagringen. Starta om Thunderbird och upprepa kontrollen. Kontrollera diskutrymmet om felet återkommer."
+  },
+  "scanNoResult": {
+    "message": "Referensen till den sparade rapporten saknas. Välj länken eller bilagan och starta vid behov en enskild kontroll."
+  },
+  "scanLinkReviewBusy": {
+    "message": "För många länkkontroller är öppna. Vänta innan du väljer Kontrollera fullständig länk igen."
+  },
+  "linkReviewReturn": {
+    "message": "Tillbaka till meddelandet"
+  },
+  "linkReviewCheckExisting": {
+    "message": "Kontrollera befintliga resultat"
+  },
+  "linkReviewDuplicateWarning": {
+    "message": "Leverantören kan redan ha accepterat den föregående begäran. Om du skickar igen kan det leda till en dubbelkontroll."
+  },
+  "linkReviewUnassigned": {
+    "message": "Leverantören accepterade begäran, men Thundy kunde inte koppla rapporten till den här länken."
+  },
+  "scanTransferInterrupted": {
+    "message": "Thundy fick ingen överföringsbekräftelse. Kontrollera befintliga resultat innan du skickar länken eller bilagan igen."
   }
 }

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.27.0 — 2026-12-29
+
+- Show per-link verdicts, scanner warnings, incomplete results and risk contributions from Hybrid Analysis and urlscan.io.
+- Add separate, default-off permissions for automatic full URL submission at the Maximum privacy tier. Exclude detected sensitive links.
+- Use detection counts for isolated findings, preserve the strongest verdict per link and refresh existing reports without resubmitting.
+- [Release notes in German and English](docs/releases/1.27.0.md)
+
+## 1.26.4 — 2026-12-08
+
+- [Link review, local score details, audit filters and incident analysis](docs/releases/1.26.4.md)
+
 ## 1.26.3 — 2026-11-24
 
 - Add configurable severity colors, pending URL scan summaries, detailed provider evidence, optional direct opening and adjustable link audit retention.

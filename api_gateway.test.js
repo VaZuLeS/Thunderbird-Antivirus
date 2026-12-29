@@ -110,6 +110,7 @@ describe('ApiGateway module', () => {
             clearTimeout: clearTimeout,
             fetch: async () => {
                 const err = new Error('The operation was aborted');
+                err.code = 20;
                 err.name = 'AbortError';
                 throw err;
             },
@@ -129,6 +130,7 @@ describe('ApiGateway module', () => {
             },
             (err) => {
                 assert.ok(err.message.includes('timed out'));
+                assert.equal(err.code,'timeout');
                 return true;
             }
         );

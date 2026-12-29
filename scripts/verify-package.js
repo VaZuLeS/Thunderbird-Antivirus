@@ -50,6 +50,8 @@ const ALLOWED_FILES = [
   'attachment_download.js',
   'attachment_download.html',
   'attachment_download_page.js',
+  'link_review.html',
+  'link_review.js',
   'security.html',
   'security.css',
   'analysis_status.js',
@@ -111,6 +113,8 @@ const REQUIRED_FILES = [
   'attachment_download.js',
   'attachment_download.html',
   'attachment_download_page.js',
+  'link_review.html',
+  'link_review.js',
   'security.html',
   'security.css',
   'analysis_status.js',
@@ -153,8 +157,9 @@ const FORBIDDEN = [
 // First-install wizard adds six-language instructions, UI and bundled fallback.
 // 1.24.6 ships 47 allowlisted files including analysis_status, source_export and remote provider parsers.
 // Generator sources stay excluded; retain a small, explicit size budget.
-// Keep the current budget and allocate space as additional catalogs are approved.
-const MAX_UNCOMPRESSED_BYTES = (3900 + Math.max(0, catalogFiles.length - 24) * 256) * 1024;
+// Include the complete protection, consent and scan workflow in all 24 catalogs.
+// Per-service URL consent and link findings in all catalogs (+64 KiB).
+const MAX_UNCOMPRESSED_BYTES = (4224 + Math.max(0, catalogFiles.length - 24) * 256) * 1024;
 
 /**
  * Picks the artifact to check. `web-ext` writes one ZIP per version into the

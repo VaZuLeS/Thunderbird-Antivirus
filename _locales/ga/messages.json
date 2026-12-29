@@ -1,4 +1,57 @@
 {
+  "autoUrlTitle": {
+    "message": "Seol naisc go huathoibríoch"
+  },
+  "autoUrlHelp": {
+    "message": "Ceadaím URLanna iomlána i scanadh láimhe agus uathoibríoch ag an leibhéal is airde. Féadfaidh seirbhísí iad a oscailt agus a stóráil. Seans go ligfidh an scagaire sonraí pearsanta tríd."
+  },
+  "linkSensitive": {
+    "message": "Nasc íogair · cead ag teastáil"
+  },
+  "linkOriginal": {
+    "message": "Breithiúnas na seirbhíse"
+  },
+  "linkChecked": {
+    "message": "nasc seiceáilte"
+  },
+  "linkIsolated": {
+    "message": "Brath amháin in ainneoin toradh glan"
+  },
+  "linkUnconfirmed": {
+    "message": "Seoladh gan deimhniú"
+  },
+  "linkSkipped": {
+    "message": "Gan seiceáil"
+  },
+  "reasonIsolatedLink": {
+    "message": "Measann Thundy go bhfuil $URL$ amhrasach de bharr brath amháin ó $PROVIDER$.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "provider": {
+        "content": "$2"
+      }
+    }
+  },
+  "hybridAbuseReported": {
+    "message": "Diúltaíonn Hybrid Analysis don athsheoladh de bharr tuairisc ar mhí-úsáid."
+  },
+  "journalPartial": {
+    "message": "Measúnú sealadach · Torthaí ar iarraidh"
+  },
+  "journalPaused": {
+    "message": "Cartlann lán. Taifeadadh ar sos. Leanann an anailís ar aghaidh."
+  },
+  "journalGap": {
+    "message": "Stair neamhiomlán nó gan fáil"
+  },
+  "journalLimit": {
+    "message": "Teorainn na cartlainne"
+  },
+  "journalDelete": {
+    "message": "Scrios an tseiceáil"
+  },
   "authNoTrustedResult": { "message": "Níl toradh ó fhoinse iontaofa" },
   "linkAuditUnlimitedEntries": { "message": "Líon neamhtheoranta iontrálacha" },
   "linkAuditUnlimitedDays": { "message": "Tréimhse choinneála neamhtheoranta" },
@@ -19,7 +72,7 @@
   "linkAuditLimit": { "message": "Uasmhéid iontrálacha" },
   "linkAuditDays": { "message": "Laethanta coinneála" },
   "protectionManagedColors": { "message": "Socraíonn d’eagraíocht dathanna na leibhéal riosca." },
-  "linkOpenedAutomatically": { "message": "Osclaíodh go huathoibríoch" },
+  "linkOpenedAutomatically": { "message": "Iarradh oscailt go huathoibríoch" },
   "providerSwitchHelp": {
     "message": "Cas seirbhísí air nó as ina n-aonar agus sábháil na socruithe. Coinnítear na heochracha agus na torthaí sábháilte nuair a chuirtear seirbhís ar sos."
   },
@@ -813,16 +866,16 @@
     "message": "Barra Príobháideachas:"
   },
   "ui_145": {
-    "message": "Stric (réamhshocrú: hastes agus fearainn amháin, gan uasluchtú)"
+    "message": "Docht — hais, fearainn agus seoltaí IP poiblí"
   },
   "ui_146": {
-    "message": "Cothromaithe (comhaid luchtaithe anaithnid, gan URLs iomlán)"
+    "message": "Cothrom — ceadaítear ceangaltáin a ceadaíodh ina n-aonar freisin"
   },
   "ui_147": {
-    "message": "Anailís uasta (comhaid anaithnid a luchtú agus URLs iomlán)"
+    "message": "Uasmhéid — ceadaítear naisc iomlána a ceadaíodh ina n-aonar freisin"
   },
   "ui_148": {
-    "message": "Cuir teorainn leis na sonraí a sheoltar chuig soláthraithe anailíse."
+    "message": "Baineann an leibhéal le gach soláthraí nuair a bhíonn anailís sheachtrach ar siúl. Teastaíonn cead ar leith do gach nasc iomlán nó ceangaltán."
   },
   "ui_149": {
     "message": "IP cháil (féach ceanntásca Faighte):"
@@ -867,7 +920,7 @@
     "message": "Faigh tuairiscí naisc ar feitheamh go huathoibríoch"
   },
   "ui_163": {
-    "message": "Seiceálacha nasc teastáil toiliú, údarú scanadh agus an sraith príobháideachta cuí."
+    "message": "Athnuachanaítear na tuairiscí naisc atá ann má cheadaíonn an mód scanadh, na ceadanna agus an leibhéal príobháideachais é."
   },
   "ui_164": {
     "message": "Seiceáil naisc roimh oscailt na nasc"
@@ -2389,7 +2442,7 @@
     "message": "Seiceáil an teipthe; bain triail eile as"
   },
   "scanState_blocked": {
-    "message": "Níor cuireadh aon seiceáil sheachtrach ar bun; féach ar na ceanglais thíos"
+    "message": "Níor cuireadh tús leis an tseiceáil sheachtrach"
   },
   "analysisReason_manual": {
     "message": "Mód láimhe"
@@ -3220,7 +3273,7 @@
     "message": "Cosaint an Iatáin"
   },
   "attachmentProtectionScope": {
-    "message": "Tá feidhm ag an riail seo nuair a shábháil le Thundy. Thunderbird fós ar fáil orduithe iatán féin."
+    "message": "Baineann cosaint ceangaltán le gníomhartha oscailte agus sábhála Thundy."
   },
   "attachmentPolicyMode": {
     "message": "Nuair a shroichtear an tairseach"
@@ -3590,5 +3643,170 @@
   },
   "detectionCategory_scam": {
     "message": "Calaois"
+  },
+  "settingsAdministration": {
+    "message": "Riarachán"
+  },
+  "settingsAdvancedLinks": {
+    "message": "Ardchosaint nasc"
+  },
+  "settingsAdvancedAttachments": {
+    "message": "Ardchosaint ceangaltán"
+  },
+  "settingsSaveProtection": {
+    "message": "Sábháil socruithe cosanta"
+  },
+  "scanNeedConsent": {
+    "message": "Tabhair cead do sheiceálacha seachtracha faoi Phríobháideachas agus sábháil é. Fill ar an teachtaireacht agus déan an tseiceáil arís."
+  },
+  "scanNeedHostPermission": {
+    "message": "Níor thug Thunderbird rochtain do Thundy ar an tseirbhís. Tabhair rochtain i socruithe an tsoláthraí agus déan an tseiceáil arís."
+  },
+  "scanNeedPrivacyTier": {
+    "message": "Cuireann an leibhéal príobháideachais bac ar an iarratas. Seiceáil na socruithe príobháideachais."
+  },
+  "scanFullNeedsMaximum": {
+    "message": "Chun nasc iomlán a sheoladh, teastaíonn an leibhéal uasta agus deimhniú ar leith."
+  },
+  "scanFileNeedsBalanced": {
+    "message": "Chun comhad a sheoladh, teastaíonn an leibhéal cothrom nó uasta agus deimhniú ar leith."
+  },
+  "scanNeedKey": {
+    "message": "Cuir isteach agus sábháil an eochair API i socruithe an tsoláthraí, ansin tástáil an nasc."
+  },
+  "scanTransferExpired": {
+    "message": "Oscail seiceáil an naisc arís agus deimhnigh an seoladh."
+  },
+  "scanGrantConsent": {
+    "message": "Tabhair cead"
+  },
+  "scanConfigureProvider": {
+    "message": "Cumraigh an soláthraí"
+  },
+  "scanOpenPrivacy": {
+    "message": "Oscail socruithe príobháideachais"
+  },
+  "scanOpenProtection": {
+    "message": "Oscail socruithe cosanta"
+  },
+  "scanSelectLink": {
+    "message": "Roghnaigh nasc"
+  },
+  "scanSelectAttachment": {
+    "message": "Roghnaigh ceangaltán"
+  },
+  "scanSelectLinkHelp": {
+    "message": "Chun an URL iomlán a sheoladh, roghnaigh Seiceáil an nasc iomlán in aice leis an nasc agus deimhnigh."
+  },
+  "scanLinkDomain": {
+    "message": "Seiceáil an fearann"
+  },
+  "scanLinkComplete": {
+    "message": "Seiceáil an nasc iomlán"
+  },
+  "scanChooseService": {
+    "message": "Roghnaigh soláthraí anailíse."
+  },
+  "scanDomainHit": {
+    "message": "Tá bagairt taifeadta ag URLhaus don fhearann seo."
+  },
+  "scanDomainNoHit": {
+    "message": "Níor aimsigh URLhaus iontrálacha don fhearann seo."
+  },
+  "providerConsentNotice": {
+    "message": "Teastaíonn cead chun ríomhphost a anailísiú. Seolann tástáil an naisc an eochair API agus sonraí tástála réamhshocraithe."
+  },
+  "analysisErrorNoDetail": {
+    "message": "Níor taifeadadh cúis shonrach leis an teip."
+  },
+  "analysisErrorFetchUnknown": {
+    "message": "Theip ar an iarratas sular taifeadadh freagra inúsáidte."
+  },
+  "analysisErrorProvider": {
+    "message": "Thuairiscigh an soláthraí earráid freastalaí. Bain triail eile as níos déanaí."
+  },
+  "analysisErrorHttp": {
+    "message": "Dhiúltaigh an soláthraí don iarratas."
+  },
+  "analysisErrorInvalidResponse": {
+    "message": "Ní raibh an toradh ionchais sa fhreagra. Má tharlaíonn an earráid arís, oscail tuairisc dhiagnóiseach API."
+  },
+  "analysisErrorResourceMismatch": {
+    "message": "Níorbh fhéidir le Thundy an toradh a cheangal leis an mír roghnaithe. Athoscail an teachtaireacht agus roghnaigh an nasc nó an ceangaltán ábhartha."
+  },
+  "scanBlockedConsent": {
+    "message": "Tá cead ag teastáil chun seiceálacha seachtracha a dhéanamh."
+  },
+  "scanBlockedManual": {
+    "message": "Tá seiceálacha seachtracha uathoibríocha múchta."
+  },
+  "scanBlockedSender": {
+    "message": "Níl an seoltóir ceadaithe le haghaidh seiceálacha seachtracha uathoibríocha."
+  },
+  "scanBlockedUnknown": {
+    "message": "Níor thosaigh an tseiceáil agus ní fios cén fáth. Roghnaigh Seiceáil anois chun na riachtanais a fheiceáil."
+  },
+  "scanManualHelp": {
+    "message": "Tá an mód De láimh amháin i bhfeidhm. Roghnaigh Seiceáil anois chun an teachtaireacht seo a sheiceáil uair amháin."
+  },
+  "scanSenderHelp": {
+    "message": "Roghnaigh Seiceáil anois le haghaidh seiceáil aonair. Cuir an seoladh le rialacha seoltóirí agus sábháil chun seiceálacha uathoibríocha a cheadú amach anseo."
+  },
+  "scanOpenSenders": {
+    "message": "Oscail rialacha seoltóirí"
+  },
+  "scanLinkReportsDisabled": {
+    "message": "Tá fáil uathoibríoch tuairiscí naisc ar feitheamh múchta. Roghnaigh Seiceáil anois nó cumasaigh fáil na dtuairiscí faoi Chosaint agus sábháil."
+  },
+  "scanNoAttachment": {
+    "message": "Níl ceangaltán oiriúnach ar fáil do chuardach de réir hais."
+  },
+  "scanNoLink": {
+    "message": "Níl nasc sa teachtaireacht is féidir a phróiseáil sa tseiceáil seo."
+  },
+  "scanNoPublicIp": {
+    "message": "Níl seoladh IP poiblí sa teachtaireacht chun a cháil a sheiceáil."
+  },
+  "scanProviderDisabled": {
+    "message": "Tá an tseirbhís múchta. Cumasaigh i socruithe an tsoláthraí í, sábháil agus déan an tseiceáil arís."
+  },
+  "scanInvalidKey": {
+    "message": "Dhiúltaigh an soláthraí don eochair API. Seiceáil an eochair agus a ceadanna, sábháil agus tástáil an nasc."
+  },
+  "scanContextUnavailable": {
+    "message": "Níorbh fhéidir le Thundy sonraí na seiceála a lódáil. Athoscail an teachtaireacht in Thunderbird agus bain triail eile as."
+  },
+  "scanRuntimeUnavailable": {
+    "message": "Níor fhreagair an breiseán. Athoscail an teachtaireacht. Atosaigh Thunderbird má tharlaíonn an earráid arís."
+  },
+  "scanSettingsUnavailable": {
+    "message": "Níorbh fhéidir le Thundy na socruithe a oscailt. In Thunderbird, oscail Breiseáin agus Téamaí agus socruithe Thundy AV."
+  },
+  "scanFailure_message_read": {
+    "message": "Níorbh fhéidir le Thundy an teachtaireacht a léamh. Athoscail í. Má tá sí ar an bhfreastalaí, fan go lódálfaidh Thunderbird í."
+  },
+  "scanFailure_storage": {
+    "message": "Níorbh fhéidir le Thundy rochtain a fháil ar stóras áitiúil. Atosaigh Thunderbird agus déan an tseiceáil arís. Má tharlaíonn sé arís, seiceáil spás an diosca."
+  },
+  "scanNoResult": {
+    "message": "Tá tagairt na tuairisce sábháilte ar iarraidh. Roghnaigh an nasc nó an ceangaltán agus tosaigh seiceáil ar leith más gá."
+  },
+  "scanLinkReviewBusy": {
+    "message": "Tá an iomarca seiceálacha naisc oscailte. Fan sula roghnóidh tú Seiceáil an nasc iomlán arís."
+  },
+  "linkReviewReturn": {
+    "message": "Fill ar an teachtaireacht"
+  },
+  "linkReviewCheckExisting": {
+    "message": "Seiceáil na torthaí atá ann"
+  },
+  "linkReviewDuplicateWarning": {
+    "message": "Seans gur ghlac an soláthraí leis an iarratas roimhe seo. D’fhéadfadh athsheoladh scanadh dúblach a chruthú."
+  },
+  "linkReviewUnassigned": {
+    "message": "Ghlac an soláthraí leis an iarratas, ach níorbh fhéidir le Thundy an tuairisc a cheangal leis an nasc seo."
+  },
+  "scanTransferInterrupted": {
+    "message": "Ní bhfuair Thundy deimhniú ar an seoladh. Seiceáil na torthaí atá ann sula seolfaidh tú an nasc nó an ceangaltán arís."
   }
 }

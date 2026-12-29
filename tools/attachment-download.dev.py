@@ -31,10 +31,14 @@ def check(m, base, out, report, display, wait_for, open_page, native_click, nati
         def switch_message():
             m.js('window.gTabmail.switchToTab(arguments[0]);',[message_index])
 
-        button_click='''const h=document.getElementById('thundy-analysis-status'),r=h?.shadowRoot;
+        inline_click='''const r=document.getElementById('thundy-analysis-status')?.shadowRoot;
+          const button=r?.querySelector(`.inline-attachment button[data-focus-key="inline:save:attachment:${arguments[0]}"]`);
+          if(!button?.getBoundingClientRect().height||r.querySelector('[data-key="inline-inspection"]').open)return false;
+          button.click();return true;'''
+        popup_click='''const h=document.getElementById('thundy-analysis-status'),r=h?.shadowRoot;
           const section=r?.querySelector(h.dataset.view==='expert'?'[data-key=resources]':'[data-key=overview-resources]');
           if(!section)return false;
-          const suffix=':save:attachment:'+arguments[0],button=[...section.querySelectorAll('button')].find(b=>b.dataset.focusKey.endsWith(suffix));
+          const suffix=':save:attachment:'+arguments[0],button=[...section.querySelectorAll('button')].find(b=>b.dataset.focusKey?.endsWith(suffix));
           if(!button)return false;section.open=true;button.click();return true;'''
 
         def replace_score(score):
@@ -89,13 +93,13 @@ def check(m, base, out, report, display, wait_for, open_page, native_click, nati
             switch_message()
 
         dialogs_before=native_dialogs(display)
-        wait_for(lambda:m.page(button_click,[arrangement['part']]))
+        wait_for(lambda:m.page(inline_click,[arrangement['part']]))
         check_block('inline')
 
         point=m.js('''const b=window.gTabmail.currentTabInfo.chromeBrowser,r=b.contentDocument.getElementById("thundy-av_bludau-it-services_de-messageDisplayAction-toolbarbutton").getBoundingClientRect(),p=b.getBoundingClientRect();return {x:window.mozInnerScreenX+p.x+r.x+r.width/2,y:window.mozInnerScreenY+p.y+r.y+r.height/2};''')
         native_click(display,point['x'],point['y'])
         popup='document.querySelector(\'browser[webextension-view-type="popup"]\')'
-        wait_for(lambda:m.page(button_click,[arrangement['part']],browser=popup))
+        wait_for(lambda:m.page(popup_click,[arrangement['part']],browser=popup))
         check_block('popup')
         m.js('document.getElementById("webextension-remote-preload-panel")?.hidePopup();')
 
@@ -124,7 +128,7 @@ def check(m, base, out, report, display, wait_for, open_page, native_click, nati
             ? {...a,hybrid_sha256:'f'.repeat(64),report:{state:'SUCCESS',sha256:'f'.repeat(64),threat_score:5}} : a)}),{...p.scope,preserveReports:true});
         })();""",[arrangement['part']])
         switch_message()
-        wait_for(lambda:m.page(button_click,[arrangement['part']]))
+        wait_for(lambda:m.page(inline_click,[arrangement['part']]))
         wait_for(lambda:m.js('return window.gTabmail.currentTabInfo.browser?.currentURI.spec.startsWith(arguments[0]);',[base+'attachment_download.html#']))
         wait_for(lambda:m.page('return document.getElementById("attachmentProvenance")?.textContent.includes("Historical Hybrid Analysis finding");'))
         check_block('archive')
@@ -136,7 +140,7 @@ def check(m, base, out, report, display, wait_for, open_page, native_click, nati
           .then(result=>result.thundySecurityV1?.attachmentPolicy?.mode==='warn');'''))
         all_checks['settings']=True
         switch_message()
-        wait_for(lambda:m.page(button_click,[arrangement['part']]))
+        wait_for(lambda:m.page(inline_click,[arrangement['part']]))
         wait_for(lambda:m.js('return window.gTabmail.currentTabInfo.browser?.currentURI.spec.startsWith(arguments[0]);',[base+'attachment_download.html#']))
         wait_for(lambda:m.page('return !document.getElementById("attachmentSaveForm")?.hidden;'))
         downloaded=native_download(m,display,out,'attachmentConfirm','thundy-saved-original',save_button=True)

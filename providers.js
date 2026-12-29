@@ -100,8 +100,14 @@ async function checkVirusTotal(hash, apikey, analysisContext = null) {
 
     let checkPromise = (async () => {
         const url = `https://www.virustotal.com/api/v3/files/${hash}`;
+        const validateResponse = data => {
+            const id = data?.data?.id;
+            if (id != null && (typeof id !== 'string' || id.toLowerCase() !== hash.toLowerCase())) {
+                throw Object.assign(new Error('VirusTotal file reference mismatch'), {code:'resource_mismatch'});
+            }
+        };
         const options = {
-            method: 'GET', analysisContext,
+            method: 'GET', analysisContext:{...analysisContext,validateResponse},
             headers: {
                 'x-apikey': apikey,
                 'accept': 'application/json'
@@ -112,10 +118,10 @@ async function checkVirusTotal(hash, apikey, analysisContext = null) {
             const response = await apiGateway.fetchWithTimeout(url, options);
             if (response.status === 200) {
                 const data = await response.json();
+                validateResponse(data);
                 if (data && data.data && data.data.attributes && data.data.attributes.last_analysis_stats) {
-                    const {id,attributes} = data.data;
-                    const detections = typeof ThundyProviderResults !== 'undefined' &&
-                        (id == null || typeof id === 'string' && id.toLowerCase() === hash.toLowerCase()) ?
+                    const {attributes} = data.data;
+                    const detections = typeof ThundyProviderResults !== 'undefined' ?
                         ThundyProviderResults.virusTotalDetections(attributes) : [];
                     return detections.length ? {...attributes.last_analysis_stats,detections} : attributes.last_analysis_stats;
                 }
@@ -148,7 +154,7 @@ async function checkVirusTotal(hash, apikey, analysisContext = null) {
     return stats;
 }
 
-async function checkURLhaus(domain, apikey, analysisContext = null) {
+async function checkURLhaus(domain, apikey, analysisContext = null, {throwOnFailure = false} = {}) {
     analysisContext=await providerDiagnosticContext(analysisContext,'urlhaus','analysis',!!apikey);
     if (typeof ThundyAnalysis !== 'undefined') analysisContext = ThundyAnalysis.withCache(analysisContext, 'urlhaus', 'domain', domain);
     if (!apikey) return null;
@@ -165,17 +171,25 @@ async function checkURLhaus(domain, apikey, analysisContext = null) {
             },
             body: body.toString()
         });
+        if (response.status === 404 && throwOnFailure) return false;
         if (response.status === 200) {
             const data = await response.json();
             if (data.query_status === 'ok') return Number(data.url_count) > 0 || (Array.isArray(data.urls) && data.urls.length > 0);
-            if (data.query_status === 'no_results') return false;
+            if (['no_results','host_not_found','not_found'].includes(data.query_status)) return false;
+            if (throwOnFailure) throw Object.assign(Error('URLhaus'), {code:data.query_status === 'invalid_api_key' ? 'invalid_key' : 'invalid_response'});
             if (data.query_status === 'invalid_api_key') Logger.warn("URLhaus: " + uiText('urlhausInvalidKey', 'Invalid or unauthorized URLhaus API key.'));
         } else if (response.status === 429) {
             Logger.warn("URLhaus: " + uiText('urlhausRateLimited', 'The URLhaus rate limit or quota was reached. Please try again later.'));
         } else if (response.status === 401 || response.status === 403) {
             Logger.warn("URLhaus: " + uiText('urlhausInvalidKey', 'Invalid or unauthorized URLhaus API key.'));
         }
+        if (throwOnFailure) {
+            const retryAfter = response.status === 429 ? Number(response.headers?.get?.('retry-after')) : null;
+            throw Object.assign(Error('URLhaus'), {code:response.status === 429 ? 'rate_limited' : [401,403].includes(response.status) ? 'invalid_key' : 'http_'+response.status,
+                httpStatus:response.status, retryAfter});
+        }
     } catch (e) {
+        if (throwOnFailure) throw e;
         Logger.error("Fehler bei URLhaus Abfrage", e);
     }
     return null;
@@ -245,7 +259,7 @@ async function checkUrlscanIo(url, apikey, analysisContext = null, authorize = n
             return { status: 'ERROR', errorCode: 'invalid_key', httpStatus: scanRes.status, details: uiText('urlscanInvalidKey', 'Invalid or unauthorized urlscan.io API key.') };
         }
 
-        if (!scanRes.ok) throw new Error(uiText("ui_100", "Fehler beim Starten des Scans (urlscan.io): ") + scanRes.status);
+        if (!scanRes.ok) return {status:'ERROR', errorCode:'http_'+scanRes.status, httpStatus:scanRes.status};
 
         const scanData = await scanRes.json().catch(error => {
             if (authorize) error.uploadSent = true;
@@ -267,14 +281,14 @@ async function checkUrlscanIo(url, apikey, analysisContext = null, authorize = n
             throw e;
         }
         Logger.warn('urlscan.io request failed');
-        return { status: 'ERROR', errorCode: 'fetch_failed', details: uiText('checkOutcome_failed','Provider request failed.'),...(submittedUuid?{uuid:submittedUuid}:{}) };
+        return { status: 'ERROR', errorCode: e.code || 'fetch_failed', details: uiText('checkOutcome_failed','Provider request failed.'),...(submittedUuid?{uuid:submittedUuid}:{}) };
     }
 }
 
-async function pollUrlscanIoResult(uuid, apikey, analysisContext = null, {fresh=false,requestedUrl=null,maxTime=90000,preflight} = {}) {
+async function pollUrlscanIoResult(uuid, apikey, analysisContext = null, {fresh=false,submittedAt=Date.now(),requestedUrl=null,maxTime=90000,preflight} = {}) {
     analysisContext=await providerDiagnosticContext(analysisContext,'urlscan','report',!!apikey);
     // Fresh scans need at least 30 seconds; refreshing an existing UUID can start sooner.
-    let waitTime = fresh ? 30000 : 2000;
+    let waitTime = fresh ? Math.max(1000,30000-(Date.now()-submittedAt)) : 2000;
     let elapsed = 0;
     let retainedAssessment = null;
     const failure=(errorCode,details,extra={})=>({status:'ERROR',errorCode,details,...extra,...(retainedAssessment?{assessment:ThundyProviderResults.merge(retainedAssessment,{assessmentVersion:1,completion:'failed',signals:[],state:'failed'})}:{})});
@@ -289,18 +303,15 @@ async function pollUrlscanIoResult(uuid, apikey, analysisContext = null, {fresh=
     const pollContext = analysisContext ? {
         ...analysisContext,
         validateResponse:data=>{analysisContext.validateResponse?.(data);if(!matchesReport(data))throw Object.assign(Error('RESOURCE_MISMATCH'),{code:'RESOURCE_MISMATCH'});},
-        event: (evt) => {
-            if (evt && evt.phase === 'finish' && evt.state === 'incomplete' && Date.now() < deadline) {
-                return;
-            }
-            return analysisContext.event(evt);
-        }
+        // Every poll must balance its start, including pending reports.
+        event: evt => analysisContext.event(evt)
     } : null;
 
     while (elapsed < maxTime && Date.now() < deadline) {
         assertExternalAnalysisAllowed();
         analysisContext?.guard?.();
         if(typeof ThundyApiDiagnostics!=='undefined'&&analysisContext?.diagnosticRun)ThundyApiDiagnostics.event(analysisContext.diagnosticRun,'wait',{provider:'urlscan',state:'pending',durationMs:Math.min(waitTime,Math.max(0,deadline-Date.now()))});
+        analysisContext?.event?.({phase:'wait',provider:'urlscan',scope:'report',durationMs:Math.min(waitTime,Math.max(0,deadline-Date.now()))});
         if (analysisContext?.signal) await apiGateway.pause(Math.min(waitTime, Math.max(0, deadline - Date.now())),analysisContext.signal);
         else await new Promise(r => setTimeout(r, Math.min(waitTime, Math.max(0, deadline - Date.now()))));
         elapsed += waitTime;
@@ -318,7 +329,7 @@ async function pollUrlscanIoResult(uuid, apikey, analysisContext = null, {fresh=
         }, Math.min(15000, deadline - Date.now()));
         } catch(error) {
             analysisContext?.guard?.();
-            return failure(error.code==='RESOURCE_MISMATCH'?'resource_mismatch':'fetch_failed',uiText('checkOutcome_failed','Provider request failed.'));
+            return failure(error.code==='RESOURCE_MISMATCH'?'resource_mismatch':error.code || 'fetch_failed',uiText('checkOutcome_failed','Provider request failed.'));
         }
         if (resultRes.status === 200) {
             const resultData = await resultRes.json();
@@ -351,7 +362,7 @@ async function pollUrlscanIoResult(uuid, apikey, analysisContext = null, {fresh=
         } else if (resultRes.status === 401 || resultRes.status === 403) {
             return failure('invalid_key',uiText('urlscanInvalidKey', 'Invalid or unauthorized urlscan.io API key.'),{httpStatus:resultRes.status});
         } else {
-            return failure('fetch_failed',uiText("ui_105", "Fehler beim Abrufen der Ergebnisse (urlscan.io): ") + resultRes.status);
+            return failure('http_'+resultRes.status,uiText('analysisErrorHttp','The provider rejected the request.')+' (HTTP '+resultRes.status+')',{httpStatus:resultRes.status});
         }
     }
 

@@ -19,21 +19,28 @@ title: Documentation in English
 
 ### Install
 
-Thundy AV is a MailExtension for Thunderbird **140** or later. Download the approved XPI and `SHA256SUMS.txt` from the same [GitHub release](https://github.com/VaZuLeS/Thunderbird-Antivirus/releases/latest). Verify the file's SHA-256. In a Thunderbird test profile, open Add-ons Manager and choose **Install Add-on From File**. GitHub builds marked unsigned have no Thunderbird Add-ons signature.
+Thundy AV is a MailExtension for Thunderbird **140** or later. Get the approved XPI and its `SHA256SUMS.txt` from the [download page](index_en.html). Compare the checksum with the downloaded XPI. In a Thunderbird test profile, open Add-ons Manager and choose **Install Add-on From File**. The download page shows the release's signing status.
 
 The setup wizard covers language selection, link protection and optional provider analysis. Local checks work without API keys. Appearance preferences include Light, Dark and Follow Thunderbird, information density, and simple or expert results.
+
+### First test without an API key
+
+1. Leave link protection enabled in the setup wizard and choose **Finish with local checks**.
+2. Download the [sample message](thundy-test.eml). Open the EML file in Thunderbird or drag it to a local folder in your test profile and open it there.
+3. Click the sample link. The Thundy dialog shows the destination and waits for your decision before handing it to the browser. “No URL scan results are available” describes the state of external analysis. Choose **Cancel**. The link audit records the cancelled attempt.
+4. Choose **Save with Thundy** in Thundy's attachment view. If attachment protection is enabled, your protection rule determines what appears. Attachment protection applies to Thundy's own open and save actions.
 
 ### Everyday protection
 
 - The overview shows the finding and an expandable [local score with rule contributions](LOCAL_SCORE.md#english). Open **Inspection details** for coverage and provider findings. The resource view can group detections by family, category, brand or signature.
 - The link dialog shows severity, URL scan progress and available threat categories, impersonated brands and malware families. **Expert view** expands the provider evidence and the local score contributions. For attachments, use **Open with Thundy** or **Save with Thundy**.
-- In administration settings, you can wait for pending scans, allow direct opening below a score and retain the link audit without a fixed entry count. The audit marks direct handoffs “Opened automatically.” When company reporting is enabled, use the event ID to find the incident.
+- In administration settings, you can wait for pending scans, allow direct opening below a score and retain the link audit without a fixed entry count. “Opening requested automatically” records that Thunderbird accepted the automatic request. When company reporting is enabled, use the event ID to find the incident.
 
 ### Providers and privacy
 
 Configure each provider in Settings. Use the API key instructions next to each provider and pause it without removing its key. Hybrid Analysis and VirusTotal check attachment hashes, URLhaus checks domains, and AbuseIPDB or VirusTotal check public IP reputation. Hybrid Analysis and urlscan.io can also analyze full links.
 
-Starting with **1.26.3**, automatic scans may use hashes, domains and public IPs according to the scan mode, consent and host permission. Full links and files require individual approval in the popup. Previously accepted jobs can be retrieved by reference. If the source archive fills, scans continue and mark the new source view as available for the current session. See the [data-flow and privacy policy](privacy_policy.md#english) for the transfer matrix and local retention.
+Starting with **1.26.3**, automatic scans may use hashes, domains and public IPs according to the scan mode, consent and host permission. Attachments and detected sensitive links require individual approval. At the Maximum tier you can opt into automatic submission of other full URLs separately for Hybrid Analysis and urlscan.io. Both options are off by default. Previously accepted jobs can be retrieved by reference. If the source archive fills, scans continue and mark the new source view as available for the current session. See the [data-flow and privacy policy](privacy_policy.md#english) for the transfer matrix and local retention.
 
 <a id="deploy-thunderbird"></a>
 

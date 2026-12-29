@@ -72,6 +72,10 @@ async function injectTimeOfClickProtection(tabId, filteredUrls, messageId = null
     labels.signals = translate(['verdict','scanner','threat_score','multiscan_result','threat_level','whitelist','overall',
         'urlscan','engines','brand','report'],'assessmentSignal_');
     Object.assign(labels,{scanSummary:msg('linkScanSummary'),scansPending:msg('linkScansPending'),noScans:msg('linkNoScanResults'),
+        scanFailed:msg('scanState_failed'),scanSettingsUnavailable:msg('scanSettingsUnavailable'),
+        scanSettings: { EXTERNAL_ANALYSIS_DISABLED:msg('scanGrantConsent'), TIER_REQUIRES_MAX:msg('scanOpenPrivacy'),
+            HOST_PERMISSION_MISSING:msg('providerGrantAccess'), PROVIDER_DISABLED:msg('scanConfigureProvider'),
+            PROVIDER_UNCONFIGURED:msg('scanConfigureProvider') },
         categoryMissing:msg('protectionCategoryUnavailable'),archive:msg('linkPreviousFinding'),report:msg('analysisOverviewOpenReport'),
         conflict:msg('assessmentConflict'),reference:msg('assessmentJob'),technical:msg('hybridReportTechnical'),truncated:msg('analysisTruncated'),
         signalTitle:msg('assessmentSignals'),retry:msg('auditRetryAfter'),scoreFormula:msg('riskScoreFormula'),scoreTotal:msg('riskScoreTotal'),
@@ -327,8 +331,11 @@ async function injectTimeOfClickProtection(tabId, filteredUrls, messageId = null
                 const overview = html('section','');
                 overview.className = 'scan-summary';
                 overview.append(html('h3',labels.scanSummary));
-                if (value?.pending || waiting) overview.append(html('p',labels.scansPending));
-                if (!scans.length && !waiting) overview.append(html('p',labels.noScans));
+                const pending = value?.pending || waiting;
+                const outcome = value?.check?.outcome;
+                const failed = value?.status === 'ERROR' || ['failed','no_result','rate_limited','invalid_key'].includes(outcome);
+                const state = pending ? labels.scansPending : failed ? labels.scanFailed : !scans.length ? labels.noScans : '';
+                if (state) overview.append(html('p',state));
                 if (conflict(scans)) overview.append(html('p',labels.conflict));
                 const scanLine = scan => [providerNames[scan.provider],labels.findings[scan.verdict] || labels.findings.unknown,
                     scan.retained ? labels.archive : null,scan.check?.outcome && scan.check.outcome !== 'success' ?
@@ -345,8 +352,23 @@ async function injectTimeOfClickProtection(tabId, filteredUrls, messageId = null
                     entries.append(row);
                 }
                 if (entries.childElementCount) overview.append(entries);
+                for (const {code,provider} of value?.settingsActions || []) {
+                    if (!Object.hasOwn(labels.scanSettings,code)) continue;
+                    const privacy = code === 'EXTERNAL_ANALYSIS_DISABLED' || code === 'TIER_REQUIRES_MAX';
+                    if (!privacy && !Object.hasOwn(providerNames,provider)) continue;
+                    const caption = [labels.scanSettings[code], !privacy && providerNames[provider]].filter(Boolean).join(' · ');
+                    const button = html('button',caption);
+                    button.type = 'button';
+                    button.dataset.reviewFocus = 'scan-settings:' + (privacy ? 'privacy' : provider);
+                    button.addEventListener('click',async () => {
+                        const reply = await browser.runtime.sendMessage({action:'openScanSettings',
+                            section:privacy ? 'privacy' : 'providers', ...(privacy ? {} : {provider})}).catch(() => null);
+                        if (!reply?.success && currentContext()) error.textContent = labels.scanSettingsUnavailable;
+                    });
+                    overview.append(button);
+                }
                 scanArea.replaceChildren(overview);
-                announceReview([value?.pending ? labels.scansPending : null,...scanStatus].filter(Boolean).join(' · '));
+                announceReview([state,...scanStatus].filter(Boolean).join(' · '));
                 if (waiting) return;
                 for (const scan of scans) {
                     const section = html('details','');

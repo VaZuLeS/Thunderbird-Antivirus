@@ -27,13 +27,13 @@ Externe Analyse ist standardmäßig ausgeschaltet. Sie benötigt eine globale Ei
 | URLhaus: Domainreputation | Hostname der gefundenen Links | strict, balanced oder max; globales Opt-in, Schlüssel, Hostrecht; nur berechtigter Analysepfad |
 | AbuseIPDB / VirusTotal: IP-Reputation | öffentliche IP aus Received-Kopfzeilen | strict, balanced oder max; ausdrücklich konfigurierter IP-Anbieter, Schlüssel, Opt-in und Hostrecht |
 | Hybrid Analysis: Datei-Upload | vollständiger Anhang plus Anbieternachfrage-Metadaten | ab balanced, Opt-in, Schlüssel, Hostrecht und Einzelfreigabe im Popup, Typ- und Größenlimits gelten |
-| Hybrid Analysis: URL-Analyse | vollständige URL einschließlich Query und Fragment, falls vorhanden | nur max, Opt-in, Schlüssel, Hostrecht und Einzelfreigabe im Popup |
-| urlscan.io: URL-Analyse | vollständige URL | nur max, Einzelfreigabe im Popup, Opt-in, Schlüssel und Hostrecht, Sichtbarkeit „unlisted“ |
+| Hybrid Analysis: URL-Analyse | vollständige URL einschließlich Query und Fragment, falls vorhanden | nur max, Opt-in, Schlüssel, Hostrecht und Einzel- oder Dienstfreigabe |
+| urlscan.io: URL-Analyse | vollständige URL | nur max, Einzel- oder Dienstfreigabe, Opt-in, Schlüssel und Hostrecht, Sichtbarkeit „unlisted“ |
 | Gespeicherten fertigen Bericht anzeigen | keine zusätzliche Übertragung | lokal lesbar, auch nach Widerruf; erneuter Abruf benötigt wieder Zustimmung/Rechte |
 | Enterprise-Profil wählen/exportieren | keine Verbindung; deaktivierter Entwurf | keine Aktivierung durch Auswahl |
 | Node-Offline-Audit-Review | lokale Datei wird gelesen, kein Netzverkehr | expliziter CLI-Aufruf; minimierter Report, kein authentifizierter Enterprise-Ingest |
 
-Automatische Reputationsprüfungen können Hashes, Domains und öffentliche IPs übertragen. Berichte lassen sich anhand bestehender Anbieterkennungen abrufen. Vollständige URLs und Dateien werden nur nach Einzelfreigabe versandt. Eine URL-Übertragung verlangt max, ein Datei-Upload mindestens balanced. Externe Prüfungen setzen globales Opt-in voraus.
+Automatische Reputationsprüfungen können Hashes, Domains und öffentliche IPs übertragen. Berichte lassen sich anhand bestehender Anbieterkennungen abrufen. Nur bei gesonderter Zustimmung je Dienst gehen vollständige Links bei automatischen und manuellen Nachrichtenscans ohne Rückfrage an den Dienst. Dateien und erkannte sensible Links benötigen immer eine Einzelfreigabe. Filter können persönliche Daten und Zugangscodes übersehen. Eine URL-Übertragung verlangt max, ein Datei-Upload mindestens balanced. Externe Prüfungen setzen globales Opt-in voraus.
 
 Anfragen gehen direkt an Hybrid Analysis (`hybrid-analysis.com`), VirusTotal (`www.virustotal.com`), URLhaus (`urlhaus-api.abuse.ch`), urlscan.io (`urlscan.io`) oder AbuseIPDB (`api.abuseipdb.com`). Die Bedingungen und Datenschutzhinweise des gewählten Anbieters gelten zusätzlich; Verarbeitung und Weitergabe außerhalb des eigenen Systems sind möglich. Hashes können bekannte Dateien identifizieren, Domains/IPs können Korrespondenzbezüge erkennen lassen. Vollständige URLs können personenbezogene Daten, Zugriffstoken und vertrauliche Pfade enthalten. urlscan-Anfragen sind „unlisted“, nicht privat. Nur freigegebene Test-/Arbeitsdaten übermitteln.
 
@@ -72,12 +72,12 @@ External analysis requires global opt-in, the relevant optional permissions, an 
 | URLhaus domain lookup | link hostname | strict or higher; opt-in, key, host right, authorized analysis path |
 | AbuseIPDB / VirusTotal IP reputation | public IP from Received headers | strict or higher; explicitly configured provider, opt-in, key and host right |
 | Hybrid Analysis file upload | complete attachment and request metadata | Balanced or Maximum, opt-in, key, host permission and individual confirmation in the popup, subject to type and size limits |
-| Hybrid Analysis full URL scan | complete URL, potentially including private query data | Maximum, opt-in, key, host permission and individual confirmation in the popup |
-| urlscan.io URL scan | complete URL | Maximum, opt-in, key, host permission and individual confirmation in the popup, with unlisted visibility |
+| Hybrid Analysis full URL scan | complete URL, potentially including private query data | Maximum, opt-in, key, host permission and individual or per-service approval |
+| urlscan.io URL scan | complete URL | Maximum, opt-in, key, host permission and individual or per-service approval, with unlisted visibility |
 | Stored final report | no new transmission | available locally after consent withdrawal |
 | Enterprise profiles and offline review | local configuration or explicitly selected file | no connection or service activation |
 
-Automatic and bulk checks can look up hashes, domains and public IPs with the required permissions. Accepted provider jobs can be queried by reference. Full links and files require individual confirmation. Providers receive requests directly and apply their own terms, sharing and retention practices. A urlscan report with unlisted visibility can be viewed by someone who obtains its report link. URLs can contain identities and access tokens. Hashes can identify known files.
+Automatic and bulk checks can look up hashes, domains and public IPs with the required permissions. Accepted provider jobs can be queried by reference. Separate opt-in per service allows automatic submission of full URLs during automatic and manual scans. Files and detected sensitive links require individual confirmation. Detection can miss private data and access tokens. Providers receive requests directly and apply their own terms, sharing and retention practices. A urlscan report with unlisted visibility can be viewed by someone who obtains its report link. URLs can contain identities and access tokens. Hashes can identify known files.
 
 Withdrawing consent blocks new transfers and aborts pending gateway work. It cannot recall data already sent. Keys and preferences are stored in the Thunderbird profile without separate key encryption. IndexedDB scan records are pruned on database opening (30 days / 1,000 messages). The local link audit defaults to 30 days, 2,000 entries and 2 MiB. Administrators may change the age and count limits independently or disable both. Custom retention uses a separate IndexedDB database in the profile. Pruning runs at startup and on audit access. Memory reputation expires after 15 minutes on access.
 

@@ -61,18 +61,37 @@ const ThundyProviders = (() => {
     }
     async function test(provider,key,authorization=null,ipReputation=false) {
         const config=registry[provider];if(!config||typeof key!=='string'||!key.trim())return {status:'empty'};
-        const options={method:config.test.method||'GET',headers:{[config.header]:key.trim(),Accept:'application/json'},keyTest:true,keyTestAuthorization:authorization,keyTestIpReputation:ipReputation};
+        const options={method:config.test.method||'GET',headers:{[config.header]:key.trim(),Accept:'application/json'},
+            credentials:'omit',cache:'no-store',keyTest:true,keyTestAuthorization:authorization,keyTestIpReputation:ipReputation};
         if(provider==='hybridanalysis')options.headers['User-Agent']='Falcon activity client';
         if(config.test.body){options.body=config.test.body;options.headers['Content-Type']='application/x-www-form-urlencoded';}
         try {
             const response=await apiGateway.fetchWithTimeout(config.test.url,options,10000);
             const data=typeof response.json==='function'?await response.json().catch(()=>null):null;
-            const status=response.status===401||response.status===403||data?.query_status==='invalid_api_key'?'invalid_key':response.status===429?'rate_limited':response.status===200||response.status===404?'valid':'error';
-            return {status,...(status==='error'?{code:response.status}:{}),httpStatus:response.localBackoff?null:response.status,...(response.localBackoff?{localBackoff:true}:{}),capability:'read-test',uploadVerified:false,observedAt:Date.now()};
-        }catch(e){return {status:e.code==='PROVIDER_DISABLED'?'disabled':e.code==='HOST_PERMISSION_MISSING'?'permission_denied':'error',message:'Connection failed'};}
+            // urlscan search is public. HTTP 200 also occurs with an anonymous IP quota.
+            const authenticatedRead = provider === 'urlscan' && response.status === 200 &&
+                response.headers?.get?.('X-Rate-Limit-Scope')?.trim() === 'user' && Array.isArray(data?.results);
+            const accepted = provider === 'urlscan' ? authenticatedRead : [200, 404].includes(response.status);
+            const status = response.status === 401 || response.status === 403 || data?.query_status === 'invalid_api_key'
+                ? 'invalid_key' : response.status === 429 ? 'rate_limited' : accepted ? 'valid' : 'error';
+            return {status,...(status==='error'?{code:response.status,reason:response.status>=500?'server_error':'invalid_response'}:{}),httpStatus:response.localBackoff?null:response.status,...(response.localBackoff?{localBackoff:true}:{}),...(authenticatedRead && status === 'valid' ? {authenticatedRead:true} : {}),capability:'read-test',uploadVerified:false,observedAt:Date.now()};
+        } catch (error) {
+            if (error.code === 'PROVIDER_DISABLED') return {status:'disabled'};
+            if (error.code === 'HOST_PERMISSION_MISSING') return {status:'permission_denied'};
+            if (error.code === 'ADMIN_LOCKED') return {status:'error',reason:'admin_locked'};
+            const reason = ['timeout','cancelled','invalid_json','network_error'].includes(error.code) ? error.code :
+                error.name === 'SyntaxError' ? 'invalid_json' : 'network_error';
+            return {status:'error',reason,message:'Connection failed'};
+        }
     }
+    function connectionTest(provider, record) {
+        if (provider === 'urlscan' && record?.status === 'valid' && record.authenticatedRead !== true) return undefined;
+        return record;
+    }
+
     function metadata(provider,data,httpStatus) {
         const result={httpStatus};
+        if (provider === 'hybridanalysis') result.scannerIssues = ThundyProviderResults.scannerIssues(data);
         const jobId=provider==='urlscan'?data?.uuid||data?.task?.uuid:provider==='hybridanalysis'?data?.submission_id||data?.job_id||data?.id:null;
         if(typeof jobId==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(jobId))result.providerJobId=jobId;
         const stats=provider==='virustotal'?data?.data?.attributes?.last_analysis_stats:null;
@@ -85,5 +104,5 @@ const ThundyProviders = (() => {
         if(['malicious','suspicious','clean','whitelisted','no specific threat'].includes(verdict))result.providerVerdict=verdict;
         return result;
     }
-    return {registry,identify,enabled,enforce,test,metadata,rateLimit,requiresTransferApproval};
+    return {registry,identify,enabled,enforce,test,connectionTest,metadata,rateLimit,requiresTransferApproval};
 })();

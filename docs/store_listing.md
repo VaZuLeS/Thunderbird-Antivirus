@@ -39,7 +39,7 @@ it.**
   Choose all displayed messages, approved senders or on-demand scanning. The message banner can
   authorize a single scan or save an approved sender.
 - **Privacy tiers.** *Strict* allows reputation and existing report lookups. *Balanced* also allows
-  individually approved file uploads. *Maximum* also allows individually approved full URL submissions.
+  individually approved file uploads. *Maximum* also allows full URL submissions with individual or per-service approval.
 - **External analysis you control.** With your own API keys, Thundy AV can query
   [Hybrid Analysis](https://www.hybrid-analysis.com/) (file, hash and URL analysis in the Falcon
   Sandbox), VirusTotal (hash and IP checks), urlscan.io (link and phishing analysis), URLhaus
@@ -58,7 +58,7 @@ triggered. Depending on your privacy tier, the following can be sent to the prov
 
 - SHA-256 hashes of attachments (Hybrid Analysis, VirusTotal — all tiers),
 - complete attachments (Hybrid Analysis, tier *balanced* or *max*, with explicit approval in the popup),
-- complete URLs (Hybrid Analysis or urlscan.io, tier *max*, with explicit approval in the popup),
+- complete URLs (Hybrid Analysis or urlscan.io, tier *max*, with individual or optional per-service approval),
 - domains from the message (URLhaus when configured),
 - IP addresses from Received headers (AbuseIPDB/VirusTotal, only when configured).
 
@@ -96,7 +96,7 @@ erlauben.**
   Prüfungen auf Anforderung. Über den Banner lässt sich eine Nachricht oder ein Absender freigeben.
 - **Datenschutzstufen.** *Strikt* erlaubt Reputationsabfragen und den Abruf bereits vorhandener
   Berichte. Ab *Ausgewogen* ist ein Datei-Upload mit Einzelfreigabe möglich. *Maximal* erlaubt
-  zusätzlich vollständige URLs mit Einzelfreigabe.
+  zusätzlich vollständige URLs mit Einzelfreigabe oder optionaler Freigabe pro Anbieter.
 - **Externe Analyse unter Ihrer Kontrolle.** Mit eigenen API-Schlüsseln kann Thundy AV
   [Hybrid Analysis](https://www.hybrid-analysis.com/) (Datei-, Hash- und URL-Analyse in der Falcon
   Sandbox), VirusTotal (Hash- und IP-Prüfungen), urlscan.io (Link- und Phishing-Analyse), URLhaus
@@ -116,7 +116,7 @@ werden:
 
 - SHA-256-Hashes von Anhängen (Hybrid Analysis, VirusTotal — alle Stufen),
 - vollständige Anhänge (Hybrid Analysis, ab *Ausgewogen*, mit Einzelfreigabe im Popup),
-- vollständige URLs (Hybrid Analysis oder urlscan.io, nur *Maximal*, mit Einzelfreigabe im Popup),
+- vollständige URLs (Hybrid Analysis oder urlscan.io, nur *Maximal*, mit Einzelfreigabe oder optionaler Freigabe pro Anbieter),
 - Domains aus der Nachricht (URLhaus sofern konfiguriert),
 - IP-Adressen aus Received-Headern (AbuseIPDB/VirusTotal, nur wenn konfiguriert).
 

@@ -7,15 +7,18 @@ function fixture(){
 }
 test('every service uses its fixed-data test without communication consent, with exact auth and redirection refusal',async()=>{
  for(const [id,conf] of Object.entries(fixture().c.registry.registry)){
-  const f=fixture();const result=await f.c.registry.test(id,'private-key-123');
+  const f=fixture();
+  if(id==='urlscan')f.setResponse(200,{results:[]},false,{'X-Rate-Limit-Scope':'user'});
+  const result=await f.c.registry.test(id,'private-key-123');
   assert.equal(result.status,'valid',id);assert.equal(result.uploadVerified,false);assert.equal(f.calls.length,1);
   assert.equal(f.calls[0].url,conf.test.url);assert.equal(f.calls[0].options.headers[conf.header],'private-key-123');assert.equal(f.calls[0].options.redirect,'error');
   assert.equal(f.calls[0].options.keyTest,undefined);assert.equal(f.calls[0].options.body||'',conf.test.body||'');
+  assert.equal(f.calls[0].options.credentials,'omit');assert.equal(f.calls[0].options.cache,'no-store');
  }
 });
 test('provider tests distinguish refusal, accepted 404, exhausted quota, malformed responses and absent keys',async()=>{
  for(const id of Object.keys(fixture().c.registry.registry)){
-  for(const [http,status] of [[401,'invalid_key'],[403,'invalid_key'],[404,'valid'],[429,'rate_limited'],[500,'error']]){
+  for(const [http,status] of [[401,'invalid_key'],[403,'invalid_key'],[404,id==='urlscan'?'error':'valid'],[429,'rate_limited'],[500,'error']]){
    const f=fixture();f.setResponse(http);assert.equal((await f.c.registry.test(id,'private-key-123')).status,status,id+' '+http);
   }
   const absent=fixture();assert.equal((await absent.c.registry.test(id,'')).status,'empty');assert.equal(absent.calls.length,0);
@@ -23,6 +26,28 @@ test('provider tests distinguish refusal, accepted 404, exhausted quota, malform
   const malformed=fixture();malformed.setResponse(200,{},true);assert.equal((await malformed.c.registry.test(id,'key')).status,'error');
  }
  const f=fixture();f.setResponse(200,{query_status:'invalid_api_key'});assert.equal((await f.c.registry.test('urlhaus','key')).status,'invalid_key');
+});
+
+test('urlscan requires an authenticated search response before reporting a successful connection test', async () => {
+ const f = fixture();
+ for (const [body, headers] of [
+  [{results:[]}, {'X-Rate-Limit-Scope':'ip-address'}],
+  [{results:[]}, {}],
+  [{message:'Missing results'}, {'X-Rate-Limit-Scope':'user'}]
+ ]) {
+  f.setResponse(200, body, false, headers);
+  const result = await f.c.registry.test('urlscan', 'test-key');
+  assert.equal(result.status, 'error');
+  assert.equal(result.reason, 'invalid_response');
+  assert.equal(result.authenticatedRead, undefined);
+ }
+ f.setResponse(200, {results:[]}, false, {'X-Rate-Limit-Scope':'user'});
+ const result = await f.c.registry.test('urlscan', 'test-key');
+ assert.equal(result.status, 'valid');
+ assert.equal(result.authenticatedRead, true);
+ assert.equal(result.uploadVerified, false);
+ assert.equal(f.c.registry.connectionTest('urlscan', {status:'valid', httpStatus:200}), undefined);
+ assert.equal(f.c.registry.connectionTest('urlscan', result), result);
 });
 test('regular requests require consent and tier at send time; test mode cannot send arbitrary message data',async()=>{
  const f=fixture();
@@ -119,6 +144,7 @@ function quotaFixture(){const f=fixture();f.settings.externalAnalysisConsent=tru
 test('whole-object submissions require an approval at the point of transmission', async () => {
  const f = quotaFixture();
  for (const url of [scanAddress,'https://hybrid-analysis.com/api/v2/quick-scan/file',
+     'https://hybrid-analysis.com/api/v2/quick-scan/url',
      'https://hybrid-analysis.com/api/v2/quick-scan/url-for-analysis']) {
   await assert.rejects(f.c.gateway.fetchWithTimeout(url,{method:'POST'}),/TRANSFER_APPROVAL_REQUIRED/);
  }
@@ -215,5 +241,54 @@ test('arbitrary quota action headers cannot become metadata or prototype lookups
  for(const value of ['__proto__','constructor','CANARY']){
   const f=quotaFixture();f.setResponse(429,{},false,{'X-Rate-Limit-Action':value,'Retry-After':'120'});
   assert.equal((await f.c.gateway.fetchWithTimeout(scanAddress,scanOptions)).status,429);assert.equal(f.c.gateway.getBackoff('urlscan.io:submit-unlisted').remainingSeconds,120);
+ }
+});
+
+test('journal transport is ordered, redacted and independent of optional debug capture', async () => {
+    for (const url of ['https://urlscan.io/api/v1/result/test/','https://hybrid-analysis.com/api/v2/quick-scan/test']) {
+        const f = fixture(), events = [];
+        f.settings.externalAnalysisConsent = true;
+        f.settings.privacyTier = 'max';
+        vm.runInContext(fs.readFileSync('api_diagnostics.js','utf8'), f.c);
+        f.setResponse(200,{uuid:'sensitive',message:'sensitive',url:'https://sensitive',key:'sensitive',verdict:'malicious',threat_score:88});
+        await f.c.gateway.fetchWithTimeout(url,{analysisContext:{event:event=>events.push(event)}});
+        assert.deepEqual(events.map(event=>event.phase), ['queue','start','attempt','response','parse','finish']);
+        const body = events.find(event=>event.phase==='parse').response;
+        assert.equal(body.threat_score,88);
+        assert.equal(body.verdict,'MALICIOUS');
+        assert.ok(!JSON.stringify(body).includes('sensitive'));
+    }
+});
+
+test('Hybrid abuse refusal stays separate from a malware verdict and does not echo the response',async()=>{
+    const f=fixture(),events=[];
+    f.settings.externalAnalysisConsent=true;
+    f.settings.privacyTier='max';
+    f.c.uiText = key=>key;
+    f.setResponse(400,{message:'Already reported for abuse. Cannot resubmit this private-value.'});
+    await f.c.gateway.fetchWithTimeout('https://hybrid-analysis.com/api/v2/quick-scan/url',{
+        method:'POST',authorizeTransfer:async()=>{},analysisContext:{event:e=>events.push(e)}
+    });
+    const row=events.at(-1);
+    assert.equal(row.errorCode,'abuse_reported');
+    assert.equal(row.verdict,'unknown');
+    assert.equal(row.state,'failed');
+    assert.ok(!JSON.stringify(row).includes('private-value'));
+});
+test('Hybrid hourly URL quota blocks further submissions but permits reading accepted reports',async()=>{
+ for(const seconds of [null,120]){
+  const f=fixture(),events=[];
+  Object.assign(f.settings,{externalAnalysisConsent:true,privacyTier:'max'});
+  f.setResponse(429,{message:'URL submission limit per hour reached'},false,seconds?{'retry-after':String(seconds)}:{});
+  const options={method:'POST',authorizeTransfer:async()=>{},analysisContext:{event:e=>events.push(e)}};
+  const endpoint='https://hybrid-analysis.com/api/v2/quick-scan/url';
+  await f.c.gateway.fetchWithTimeout(endpoint,options);
+  assert.equal(events.at(-1).retryAfter,seconds??3600);
+  f.setResponse(200,{finished:true});
+  assert.equal((await f.c.gateway.fetchWithTimeout(endpoint,options)).localBackoff,true);
+  assert.equal((await f.c.gateway.fetchWithTimeout('https://hybrid-analysis.com/api/v2/quick-scan/accepted')).status,200);
+  assert.equal(f.calls.length,2);
+  f.advance((seconds??3600)*1000);
+  assert.equal((await f.c.gateway.fetchWithTimeout(endpoint,options)).status,200);
  }
 });

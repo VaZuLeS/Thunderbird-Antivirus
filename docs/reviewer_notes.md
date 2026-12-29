@@ -76,7 +76,7 @@ There is no `<all_urls>`, no `webRequest`, no `tabs` and no `cookies` permission
    limits **every** transmission path, not only the automatic scan:
    - `strict`: reputation queries use SHA-256 hashes, domains and public IP addresses when configured;
    - `balanced`: additionally allows explicit individual approval for sending an attachment;
-   - `max`: additionally allows explicit individual approval for sending a complete URL.
+   - `max`: additionally allows individual or optional per-service approval for sending full URLs. Attachments and detected sensitive links require individual approval. At the Maximum tier you can opt into automatic submission of other full URLs separately for Hybrid Analysis and urlscan.io. Both options are off by default.
 
    A click or batch scan can read matching stored findings or use an already accepted job identifier.
    The user confirms the resource, provider and, for urlscan.io, visibility in the popup before submission.
@@ -121,8 +121,8 @@ either automatically (sender opted in) or manually ("Scan this message only" / c
 | SHA-256 hash of an attachment | attachment scan, all tiers (`strict`, `balanced`, `max`); only if a VirusTotal key is configured | VirusTotal (`www.virustotal.com`) | check whether the file is already known |
 | SHA-256 hash of an attachment | attachment scan, all tiers | Hybrid Analysis (`hybrid-analysis.com`) | check whether the file is already analysed (hash overview) |
 | Complete attachment (file content, file name, MIME type, size) | tier `balanced` and `max`; individual approval in the popup | Hybrid Analysis (`hybrid-analysis.com`) | static and dynamic analysis in the Falcon Sandbox |
-| URLs from the message | tier `max`; individual approval in the popup | Hybrid Analysis (`hybrid-analysis.com`) | URL analysis |
-| URLs from the message | tier `max`; individual approval in the popup with visibility shown | urlscan.io (`urlscan.io`) | link/phishing analysis |
+| URLs from the message | tier `max` with individual or optional per-service approval | Hybrid Analysis (`hybrid-analysis.com`) | URL analysis |
+| URLs from the message | tier `max` with individual or optional per-service approval with visibility shown | urlscan.io (`urlscan.io`) | link/phishing analysis |
 | Domains extracted from the message body | whenever a URLhaus key is configured | URLhaus (`urlhaus-api.abuse.ch`) | check the domain against malware URL lists |
 | IP addresses found in the `Received` headers | only when a provider + key for IP reputation are configured | AbuseIPDB (`api.abuseipdb.com`) or VirusTotal (`www.virustotal.com`) | IP reputation |
 

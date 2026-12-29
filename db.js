@@ -82,7 +82,7 @@ function* reportHistoryEntries(source, includeCurrent) {
     }
 }
 
-function* occurrenceReportHistory(record, area, current, scope) {
+function* occurrenceReportHistory(record, area, current, scope, includeAttachmentPeers) {
     yield* reportHistoryEntries(current, false);
     yield* reportHistoryEntries(record, true);
     if (area?.schemaVersion !== 1) return;
@@ -90,8 +90,20 @@ function* occurrenceReportHistory(record, area, current, scope) {
     for (const [key,previous] of Object.entries(area.entries || {}).slice(0, REPORT_OCCURRENCE_LIMIT)) {
         let binding;
         try { binding = JSON.parse(key); } catch (_) { continue; }
-        if (Array.isArray(binding) && binding.length === 2 && typeof binding[0] === 'string' && binding[0] &&
-            binding[0] !== runtime && Number.isSafeInteger(binding[1]) && binding[1] > 0) yield* reportHistoryEntries(previous, true);
+        if (!Array.isArray(binding) || binding.length !== 2 || typeof binding[0] !== 'string' || !binding[0] ||
+            !Number.isSafeInteger(binding[1]) || binding[1] <= 0 || key === scope) continue;
+        if (binding[0] !== runtime) {
+            yield* reportHistoryEntries(previous, true);
+        } else if (includeAttachmentPeers) {
+            // Copies can receive new locators during the same run. Only pass through
+            // reputation with a message proof, which the caller must freshly verify.
+            for (const entry of reportHistoryEntries(previous, true)) {
+                const resource = entry?.resource;
+                if (entry?.kind !== 'attachment' || !resource?.messageContentProof || !resource.virustotal_stats) continue;
+                const {partName,hybrid_sha256,messageContentProof,virustotal_stats,virustotalObservedAt} = resource;
+                yield {kind:'attachment',resource:{partName,hybrid_sha256,messageContentProof,virustotal_stats,virustotalObservedAt}};
+            }
+        }
     }
 }
 
@@ -109,7 +121,7 @@ function projectOccurrenceReports(record, scope, includeHistory = false) {
         const entries = [];
         let truncated = false;
         // The history screen has a row limit. Protection searches all retained reports of the requested resource kind.
-        for (const entry of occurrenceReportHistory(record, area, current, scope)) {
+        for (const entry of occurrenceReportHistory(record, area, current, scope, includeHistory === 'attachment')) {
             if (includeHistory === true && entries.length >= REPORT_ARCHIVE_ENTRIES) {
                 truncated = true;
                 break;
@@ -377,3 +389,122 @@ function resolveMessageStorageKey(message, attachmentHashes = []) {
     return deriveMessageContentKey(message, attachmentHashes);
 }
 
+
+// Independent of the expiring report cache. The byte counter and each
+// journal write commit together, including when two messages scan at once.
+const ThundyJournal = (() => {
+    let opening;
+    const stores = ['control','runs','events'];
+    function open() {
+        if (!opening) opening = new Promise((resolve,reject) => {
+            const request = indexedDB.open('thundy-analysis-journal',1);
+            request.onupgradeneeded = () => {
+                const db = request.result;
+                db.createObjectStore('control');
+                const runs = db.createObjectStore('runs',{keyPath:'id'});
+                runs.createIndex('message','message');
+                db.createObjectStore('events');
+            };
+            request.onerror = () => { opening = null; reject(request.error); };
+            request.onsuccess = () => {
+                const db = request.result;
+                db.onversionchange = () => { db.close(); opening = null; };
+                resolve(db);
+            };
+        });
+        return opening;
+    }
+    async function transact(write, action) {
+        const db = await open();
+        return new Promise((resolve,reject) => {
+            const tx = db.transaction(stores,write ? 'readwrite' : 'readonly');
+            const [control,runs,events] = stores.map(name => tx.objectStore(name));
+            let result;
+            tx.oncomplete = () => resolve(result);
+            tx.onabort = () => reject(tx.error || Error('journal'));
+            const request = control.get('usage');
+            request.onsuccess = () => {
+                const usage = request.result || {bytes:0,limit:64,paused:false};
+                action({usage,runs,events,done(value) {
+                    if (write) control.put(usage,'usage');
+                    result = value;
+                }});
+            };
+        });
+    }
+    const size = value => new TextEncoder().encode(JSON.stringify(value)).length;
+    const range = id => IDBKeyRange.bound([id,0],[id,Number.MAX_SAFE_INTEGER]);
+    function append(message,id,row) {
+        return transact(true,({usage,runs,events,done}) => {
+            const get = runs.get(id);
+            get.onsuccess = () => {
+                const run = get.result || {id,message,at:row.at,count:0,bytes:0};
+                if (run.message !== message) throw Error('journal identity');
+                const key = [id,run.count];
+                const previous = run.results || {};
+                const results = {...previous};
+                if (['assessment','cache','finish','blocked'].includes(row.phase) && row.provider) {
+                    const old = previous[row.provider];
+                    const order = ['unknown','none','suspicious','malicious'];
+                    const retained = ['suspicious','malicious'].includes(old?.verdict) ? old.verdict : 'unknown';
+                    const verdict = order[Math.max(order.indexOf(retained),order.indexOf(row.verdict))];
+                    results[row.provider] = {verdict,state:row.state,completion:row.completion,errorCode:row.errorCode};
+                }
+                const cost = size(row) + size(key) + (run.count ? 0 : size(run)+64) + size(results)-size(previous);
+                if (usage.paused || usage.bytes + cost > usage.limit * 1048576) {
+                    usage.paused = true;
+                    if (run.count) runs.put({...run,gap:true});
+                    done(false);
+                    return;
+                }
+                run.results = results;
+                events.add(row,key);
+                usage.bytes += cost;
+                run.bytes += cost;
+                run.count++;
+                runs.put(run);
+                done(true);
+            };
+        });
+    }
+    function list(message) {
+        return transact(false,({usage,runs,done}) => {
+            const request = message ? runs.index('message').getAll(message) : runs.getAll();
+            request.onsuccess = () => done({...usage,runs:request.result.sort((a,b)=>b.at-a.at)
+                .map(({id,at,count,bytes,gap,results})=>({id,at,count,bytes,gap,results}))});
+        });
+    }
+    function read(message,id,offset) {
+        return transact(false,({runs,events,done}) => {
+            const get = runs.get(id);
+            get.onsuccess = () => {
+                if (get.result?.message !== message) return done(null);
+                const page = events.getAll(IDBKeyRange.bound([id,offset],[id,Number.MAX_SAFE_INTEGER]),100);
+                page.onsuccess = () => done({rows:page.result,count:get.result.count,gap:get.result.gap,results:get.result.results});
+            };
+        });
+    }
+    function manage({limit,remove,clear}) {
+        return transact(true,({usage,runs,events,done}) => {
+            if (clear) {
+                runs.clear(); events.clear(); usage.bytes = 0;
+            } else if (typeof remove === 'string') {
+                const get = runs.get(remove);
+                get.onsuccess = () => {
+                    if (get.result) {
+                        events.delete(range(remove));
+                        runs.delete(remove);
+                        usage.bytes -= get.result.bytes;
+                        usage.paused = usage.bytes >= usage.limit * 1048576;
+                    }
+                    done(true);
+                };
+                return;
+            } else if (Number.isInteger(limit) && limit >= 1 && limit <= 4096) usage.limit = limit;
+            else throw Error('journal limit');
+            usage.paused = usage.bytes >= usage.limit * 1048576;
+            done(true);
+        });
+    }
+    return {append,list,read,manage};
+})();

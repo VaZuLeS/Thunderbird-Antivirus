@@ -6,6 +6,8 @@ Dieser Entwicklungsstand ergänzt die echte Thunderbird-Erweiterung. Die React-W
 
 Eingeben und Speichern eines Schlüssels starten keine Analyse. Ein Verbindungstest ist eine eigene, ausdrücklich bestätigte Aktion mit festen Testdaten. Nachrichten werden dafür nicht verwendet. Der Test kann Hostberechtigungen anfordern und prüft einen begrenzten Lesezugriff. „Anfrage akzeptiert“ bestätigt weder Uploadrechte noch verbleibendes Kontingent. Auch ein akzeptierter Zugriff auf eine nicht gefundene Ressource ist kein Malwareergebnis.
 
+Beim urlscan.io-Schlüsseltest bestätigt Thundy den Lesezugriff erst, wenn die Suche eine Ergebnisliste liefert und urlscan das Limit einem authentifizierten Konto zuordnet. Eine Antwort mit IP-basiertem Limit bleibt ohne Bestätigung. Nach dem Upgrade zeigt Thundy einen erfolgreichen urlscan-Lesezugriff an, sobald der neue Test ihn bestätigt. [urlscan API-Quoten](https://docs.urlscan.io/pages/api-rate-limits)
+
 Reguläre Analysen benötigen globale Einwilligung, Hostberechtigung, passenden Schlüssel und zulässige Datenschutzstufe. Automatische Nachrichtenscans benötigen zusätzlich Absenderfreigabe und beachten den manuellen Modus. Alle produktiven Anbieteranfragen und Schlüsseltests durchlaufen `ApiGateway`; die zentralen Anbieterregeln werden vor Versand und Wiederholungen erneut geprüft. Weiterleitungen werden abgewiesen, damit Authentifizierungsheader nicht an andere Ziele gelangen.
 
 | Anbieter | Reguläre Daten | Mindeststufe | Feste Daten des Verbindungstests |
@@ -17,6 +19,14 @@ Reguläre Analysen benötigen globale Einwilligung, Hostberechtigung, passenden 
 | urlscan.io | Vollständige URL und Berichtskennung | Maximum | Suche nach Domain example.com |
 
 „Strict“ ist somit nicht gleichbedeutend mit „keine Übermittlung“. URLs können Zugriffstoken und personenbezogene Daten enthalten. urlscan-Übermittlungen sind unlisted, nicht privat. Bereits übertragene Daten können durch einen lokalen Widerruf nicht zurückgerufen werden. Ohne Einwilligung bleiben die lokalen Prüfungen und vorhandene lokale Berichte nutzbar.
+
+## Vollständige Links automatisch prüfen
+
+Unter „Neue Links automatisch übermitteln“ lässt sich jeder der beiden Dienste getrennt aktivieren. Beide Schalter sind anfangs aus. Die Freigabe setzt externe Analyse, Stufe „Maximal“, API-Schlüssel und Hostberechtigung voraus. Sie gilt für automatische Prüfungen im gewählten Scanmodus und für manuell gestartete E-Mail-Prüfungen. Das Aktualisieren von Berichten allein sendet keine neuen Links.
+
+Die Dienste können übermittelte URLs aufrufen und speichern. Thundy nimmt erkennbare Anmelde-, Passwort- und Bestätigungslinks sowie lokale Adressen von der Automatik aus. Der Filter kann persönliche Kennungen übersehen. Eine abgebrochene Übermittlung ohne Bestätigung wird nicht automatisch wiederholt.
+
+Die Nachricht zeigt je Dienst die Zahl abgeschlossener Linkprüfungen. Aufklappen zeigt den Prüfstand und die Bewertung je Link. Ein einzelner Treffer bei unauffälligem Anbieterurteil zählt als Thundy-Warnung (+35). Bei einem bösartigen Anbieterurteil gilt für den Link einmalig +80. Der Gesamtscore ist auf 100 begrenzt.
 
 ## Darstellung für Büro- und Privatanwender
 

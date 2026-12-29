@@ -58,6 +58,23 @@ test('a later scan on a colliding storage key retains the first occurrence job m
  assert.equal(JSON.stringify(f.c.readOccurrenceMetadata(f.stored.fixture,'test-runtime',1).scanJobMeta),JSON.stringify(first));
  assert.equal(f.c.readOccurrenceMetadata(f.stored.fixture,'next-runtime',1).scanJobMeta,undefined);
 });
+test('a completed attachment lookup stores evidence with the observed time and message proof', async () => {
+ const f = runtime({apikey:'',urlscanApikey:'',virustotalApikey:'synthetic-vt'});
+ const hash = 'a'.repeat(64);
+ const observedAt = Date.parse('2026-11-01T10:00:00Z');
+ f.c.browser.messages.getRaw = async () => new File(['mail'],'message.eml');
+ f.c.browser.messages.listAttachments = async () => [{partName:'1.2',name:'sample.txt',size:4}];
+ f.c.get_sha256_hash = async () => hash;
+ f.c.attachmentMessageContentProof = async () => 'raw-v1:4:' + hash;
+ f.c.ThundyAnalysis = {cacheTime:()=>observedAt};
+ f.c.checkVirusTotal = async () => ({malicious:2,suspicious:0});
+ await f.s.request({messageId:1,contextToken:'context'},{tab:{id:7}});
+ await f.s.settled(1);
+ const attachment = f.stored.fixture.attachments[0];
+ assert.equal(attachment.hybrid_sha256,hash);
+ assert.equal(attachment.messageContentProof,'raw-v1:4:' + hash);
+ assert.equal(attachment.virustotalObservedAt,new Date(observedAt).toISOString());
+});
 for(const failure of ['read','hash','size'])test('scan coverage retains '+failure+' omissions beside successful links',async()=>{
  const f=runtime({scanMode:'manual',apikey:''});
  f.c.browser.messages.listAttachments=async()=>[{partName:'1.2',name:'private-name.bin',size:failure==='size'?26*1024*1024:12}];
@@ -88,7 +105,7 @@ test('full source archives preserve prior revisions while reports are refreshed'
  assert.equal(f.s.get(1).state,'completed');assert.equal(f.calls.length,1);
  assert.deepEqual(f.stored.fixture.analysisSourceSnapshots,snapshots);assert.equal(f.context.sourceSessionOnly,true);
 });
-test('opening or checking a message never submits new URLs',async()=>{
+test('opening or checking a message never submits new URLs without explicit per-service consent',async()=>{
  const f=runtime();f.stored.fixture.links=[];
  await f.s.display({id:7},f.message);await f.s.settled(1);
  assert.equal(f.calls.length,0);
@@ -200,7 +217,7 @@ test('a provider quota observation survives an adapter returning no result',asyn
 test('Hybrid polling keeps a partial malicious finding, finishes on terminal unknown and refreshes the same job',async()=>{
  const f=runtime({urlscanApikey:''});let clock=1000000,gets=0;
  f.c.Date=class extends Date{static now(){return clock;}};f.c.apiGateway.pause=async ms=>{clock+=ms;};
- f.c.apiGateway.fetchWithTimeout=async(url,options)=>{f.calls.push({url,method:options.method});return {status:200,json:async()=>options.method==='POST'?{id:'known-job',finished:false}:++gets===1?{id:'known-job',finished:false,verdict:'clean',scanners:[{status:'malicious'},{status:'in-progress'}]}:{id:'known-job',finished:true,verdict:'unknown'}};};
+ f.c.apiGateway.fetchWithTimeout=async(url,options)=>{f.calls.push({url,method:options.method});return {status:200,json:async()=>options.method==='POST'?{id:'known-job',finished:false}:++gets===1?{id:'known-job',finished:false,verdict:'unknown',scanners:[{status:'malicious'},{status:'in-progress'}]}:{id:'known-job',finished:true,verdict:'unknown'}};};
  await f.s.display({id:7},f.message);await f.s.settled(1);assert.equal(f.s.get(1).state,'completed');assert.equal(f.stored.fixture.links[0].assessment.verdict,'malicious');assert.equal(f.stored.fixture.links[0].assessment.completion,'complete');assert.equal(f.stored.fixture.links[0].report.verdict,'unknown');assert.equal(f.stored.fixture.links[0].hybrid_verdict.status,'MALICIOUS');
  const before=gets;f.events.length=0;await f.s.request({messageId:1,operation:'refresh'},{});await f.s.settled(1);assert.ok(gets>before);assert.ok(f.events.some(e=>e.phase==='cache'&&e.provider==='hybridanalysis'&&e.verdict==='malicious'));assert.equal(f.calls.filter(c=>c.method==='POST').length,0);assert.equal(f.stored.fixture.links[0].assessment.verdict,'malicious');
  const restarted=runtime({urlscanApikey:''});Object.assign(restarted.stored,structuredClone(f.stored));restarted.c.apiGateway.fetchWithTimeout=f.c.apiGateway.fetchWithTimeout;
@@ -358,4 +375,163 @@ test('standalone urlscan polling rejects a foreign UUID without losing the earli
  f.c.apiGateway.fetchWithTimeout=async()=>({status:200,json:async()=>++calls===1?{task:{uuid:'own-job'},finished:false,verdicts:{overall:{malicious:true}}}:{task:{uuid:'foreign-job'},finished:true,verdicts:{overall:{malicious:false}}}});
  const result=await f.c.pollUrlscanIoResult('own-job','synthetic-key');
  assert.equal(calls,2);assert.equal(result.errorCode,'resource_mismatch');assert.equal(result.status,'ERROR');assert.equal(result.assessment.verdict,'malicious');assert.equal(result.assessment.completion,'failed');assert.ok(!JSON.stringify(result).includes('foreign-job'));
+});
+
+test('pending urlscan polls close every attempt before the final verdict', async () => {
+    const f = urlscanRuntime(), events = [];
+    let calls = 0;
+    f.c.setTimeout = (fn,ms) => { f.c.apiGateway.pause(ms).then(fn); return 0; };
+    f.c.apiGateway.fetchWithTimeout = async (_,options) => {
+        const pending = ++calls === 1;
+        options.analysisContext.event({phase:'start'});
+        options.analysisContext.event({phase:'finish',state:pending?'incomplete':'checked'});
+        return {status:pending?404:200,json:async()=>({task:{uuid:'job'},finished:true,verdicts:{overall:{malicious:true}}})};
+    };
+    const result = await f.c.pollUrlscanIoResult('job','synthetic-key',{event:event=>events.push(event)});
+    assert.equal(result.status,'MALICIOUS');
+    assert.equal(events.filter(event=>event.phase==='finish').length,2);
+    assert.equal(events.filter(event=>event.phase==='wait').length,2);
+});
+
+function linkRuntime(settings={}) {
+ const f=runtime({submitUrlscan:true,submitHybrid:true,autoScanLinks:false,...settings});
+ const url=f.full.parts[0].body;
+ f.stored.fixture.links=[{url,state:'UNKNOWN'}];
+ const sent=[];
+ Object.assign(f.c,{Headers,activeProviderTransfers:new Set(),getAnalysisFull:async()=>f.full,
+  messageUrlInventory:full=>[full.parts[0].body],get_sha256_hash:async()=> 'a'.repeat(64),
+  transferEndpoints:{hybridanalysis:{link:'ha'},urlscan:{link:'us'}},
+  persistUrlscanLinkResult:async(message,target,result)=>{f.stored.fixture.links[0].urlscan=result;},
+  checkUrlscanIo:async(target,key,ctx,authorize)=>{
+   const body=JSON.stringify({url:target});
+   await authorize(body)('us',{body,headers:{'API-Key':key}});
+   sent.push('us');await ctx.submitted('receipt');return {uuid:'receipt'};
+  },
+  handleUrlScan:async(target,key,ctx,authorize)=>{
+   const body=new URLSearchParams({url:target});
+   await authorize(body)('ha',{body,headers:{'api-key':'synthetic-ha'}});
+   sent.push('ha');
+   const report={id:'accepted',finished:true,verdict:'clean'};
+   Object.assign(f.stored.fixture.links[0],{hybrid_quick_scan_id:'accepted',hybrid_submission_id:'accepted',hybrid_job_id:'accepted',hybrid_sha256:null,report});
+   return report;
+  }});
+ return {...f,sent};
+}
+test('automatic and manual scans submit independently once per authorized service',async()=>{
+ for(const manual of [true,false]){
+  const f=linkRuntime();
+  await f.s.start(f.message,{tabId:7,manual});await f.s.settled(1);
+  assert.deepEqual(f.sent.sort(),['ha','us']);
+  assert.equal(f.stored.fixture.links[0].urlscan.status,'CLEAN');
+  assert.equal(f.stored.fixture.links[0].state,'KNOWN');
+  await f.s.start(f.message,{tabId:7,manual:true});await f.s.settled(1);
+  assert.equal(f.sent.length,2);
+ }
+});
+test('automatic transfers respect consent, scope, refresh and sensitive exclusions',async()=>{
+ for(const settings of [{privacyTier:'balanced'},{externalAnalysisConsent:false},{scanMode:'approvedSenders'},{scanMode:'manual'}]){
+  const f=linkRuntime(settings);await f.s.start(f.message,{tabId:7});await f.s.settled(1);assert.deepEqual(f.sent,[]);
+ }
+ const f=linkRuntime({submitHybrid:false});
+ await f.s.start(f.message,{tabId:7,manual:true,refresh:true});await f.s.settled(1);assert.deepEqual(f.sent,[]);
+ await f.s.start(f.message,{tabId:7,manual:true});await f.s.settled(1);assert.deepEqual(f.sent,['us']);
+ for(const url of ['https://localhost/a','http://192.168.0.1/','https://user:pass@example.org/','https://example.org/%72eset','https://example.org/?access_token=x','https://example.org/#confirm','https://example.org/login'])assert.equal(f.s.sensitiveLink(url),true,url);
+ assert.equal(f.s.sensitiveLink('https://example.org/articles?id=25'),false);
+});
+
+test('provider adapters bind both POST receipts and final reports to the same message link',async()=>{
+ const f=linkRuntime(),target=f.full.parts[0].body;
+ const background=fs.readFileSync('background.js','utf8');
+ const block=(start,end)=>background.slice(background.indexOf(start),background.indexOf(end,background.indexOf(start)));
+ Object.assign(f.c,{apikey_hybridanalysis:f.settings.apikey,providerEnabled:()=>true,tierAtLeast:()=>true,
+  assertExternalAnalysisAllowed(){},requireHostPermission:async()=>{},messageReportOptions:()=>({}),
+  sameAnalysisUrl:(a,b)=>a===b,extractUrlscanBrandNames:()=>[],addReason(){},Logger:console,uiText:(key,text)=>text,
+  transferEndpoints:{hybridanalysis:{link:'https://hybrid-analysis.com/api/v2/quick-scan/url'},urlscan:{link:'https://urlscan.io/api/v1/scan/'}}});
+ vm.runInContext([fs.readFileSync('providers.js','utf8'),
+  block('function safeUrlscanReport','async function persistHybridLinkVerdict'),
+  block('function transferUnassigned','async function savePopupHybridReport')].join('\n'),f.c);
+ const posts=[];
+ f.c.apiGateway.fetchWithTimeout=async(address,options)=>{
+  if(options.method==='POST'){
+   await options.authorizeTransfer(address,options);
+   const ha=address.includes('hybrid-analysis');
+   posts.push(ha?options.body.get('url'):JSON.parse(options.body).url);
+   return {ok:true,status:200,json:async()=>ha?{id:'ha-1',finished:false}:{uuid:'us-1'}};
+  }
+  if(address.endsWith('/quick-scan/ha-1'))return {status:200,json:async()=>({finished:true,verdict:'clean',scanners:[{positives:1,total:70}]})};
+  assert.ok(address.endsWith('/result/us-1/'));
+  return {status:200,json:async()=>({task:{uuid:'us-1',url:target},verdicts:{overall:{malicious:true,score:99}}})};
+ };
+ await f.s.start(f.message,{tabId:7});await f.s.settled(1);
+ const item=f.stored.fixture.links[0];
+ assert.deepEqual(posts,[target,target]);
+ assert.equal(item.urlscan.uuid,'us-1');
+ assert.equal(item.hybrid_quick_scan_id,'ha-1');
+ assert.equal(item.assessment.verdict,'suspicious');
+ assert.equal(item.urlscan.status,'MALICIOUS');
+ assert.equal(f.s.get(1).state,'completed');
+});
+test('revocation at dispatch and ambiguous failures do not trigger automatic resends',async()=>{
+ for(const revoke of [true,false]){
+  const f=linkRuntime({submitHybrid:false});
+  let attempts=0;
+  f.c.checkUrlscanIo=async(url,key,ctx,authorize)=>{
+   const body=JSON.stringify({url});
+   if(revoke)f.settings.submitUrlscan=false;
+   await authorize(body)('us',{body,headers:{'API-Key':key}});
+   attempts++;throw Error('response lost');
+  };
+  for(let i=0;i<2;i++){await f.s.start(f.message,{tabId:7,manual:true});await f.s.settled(1);}
+  assert.equal(attempts,revoke?0:1);
+ }
+});
+
+test('a confirmed quota refusal leaves a later explicit scan possible',async()=>{
+ const f=linkRuntime({submitHybrid:false}),submit=f.c.checkUrlscanIo;
+ f.c.checkUrlscanIo=async(url,key,ctx,authorize)=>{
+  const body=JSON.stringify({url});
+  await authorize(body)('us',{body,headers:{'API-Key':key}});
+  return {status:'ERROR',httpStatus:429,errorCode:'rate_limited'};
+ };
+ await f.s.start(f.message,{tabId:7});await f.s.settled(1);
+ assert.equal(f.s.get(1).providers.urlscan.error,'rate_limited');
+ assert.equal(f.stored.fixture.links[0].autoAttempts.urlscan,undefined);
+ f.c.checkUrlscanIo=submit;
+ await f.s.start(f.message,{tabId:7,manual:true});await f.s.settled(1);
+ assert.deepEqual(f.sent,['us']);
+});
+test('a message with only a reset link does not cause a provider submission',async()=>{
+ const f=linkRuntime();
+ f.full.parts[0].body='https://example.invalid/password/reset?token=redacted';
+ f.stored.fixture.links[0].url=f.full.parts[0].body;
+ for(const manual of [false,true]){
+  await f.s.start(f.message,{tabId:7,manual});await f.s.settled(1);
+  assert.equal(f.s.get(1).providers.urlscan.checks[0].reason,'transfer_approval');
+  assert.equal(f.s.get(1).total,0);
+ }
+ assert.deepEqual(f.sent,[]);
+});
+test('a live-shaped Hybrid overview closes the URL receipt with a partial report, separate from hash checks',async()=>{
+ const f=linkRuntime({submitUrlscan:false});
+ const send=f.c.handleUrlScan;
+ f.c.handleUrlScan=async(...args)=>{
+  const data=await send(...args);
+  const sha='ab'.repeat(32);
+  Object.assign(f.stored.fixture.links[0],{hybrid_sha256:sha,state:'UPLOADED'});
+  return {...data,sha256:sha,finished:false};
+ };
+ const scopes=[];
+ f.c.apiGateway.fetchWithTimeout=async(url,options)=>{
+  scopes.push(options.analysisContext.scopeOverride);
+  return {status:200,json:async()=>({verdict:'no specific threat',multiscan_result:0,
+   scanners_v2:{clean_dns:{status:'no-result'},vipre:{status:'no-result'},metadefender:{status:'clean'}}})};
+ };
+ await f.s.start(f.message,{tabId:7});await f.s.settled(1);
+ const job=f.s.get(1);
+ assert.equal(job.state,'incomplete');
+ assert.equal(job.pending,false);
+ assert.equal(f.stored.fixture.links[0].state,'KNOWN');
+ assert.deepEqual(scopes,['report']);
+ assert.ok(f.events.some(e=>e.provider==='hybridanalysis' && e.scope==='url' && e.phase==='assessment' && e.state==='incomplete'));
+ assert.ok(!f.events.some(e=>e.scope==='hash'||e.scope==='file'));
 });

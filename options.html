@@ -24,59 +24,509 @@
           ></a
         >
         <nav aria-label="Settings" data-i18n-aria-label="ui_112">
-          <a href="#appearance"
+          <a href="#scanning"
             ><span class="nav-dot" aria-hidden="true"></span
-            ><span data-i18n="settingsAppearance">Appearance</span></a
+            ><span data-i18n="settingsScanning">Protection</span></a
           ><a href="#privacy"
             ><span class="nav-dot" aria-hidden="true"></span
             ><span data-i18n="settingsPrivacy">Privacy</span></a
-          ><a href="#scanning"
-            ><span class="nav-dot" aria-hidden="true"></span
-            ><span data-i18n="settingsScanning">Protection</span></a
           ><a href="#providers"
             ><span class="nav-dot" aria-hidden="true"></span
             ><span data-i18n="settingsProviders">Analysis providers</span></a
           ><a href="#senders"
             ><span class="nav-dot" aria-hidden="true"></span
             ><span data-i18n="settingsSenders">Sender rules</span></a
-          ><a href="#data"
+          ><a href="#administration" data-i18n="settingsAdministration">Administration</a>
+          <a href="#data"
             ><span class="nav-dot" aria-hidden="true"></span
             ><span data-i18n="settingsData">Data & tools</span></a
           >
+          <a href="#appearance" data-i18n="settingsAppearance">Appearance</a>
         </nav>
-        <p class="sidebar-note" data-i18n="settingsLocalNote">
-          Your preferences. Stored on this device.
-        </p>
       </aside>
       <main id="settings-content">
-        <header id="settings-top" class="settings-hero">
-          <p class="eyebrow" data-i18n="settingsEyebrow">MAKE IT YOURS</p>
+        <header id="settings-top" class="settings-heading">
           <h1 data-i18n="ui_116">Thundy AV settings</h1>
-          <p data-i18n="settingsSubtitle">
-            A calmer space for your email security. Choose your look and
-            fine-tune how you stay protected.
-          </p>
-          <span class="local-badge" data-i18n="settingsLocalBadge"
-            >Local by default</span
-          >
         </header>
         <section
+          id="scanning"
+          class="settings-section"
+          aria-labelledby="scanning-title"
+        >
+          <div class="section-heading">
+            <div>
+              <h2 id="scanning-title" data-i18n="settingsScanning">
+                Protection
+              </h2>
+            </div>
+          </div>
+          <div class="mb-3">
+            <input
+              type="checkbox"
+              id="timeOfClickProtection"
+              checked=""
+              aria-describedby="tocHelp"
+            />
+            <label for="timeOfClickProtection"
+              ><span data-i18n="ui_164"
+                >Check links before opening them</span
+              ></label
+            >
+            <small id="tocHelp"
+              ><span data-i18n="ui_165"
+                >Pauses navigation to show the result. Unchecked links and
+                errors are clearly identified. Full URL analysis requires the
+                Maximum tier.</span
+              ></small
+            >
+          </div>
+          <div class="mb-3">
+            <label for="scanMode" data-i18n="scanModeLabel">Automatic external scans</label>
+            <select id="scanMode" aria-describedby="scanModeHelp">
+              <option value="" data-i18n="scanModeKeep">Keep previous setting (choose a mode)</option>
+              <option value="allDisplayed" data-i18n="scanModeAll">All opened messages</option>
+              <option value="approvedSenders" data-i18n="scanModeSenders">Approved senders only</option>
+              <option value="manual" data-i18n="scanModeManual">Manual only</option>
+            </select>
+            <small id="scanModeHelp" data-i18n="scanModeHelp">Automatic checks can look up hashes, domains and public IP addresses, subject to consent and provider permissions. Automatic submission of full links requires separate consent per service. Files require individual confirmation. Only opened messages are checked.</small>
+            <input type="checkbox" id="alwaysManual" hidden />
+          </div>
+          <div class="mb-3">
+            <input
+              type="checkbox"
+              id="autoScanLinks"
+              aria-describedby="autoScanHelp"
+            />
+            <label for="autoScanLinks"
+              ><span data-i18n="ui_162"
+                >Refresh pending link reports automatically</span
+              ></label
+            >
+            <small id="autoScanHelp"
+              ><span data-i18n="ui_163"
+                >Refreshes existing link reports when the scan mode, permissions and privacy tier allow it.</span
+              ></small
+            >
+          </div>
+          <fieldset class="mb-3">
+            <legend data-i18n="autoUrlTitle">Send new links automatically</legend>
+            <p id="autoUrlHelp" data-i18n="autoUrlHelp"></p>
+            <label><input type="checkbox" id="submitUrlscan" aria-describedby="autoUrlHelp"> urlscan.io (unlisted)</label>
+            <label><input type="checkbox" id="submitHybrid" aria-describedby="autoUrlHelp"> Hybrid Analysis</label>
+          </fieldset>
+        </section>
+        <section
+          id="privacy"
+          class="settings-section"
+          aria-labelledby="privacy-title"
+        >
+          <div class="section-heading">
+            <div>
+              <h2 id="privacy-title" data-i18n="settingsPrivacy">Privacy</h2>
+            </div>
+          </div>
+          <p class="section-intro" data-i18n="localMode"></p>
+          <div class="mb-3 mt-3">
+            <input
+              type="checkbox"
+              id="externalAnalysisConsent"
+              aria-describedby="externalAnalysisConsentHelp"
+            />
+            <label for="externalAnalysisConsent"
+              ><strong
+                ><span data-i18n="ui_124"
+                  >Allow external analysis (send data to third-party
+                  providers)</span
+                ></strong
+              ></label
+            >
+            <small id="externalAnalysisConsentHelp"
+              ><span data-i18n="consentHelp"></span>
+              <a
+                href="privacy.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-i18n="ui_128"
+              ></a
+            ></small>
+          </div>
+          <div class="mb-3">
+            <label for="privacyTier"
+              ><span data-i18n="ui_144">Privacy tier:</span></label
+            >
+            <select id="privacyTier" aria-describedby="privacyTierHelp">
+              <option value="strict" data-i18n="ui_145">
+                Strict — hashes, domains and public IP addresses
+              </option>
+              <option value="balanced" data-i18n="ui_146">
+                Balanced — also allows individually approved attachment uploads
+              </option>
+              <option value="max" data-i18n="ui_147">
+                Maximum — also allows approved full links
+              </option>
+            </select>
+            <small id="privacyTierHelp"
+              ><span data-i18n="ui_148"
+                >This limit applies to all analysis providers when external analysis is enabled.
+                Files and detected sensitive links require individual approval.</span
+              ></small
+            >
+          </div>
+        </section>
+        <section
+          id="providers"
+          class="settings-section"
+          aria-labelledby="providers-title"
+        >
+          <div class="section-heading">
+            <div>
+              <h2 id="providers-title" data-i18n="settingsProviders">
+                Analysis providers
+              </h2>
+            </div>
+          </div>
+          <p class="section-intro" data-i18n="ui_115"></p>
+          <p id="providerConsentNotice" hidden>
+            <span data-i18n="providerConsentNotice">Email analysis requires separate consent. You can test a connection with fixed test data.</span>
+            <a href="#privacy" data-i18n="scanGrantConsent">Grant consent</a>
+          </p>
+          <p class="provider-switch-help" data-i18n="providerSwitchHelp"></p>
+          <div class="provider-fields">
+            <fieldset class="provider-card" id="provider-hybridanalysis" tabindex="-1">
+              <legend>Hybrid Analysis</legend>
+              <label class="provider-toggle">
+                <input type="checkbox" data-provider-enabled="hybridanalysis" checked aria-describedby="apiKeyInstructions" />
+                <span data-i18n="providerUse">Use this provider</span>
+              </label>
+              <label for="apikey" data-i18n="providerApiKeyLabel">API key</label>
+              <div class="api-key-input-row">
+                <input type="password" id="apikey" aria-describedby="apiKeyInstructions testHybridKeyStatus"
+                  maxlength="255" autocomplete="off" spellcheck="false" />
+                <button type="button" id="testHybridKey" class="btn-secondary test-key-btn"
+                  aria-describedby="testHybridKeyStatus" data-i18n="testApiKeyButton">Test connection</button>
+              </div>
+              <span id="testHybridKeyStatus" class="key-test-status" role="status" aria-live="polite"></span>
+              <small id="apiKeyInstructions" data-i18n="providerHybridStrength"></small>
+              <small data-i18n="providerHybridSetup"></small>
+              <div class="provider-links">
+                  <a href="https://hybrid-analysis.com/knowledge-base/issuing-self-signed-api-key" target="_blank" rel="noopener noreferrer"><span class="provider-link-context">Hybrid Analysis: </span><span data-i18n="providerKeyLink">API key setup</span></a>
+                  <a href="https://hybrid-analysis.com/docs/api/v2" target="_blank" rel="noopener noreferrer"><span class="provider-link-context">Hybrid Analysis: </span><span data-i18n="providerDocsLink">API documentation</span></a>
+                </div>
+            </fieldset>
+            <fieldset class="provider-card" id="provider-urlhaus" tabindex="-1">
+              <legend>URLhaus</legend>
+              <label class="provider-toggle">
+                <input type="checkbox" data-provider-enabled="urlhaus" checked aria-describedby="urlhausHelp" />
+                <span data-i18n="providerUse">Use this provider</span>
+              </label>
+              <label for="urlhausApikey" data-i18n="providerApiKeyLabel">API key</label>
+              <div class="api-key-input-row">
+                <input type="password" id="urlhausApikey" aria-describedby="urlhausHelp testUrlhausKeyStatus"
+                  maxlength="255" autocomplete="off" spellcheck="false" />
+                <button type="button" id="testUrlhausKey" class="btn-secondary test-key-btn"
+                  aria-describedby="testUrlhausKeyStatus" data-i18n="testApiKeyButton">Test connection</button>
+              </div>
+              <span id="testUrlhausKeyStatus" class="key-test-status" role="status" aria-live="polite"></span>
+              <small id="urlhausHelp" data-i18n="providerUrlhausStrength"></small>
+              <small data-i18n="providerUrlhausSetup"></small>
+              <div class="provider-links">
+                  <a href="https://auth.abuse.ch/" target="_blank" rel="noopener noreferrer"><span class="provider-link-context">URLhaus: </span><span data-i18n="providerKeyLink">API key setup</span></a>
+                  <a href="https://urlhaus.abuse.ch/api/" target="_blank" rel="noopener noreferrer"><span class="provider-link-context">URLhaus: </span><span data-i18n="providerDocsLink">API documentation</span></a>
+                </div>
+            </fieldset>
+            <fieldset class="provider-card" id="provider-urlscan" tabindex="-1">
+              <legend>urlscan.io</legend>
+              <label class="provider-toggle">
+                <input type="checkbox" data-provider-enabled="urlscan" checked aria-describedby="urlscanHelp" />
+                <span data-i18n="providerUse">Use this provider</span>
+              </label>
+              <label for="urlscanApikey" data-i18n="providerApiKeyLabel">API key</label>
+              <div class="api-key-input-row">
+                <input type="password" id="urlscanApikey" aria-describedby="urlscanHelp testUrlscanKeyStatus"
+                  maxlength="255" autocomplete="off" spellcheck="false" />
+                <button type="button" id="testUrlscanKey" class="btn-secondary test-key-btn"
+                  aria-describedby="testUrlscanKeyStatus" data-i18n="testApiKeyButton">Test connection</button>
+              </div>
+              <span id="testUrlscanKeyStatus" class="key-test-status" role="status" aria-live="polite"></span>
+              <small id="urlscanHelp" data-i18n="providerUrlscanStrength"></small>
+              <small data-i18n="providerUrlscanSetup"></small>
+              <div class="provider-links">
+                  <a href="https://urlscan.io/user/" target="_blank" rel="noopener noreferrer"><span class="provider-link-context">urlscan.io: </span><span data-i18n="providerKeyLink">API key setup</span></a>
+                  <a href="https://docs.urlscan.io/guides/quickstart" target="_blank" rel="noopener noreferrer"><span class="provider-link-context">urlscan.io: </span><span data-i18n="providerDocsLink">API documentation</span></a>
+                </div>
+              <small data-i18n="urlscanVisibility"></small>
+            </fieldset>
+            <fieldset class="provider-card" id="provider-virustotal" tabindex="-1">
+              <legend>VirusTotal</legend>
+              <label class="provider-toggle">
+                <input type="checkbox" data-provider-enabled="virustotal" checked aria-describedby="virustotalHelp" />
+                <span data-i18n="providerVirusUse">Use VirusTotal for file checks</span>
+              </label>
+              <label for="virustotalApikey" data-i18n="providerApiKeyLabel">API key</label>
+              <div class="api-key-input-row">
+                <input type="password" id="virustotalApikey" aria-describedby="virustotalHelp testVirustotalKeyStatus"
+                  maxlength="255" autocomplete="off" spellcheck="false" />
+                <button type="button" id="testVirustotalKey" class="btn-secondary test-key-btn"
+                  aria-describedby="testVirustotalKeyStatus" data-i18n="testApiKeyButton">Test connection</button>
+              </div>
+              <span id="testVirustotalKeyStatus" class="key-test-status" role="status" aria-live="polite"></span>
+              <small id="virustotalHelp" data-i18n="providerVirusTotalStrength"></small>
+              <small data-i18n="providerVirusTotalSetup"></small>
+              <div class="provider-links">
+                  <a href="https://www.virustotal.com/gui/my-apikey" target="_blank" rel="noopener noreferrer"><span class="provider-link-context">VirusTotal: </span><span data-i18n="providerKeyLink">API key setup</span></a>
+                  <a href="https://docs.virustotal.com/reference/authentication" target="_blank" rel="noopener noreferrer"><span class="provider-link-context">VirusTotal: </span><span data-i18n="providerDocsLink">API documentation</span></a>
+                </div>
+            </fieldset>
+          </div>
+          <fieldset class="provider-card" id="provider-ip" tabindex="-1">
+            <legend data-i18n="providerIpTitle">IP reputation</legend>
+            <label class="provider-toggle">
+              <input type="checkbox" id="ipReputationEnabled" checked aria-describedby="ipReputationHelp" />
+              <span data-i18n="providerIpUse">Check IP reputation</span>
+            </label>
+            <label for="ipReputationProvider" data-i18n="providerIpChoose">IP reputation provider</label>
+            <select id="ipReputationProvider" aria-describedby="ipReputationHelp">
+              <option value="none" data-i18n="ui_150">Disabled</option>
+              <option value="virustotal" data-i18n="ui_151">VirusTotal (requires a VirusTotal API key)</option>
+              <option value="abuseipdb" data-i18n="ui_152">AbuseIPDB (requires an AbuseIPDB API key)</option>
+            </select>
+            <div id="ipReputationCredential" hidden>
+              <label for="ipReputationApiKey" id="ipReputationKeyLabel" data-i18n="ui_153">IP reputation API key:</label>
+              <div class="api-key-input-row">
+                <input type="password" id="ipReputationApiKey" aria-describedby="ipReputationHelp testIpReputationKeyStatus"
+                  maxlength="255" autocomplete="off" spellcheck="false" />
+                <button type="button" id="testIpReputationKey" class="btn-secondary test-key-btn"
+                  aria-describedby="testIpReputationKeyStatus" data-i18n="testApiKeyButton">Test connection</button>
+              </div>
+              <span id="testIpReputationKeyStatus" class="key-test-status" role="status" aria-live="polite"></span>
+            </div>
+            <small id="ipReputationHelp" data-i18n="ui_154"></small>
+            <small data-i18n="providerIpKeyNotice"></small>
+            <details class="provider-guide">
+              <summary data-i18n="providerIpGuide">Choose and set up an IP reputation provider</summary>
+              <div class="ip-provider-guides">
+                <div>
+                  <strong>VirusTotal</strong>
+                  <small data-i18n="providerVirusIpStrength"></small>
+                  <small data-i18n="providerVirusTotalSetup"></small>
+                  <div class="provider-links">
+                    <a href="https://www.virustotal.com/gui/my-apikey" target="_blank" rel="noopener noreferrer"><span class="provider-link-context">VirusTotal: </span><span data-i18n="providerKeyLink">API key setup</span></a>
+                    <a href="https://docs.virustotal.com/reference/authentication" target="_blank" rel="noopener noreferrer"><span class="provider-link-context">VirusTotal: </span><span data-i18n="providerDocsLink">API documentation</span></a>
+                  </div>
+                </div>
+                <div>
+                  <strong>AbuseIPDB</strong>
+                  <small data-i18n="providerAbuseStrength"></small>
+                  <small data-i18n="providerAbuseSetup"></small>
+                  <div class="provider-links">
+                    <a href="https://www.abuseipdb.com/account" target="_blank" rel="noopener noreferrer"><span class="provider-link-context">AbuseIPDB: </span><span data-i18n="providerKeyLink">API key setup</span></a>
+                    <a href="https://docs.abuseipdb.com/" target="_blank" rel="noopener noreferrer"><span class="provider-link-context">AbuseIPDB: </span><span data-i18n="providerDocsLink">API documentation</span></a>
+                  </div>
+                </div>
+              </div>
+            </details>
+          </fieldset>
+        </section>
+        <section
+          id="senders"
+          class="settings-section"
+          aria-labelledby="senders-title"
+        >
+          <div class="section-heading">
+            <div>
+              <h2 id="senders-title" data-i18n="settingsSenders">
+                Sender rules
+              </h2>
+            </div>
+          </div>
+          <div class="sender-fields">
+            <div class="mb-3">
+              <label
+                for="scanningEnabledSenders"
+                data-i18n="senderAuthorizationsLabel"
+              ></label>
+              <textarea
+                id="scanningEnabledSenders"
+                rows="4"
+                aria-describedby="senderAuthorizationsHelp"
+                spellcheck="false"
+              ></textarea>
+              <small
+                id="senderAuthorizationsHelp"
+                data-i18n="senderAuthorizationsHelp"
+              ></small>
+            </div>
+            <div class="mb-3">
+              <label for="trustedAuthServers" data-i18n="trustedAuthLabel"
+                >Trusted authentication servers (comma-separated)</label
+              >
+              <input
+                id="trustedAuthServers"
+                type="text"
+                spellcheck="false"
+                autocomplete="off"
+                maxlength="1024"
+                aria-describedby="trustedAuthHelp"
+              />
+              <small id="trustedAuthHelp" data-i18n="trustedAuthHelp"
+                >Only list recipient mail servers you administer or explicitly
+                trust. Unconfigured header reports remain unverified.</small
+              >
+            </div>
+            <div class="mb-3">
+              <label for="customWhitelist"
+                ><span data-i18n="ui_155"
+                  >Allowlist (comma-separated domains or email addresses):</span
+                ></label
+              >
+              <textarea
+                id="customWhitelist"
+                rows="3"
+                style="width: 100%"
+                placeholder="e.g. example.com, test@example.com"
+                aria-describedby="whitelistHelp"
+                spellcheck="false"
+                data-i18n-placeholder="ui_156"
+              ></textarea>
+              <small id="whitelistHelp"
+                ><span data-i18n="ui_157"
+                  >Trusted sender entries suppress local sender warnings. They
+                  do not authorize external scans.</span
+                ></small
+              >
+            </div>
+            <div class="mb-3">
+              <label for="customBlacklist"
+                ><span data-i18n="ui_158"
+                  >Blocklist (comma-separated domains or email addresses):</span
+                ></label
+              >
+              <textarea
+                id="customBlacklist"
+                rows="3"
+                style="width: 100%"
+                placeholder="e.g. example.com, test@example.com"
+                aria-describedby="blacklistHelp"
+                spellcheck="false"
+                data-i18n-placeholder="ui_156"
+              ></textarea>
+              <small id="blacklistHelp"
+                ><span data-i18n="ui_159"
+                  >Enter blocked domains or email addresses.</span
+                ></small
+              >
+            </div>
+          </div>
+        </section>
+        <section
+          id="data"
+          class="settings-section"
+          aria-labelledby="data-title"
+        >
+          <div class="section-heading">
+            <div>
+              <h2 id="data-title" data-i18n="settingsData">Data & tools</h2>
+            </div>
+          </div>
+          <div class="settings-resources">
+            <article>
+              <h3 data-i18n="ui_167">Data management</h3>
+              <p data-i18n="ui_168">
+                Clear locally stored results and reputation caches.
+              </p>
+              <button
+                id="clearCache"
+                class="btn-secondary"
+                aria-describedby="clearCacheStatus"
+                data-i18n="ui_085"
+              >
+                Clear cache</button
+              ><span
+                id="clearCacheStatus"
+                role="status"
+                aria-live="polite"
+                style="display: none"
+              ></span>
+            </article>
+            <article id="journalSettings">
+              <h3 data-i18n="diagRuns">Analysis runs</h3>
+              <label><span data-i18n="journalLimit">Archive limit</span> (MiB)
+                <input type="number" id="journalLimit" min="1" max="4096" step="1" required />
+              </label>
+              <button type="button" id="journalSave" data-i18n="ui_075">Save</button>
+              <button type="button" id="journalRefresh" data-i18n="auditRefresh">Refresh</button>
+              <label><span data-i18n="diagRuns">Analysis runs</span>
+                <select id="journalRuns" style="max-width:100%"></select>
+              </label>
+              <button type="button" id="journalDelete" data-i18n="journalDelete">Delete run</button>
+              <p role="status" id="journalStatus"></p>
+            </article>
+            <article id="localProfile">
+              <h3 data-i18n="localProfileTitle">Local profiles</h3>
+              <p data-i18n="localProfileHelp"></p>
+              <button type="button" id="localProfileExport" aria-describedby="localProfileStatus" data-i18n="localProfileExport">Export appearance</button>
+              <button type="button" id="localProtectionProfileExport" aria-describedby="localProfileStatus" data-i18n="localProtectionProfileExport">Export protection settings</button>
+              <label for="localProfileFile" data-i18n="localProfileFile">Choose profile file</label>
+              <input type="file" id="localProfileFile" accept=".json,application/json">
+              <label for="localProfileInput" data-i18n="localProfileInput">Profile JSON</label>
+              <textarea id="localProfileInput" rows="5" maxlength="8192" spellcheck="false"></textarea>
+              <button type="button" id="localProfilePreview" aria-describedby="localProfileStatus" data-i18n="localProfilePreview">Preview changes</button>
+              <pre id="localProfileDiff" tabindex="0" hidden></pre>
+              <button type="button" id="localProfileApply" aria-describedby="localProfileStatus" data-i18n="localProfileApply" disabled>Apply displayed changes</button>
+              <button type="button" id="localProfileDiscard" aria-describedby="localProfileStatus" data-i18n="localProfileDiscard">Discard</button>
+              <p id="localProfileStatus" role="status" aria-live="polite"></p>
+            </article>
+            <article id="supportReport">
+              <h3 data-i18n="supportTitle">Local support report</h3>
+              <p data-i18n="supportHelp"></p>
+              <label><input type="checkbox" id="supportConfiguration"><span data-i18n="supportConfiguration"></span></label>
+              <button type="button" id="supportPreview" aria-describedby="supportStatus" data-i18n="supportPreview">Preview report</button>
+              <pre id="supportContent" tabindex="0" hidden></pre>
+              <button type="button" id="supportSave" aria-describedby="supportStatus" data-i18n="supportSave" disabled>Save report locally</button>
+              <p id="supportStatus" role="status" aria-live="polite"></p>
+            </article>
+            <article>
+              <h3 data-i18n="auditTitle">Link decision log</h3>
+              <p data-i18n="auditScope"></p>
+              <a
+                class="settings-text-link"
+                href="audit.html"
+                data-i18n="auditOpen"
+                >Review link log</a
+              >
+            </article>
+            <article>
+              <h3 data-i18n="profilesTitle">Optional enterprise profiles</h3>
+              <p data-i18n="profilesIntro"></p>
+              <a
+                class="settings-text-link"
+                href="enterprise_setup.html"
+                data-i18n="profilesOpen"
+                >Choose enterprise profiles</a
+              >
+            </article>
+            <article>
+              <h3 data-i18n="wizardReopen">Open setup wizard</h3>
+              <p data-i18n="settingsWizardHelp">
+                Revisit the guided setup at any time.
+              </p>
+              <a
+                class="settings-text-link"
+                href="onboarding.html"
+                target="_blank"
+                rel="noopener"
+                data-i18n="wizardReopen"
+                >Open setup wizard</a
+              >
+            </article>
+          </div>
+        </section>
+        <details
           id="appearance"
           class="settings-section"
           aria-labelledby="appearance-title"
         >
-          <div class="section-heading">
-            <span class="section-number" aria-hidden="true">01</span>
-            <div>
-              <h2 id="appearance-title" data-i18n="settingsAppearance">
-                Appearance
-              </h2>
-            </div>
-          </div>
-          <p class="section-intro" data-i18n="themeIntro">
-            Make Thundy AV feel like yours. Appearance changes are saved
-            immediately across the add-on.
-          </p>
+          <summary id="appearance-title" data-i18n="settingsAppearance">Appearance</summary>
           <div class="mb-3">
             <label for="addonLanguage" data-i18n="addonLanguage">Add-on language</label>
             <select id="addonLanguage" aria-describedby="addonLanguageStatus" disabled>
@@ -173,463 +623,7 @@
             role="status"
             aria-live="polite"
           ></p>
-        </section>
-        <section
-          id="privacy"
-          class="settings-section"
-          aria-labelledby="privacy-title"
-        >
-          <div class="section-heading">
-            <span class="section-number" aria-hidden="true">02</span>
-            <div>
-              <h2 id="privacy-title" data-i18n="settingsPrivacy">Privacy</h2>
-            </div>
-          </div>
-          <p class="section-intro" data-i18n="localMode"></p>
-          <div class="mb-3 mt-3">
-            <input
-              type="checkbox"
-              id="externalAnalysisConsent"
-              aria-describedby="externalAnalysisConsentHelp"
-            />
-            <label for="externalAnalysisConsent"
-              ><strong
-                ><span data-i18n="ui_124"
-                  >Allow external analysis (send data to third-party
-                  providers)</span
-                ></strong
-              ></label
-            >
-            <small id="externalAnalysisConsentHelp"
-              ><span data-i18n="consentHelp"></span>
-              <a
-                href="privacy.html"
-                target="_blank"
-                rel="noopener noreferrer"
-                data-i18n="ui_128"
-              ></a
-            ></small>
-          </div>
-          <div class="mb-3">
-            <label for="privacyTier"
-              ><span data-i18n="ui_144">Privacy tier:</span></label
-            >
-            <select id="privacyTier" aria-describedby="privacyTierHelp">
-              <option value="strict" data-i18n="ui_145">
-                Strict (default: hashes and domains only, no uploads)
-              </option>
-              <option value="balanced" data-i18n="ui_146">
-                Balanced (upload unknown files, no complete URLs)
-              </option>
-              <option value="max" data-i18n="ui_147">
-                Maximum analysis (upload unknown files and complete URLs)
-              </option>
-            </select>
-            <small id="privacyTierHelp"
-              ><span data-i18n="ui_148"
-                >Limits the data sent to analysis providers. Applies only when
-                external analysis is enabled.</span
-              ></small
-            >
-          </div>
-        </section>
-        <section
-          id="scanning"
-          class="settings-section"
-          aria-labelledby="scanning-title"
-        >
-          <div class="section-heading">
-            <span class="section-number" aria-hidden="true">03</span>
-            <div>
-              <h2 id="scanning-title" data-i18n="settingsScanning">
-                Protection
-              </h2>
-            </div>
-          </div>
-          <div class="mb-3">
-            <input
-              type="checkbox"
-              id="timeOfClickProtection"
-              checked=""
-              aria-describedby="tocHelp"
-            />
-            <label for="timeOfClickProtection"
-              ><span data-i18n="ui_164"
-                >Check links before opening them</span
-              ></label
-            >
-            <small id="tocHelp"
-              ><span data-i18n="ui_165"
-                >Pauses navigation to show the result. Unchecked links and
-                errors are clearly identified. Full URL analysis requires the
-                Maximum tier.</span
-              ></small
-            >
-          </div>
-          <div class="mb-3">
-            <label for="scanMode" data-i18n="scanModeLabel">Automatic external scans</label>
-            <select id="scanMode" aria-describedby="scanModeHelp">
-              <option value="" data-i18n="scanModeKeep">Keep previous setting (choose a mode)</option>
-              <option value="allDisplayed" data-i18n="scanModeAll">All opened messages</option>
-              <option value="approvedSenders" data-i18n="scanModeSenders">Approved senders only</option>
-              <option value="manual" data-i18n="scanModeManual">Manual only</option>
-            </select>
-            <small id="scanModeHelp" data-i18n="scanModeHelp">Automatic checks can look up hashes, domains and public IP addresses, subject to consent and provider permissions. Sending a full link or file requires individual confirmation. Only opened messages are checked.</small>
-            <input type="checkbox" id="alwaysManual" hidden />
-          </div>
-          <div class="mb-3">
-            <input
-              type="checkbox"
-              id="autoScanLinks"
-              aria-describedby="autoScanHelp"
-            />
-            <label for="autoScanLinks"
-              ><span data-i18n="ui_162"
-                >Automatically check link domains and retrieve reports for existing scans</span
-              ></label
-            >
-            <small id="autoScanHelp"
-              ><span data-i18n="ui_163"
-                >Link checks require consent, a scan authorization and the
-                appropriate privacy tier.</span
-              ></small
-            >
-          </div>
-        </section>
-        <section
-          id="providers"
-          class="settings-section"
-          aria-labelledby="providers-title"
-        >
-          <div class="section-heading">
-            <span class="section-number" aria-hidden="true">04</span>
-            <div>
-              <h2 id="providers-title" data-i18n="settingsProviders">
-                Analysis providers
-              </h2>
-            </div>
-          </div>
-          <p class="section-intro" data-i18n="ui_115"></p>
-          <p class="provider-switch-help" data-i18n="providerSwitchHelp"></p>
-          <div class="provider-fields">
-            <fieldset class="provider-card">
-              <legend>Hybrid Analysis</legend>
-              <label class="provider-toggle">
-                <input type="checkbox" data-provider-enabled="hybridanalysis" checked aria-describedby="apiKeyInstructions" />
-                <span data-i18n="providerUse">Use this provider</span>
-              </label>
-              <label for="apikey" data-i18n="providerApiKeyLabel">API key</label>
-              <div class="api-key-input-row">
-                <input type="password" id="apikey" aria-describedby="apiKeyInstructions testHybridKeyStatus"
-                  maxlength="255" autocomplete="off" spellcheck="false" />
-                <button type="button" id="testHybridKey" class="btn-secondary test-key-btn"
-                  aria-describedby="testHybridKeyStatus" data-i18n="testApiKeyButton">Test connection</button>
-              </div>
-              <span id="testHybridKeyStatus" class="key-test-status" role="status" aria-live="polite"></span>
-              <small id="apiKeyInstructions" data-i18n="providerHybridStrength"></small>
-              <small data-i18n="providerHybridSetup"></small>
-              <div class="provider-links">
-                  <a href="https://hybrid-analysis.com/knowledge-base/issuing-self-signed-api-key" target="_blank" rel="noopener noreferrer"><span class="provider-link-context">Hybrid Analysis: </span><span data-i18n="providerKeyLink">API key setup</span></a>
-                  <a href="https://hybrid-analysis.com/docs/api/v2" target="_blank" rel="noopener noreferrer"><span class="provider-link-context">Hybrid Analysis: </span><span data-i18n="providerDocsLink">API documentation</span></a>
-                </div>
-            </fieldset>
-            <fieldset class="provider-card">
-              <legend>URLhaus</legend>
-              <label class="provider-toggle">
-                <input type="checkbox" data-provider-enabled="urlhaus" checked aria-describedby="urlhausHelp" />
-                <span data-i18n="providerUse">Use this provider</span>
-              </label>
-              <label for="urlhausApikey" data-i18n="providerApiKeyLabel">API key</label>
-              <div class="api-key-input-row">
-                <input type="password" id="urlhausApikey" aria-describedby="urlhausHelp testUrlhausKeyStatus"
-                  maxlength="255" autocomplete="off" spellcheck="false" />
-                <button type="button" id="testUrlhausKey" class="btn-secondary test-key-btn"
-                  aria-describedby="testUrlhausKeyStatus" data-i18n="testApiKeyButton">Test connection</button>
-              </div>
-              <span id="testUrlhausKeyStatus" class="key-test-status" role="status" aria-live="polite"></span>
-              <small id="urlhausHelp" data-i18n="providerUrlhausStrength"></small>
-              <small data-i18n="providerUrlhausSetup"></small>
-              <div class="provider-links">
-                  <a href="https://auth.abuse.ch/" target="_blank" rel="noopener noreferrer"><span class="provider-link-context">URLhaus: </span><span data-i18n="providerKeyLink">API key setup</span></a>
-                  <a href="https://urlhaus.abuse.ch/api/" target="_blank" rel="noopener noreferrer"><span class="provider-link-context">URLhaus: </span><span data-i18n="providerDocsLink">API documentation</span></a>
-                </div>
-            </fieldset>
-            <fieldset class="provider-card">
-              <legend>urlscan.io</legend>
-              <label class="provider-toggle">
-                <input type="checkbox" data-provider-enabled="urlscan" checked aria-describedby="urlscanHelp" />
-                <span data-i18n="providerUse">Use this provider</span>
-              </label>
-              <label for="urlscanApikey" data-i18n="providerApiKeyLabel">API key</label>
-              <div class="api-key-input-row">
-                <input type="password" id="urlscanApikey" aria-describedby="urlscanHelp testUrlscanKeyStatus"
-                  maxlength="255" autocomplete="off" spellcheck="false" />
-                <button type="button" id="testUrlscanKey" class="btn-secondary test-key-btn"
-                  aria-describedby="testUrlscanKeyStatus" data-i18n="testApiKeyButton">Test connection</button>
-              </div>
-              <span id="testUrlscanKeyStatus" class="key-test-status" role="status" aria-live="polite"></span>
-              <small id="urlscanHelp" data-i18n="providerUrlscanStrength"></small>
-              <small data-i18n="providerUrlscanSetup"></small>
-              <div class="provider-links">
-                  <a href="https://urlscan.io/user/" target="_blank" rel="noopener noreferrer"><span class="provider-link-context">urlscan.io: </span><span data-i18n="providerKeyLink">API key setup</span></a>
-                  <a href="https://docs.urlscan.io/guides/quickstart" target="_blank" rel="noopener noreferrer"><span class="provider-link-context">urlscan.io: </span><span data-i18n="providerDocsLink">API documentation</span></a>
-                </div>
-              <small data-i18n="urlscanVisibility"></small>
-            </fieldset>
-            <fieldset class="provider-card">
-              <legend>VirusTotal</legend>
-              <label class="provider-toggle">
-                <input type="checkbox" data-provider-enabled="virustotal" checked aria-describedby="virustotalHelp" />
-                <span data-i18n="providerVirusUse">Use VirusTotal for file checks</span>
-              </label>
-              <label for="virustotalApikey" data-i18n="providerApiKeyLabel">API key</label>
-              <div class="api-key-input-row">
-                <input type="password" id="virustotalApikey" aria-describedby="virustotalHelp testVirustotalKeyStatus"
-                  maxlength="255" autocomplete="off" spellcheck="false" />
-                <button type="button" id="testVirustotalKey" class="btn-secondary test-key-btn"
-                  aria-describedby="testVirustotalKeyStatus" data-i18n="testApiKeyButton">Test connection</button>
-              </div>
-              <span id="testVirustotalKeyStatus" class="key-test-status" role="status" aria-live="polite"></span>
-              <small id="virustotalHelp" data-i18n="providerVirusTotalStrength"></small>
-              <small data-i18n="providerVirusTotalSetup"></small>
-              <div class="provider-links">
-                  <a href="https://www.virustotal.com/gui/my-apikey" target="_blank" rel="noopener noreferrer"><span class="provider-link-context">VirusTotal: </span><span data-i18n="providerKeyLink">API key setup</span></a>
-                  <a href="https://docs.virustotal.com/reference/authentication" target="_blank" rel="noopener noreferrer"><span class="provider-link-context">VirusTotal: </span><span data-i18n="providerDocsLink">API documentation</span></a>
-                </div>
-            </fieldset>
-          </div>
-          <fieldset class="provider-card">
-            <legend data-i18n="providerIpTitle">IP reputation</legend>
-            <label class="provider-toggle">
-              <input type="checkbox" id="ipReputationEnabled" checked aria-describedby="ipReputationHelp" />
-              <span data-i18n="providerIpUse">Check IP reputation</span>
-            </label>
-            <label for="ipReputationProvider" data-i18n="providerIpChoose">IP reputation provider</label>
-            <select id="ipReputationProvider" aria-describedby="ipReputationHelp">
-              <option value="none" data-i18n="ui_150">Disabled</option>
-              <option value="virustotal" data-i18n="ui_151">VirusTotal (requires a VirusTotal API key)</option>
-              <option value="abuseipdb" data-i18n="ui_152">AbuseIPDB (requires an AbuseIPDB API key)</option>
-            </select>
-            <div id="ipReputationCredential" hidden>
-              <label for="ipReputationApiKey" id="ipReputationKeyLabel" data-i18n="ui_153">IP reputation API key:</label>
-              <div class="api-key-input-row">
-                <input type="password" id="ipReputationApiKey" aria-describedby="ipReputationHelp testIpReputationKeyStatus"
-                  maxlength="255" autocomplete="off" spellcheck="false" />
-                <button type="button" id="testIpReputationKey" class="btn-secondary test-key-btn"
-                  aria-describedby="testIpReputationKeyStatus" data-i18n="testApiKeyButton">Test connection</button>
-              </div>
-              <span id="testIpReputationKeyStatus" class="key-test-status" role="status" aria-live="polite"></span>
-            </div>
-            <small id="ipReputationHelp" data-i18n="ui_154"></small>
-            <small data-i18n="providerIpKeyNotice"></small>
-            <details class="provider-guide">
-              <summary data-i18n="providerIpGuide">Choose and set up an IP reputation provider</summary>
-              <div class="ip-provider-guides">
-                <div>
-                  <strong>VirusTotal</strong>
-                  <small data-i18n="providerVirusIpStrength"></small>
-                  <small data-i18n="providerVirusTotalSetup"></small>
-                  <div class="provider-links">
-                    <a href="https://www.virustotal.com/gui/my-apikey" target="_blank" rel="noopener noreferrer"><span class="provider-link-context">VirusTotal: </span><span data-i18n="providerKeyLink">API key setup</span></a>
-                    <a href="https://docs.virustotal.com/reference/authentication" target="_blank" rel="noopener noreferrer"><span class="provider-link-context">VirusTotal: </span><span data-i18n="providerDocsLink">API documentation</span></a>
-                  </div>
-                </div>
-                <div>
-                  <strong>AbuseIPDB</strong>
-                  <small data-i18n="providerAbuseStrength"></small>
-                  <small data-i18n="providerAbuseSetup"></small>
-                  <div class="provider-links">
-                    <a href="https://www.abuseipdb.com/account" target="_blank" rel="noopener noreferrer"><span class="provider-link-context">AbuseIPDB: </span><span data-i18n="providerKeyLink">API key setup</span></a>
-                    <a href="https://docs.abuseipdb.com/" target="_blank" rel="noopener noreferrer"><span class="provider-link-context">AbuseIPDB: </span><span data-i18n="providerDocsLink">API documentation</span></a>
-                  </div>
-                </div>
-              </div>
-            </details>
-          </fieldset>
-        </section>
-        <section
-          id="senders"
-          class="settings-section"
-          aria-labelledby="senders-title"
-        >
-          <div class="section-heading">
-            <span class="section-number" aria-hidden="true">05</span>
-            <div>
-              <h2 id="senders-title" data-i18n="settingsSenders">
-                Sender rules
-              </h2>
-            </div>
-          </div>
-          <div class="sender-fields">
-            <div class="mb-3">
-              <label
-                for="scanningEnabledSenders"
-                data-i18n="senderAuthorizationsLabel"
-              ></label>
-              <textarea
-                id="scanningEnabledSenders"
-                rows="4"
-                aria-describedby="senderAuthorizationsHelp"
-                spellcheck="false"
-              ></textarea>
-              <small
-                id="senderAuthorizationsHelp"
-                data-i18n="senderAuthorizationsHelp"
-              ></small>
-            </div>
-            <div class="mb-3">
-              <label for="trustedAuthServers" data-i18n="trustedAuthLabel"
-                >Trusted authentication servers (comma-separated)</label
-              >
-              <input
-                id="trustedAuthServers"
-                type="text"
-                spellcheck="false"
-                autocomplete="off"
-                maxlength="1024"
-                aria-describedby="trustedAuthHelp"
-              />
-              <small id="trustedAuthHelp" data-i18n="trustedAuthHelp"
-                >Only list recipient mail servers you administer or explicitly
-                trust. Unconfigured header reports remain unverified.</small
-              >
-            </div>
-            <div class="mb-3">
-              <label for="customWhitelist"
-                ><span data-i18n="ui_155"
-                  >Allowlist (comma-separated domains or email addresses):</span
-                ></label
-              >
-              <textarea
-                id="customWhitelist"
-                rows="3"
-                style="width: 100%"
-                placeholder="e.g. example.com, test@example.com"
-                aria-describedby="whitelistHelp"
-                spellcheck="false"
-                data-i18n-placeholder="ui_156"
-              ></textarea>
-              <small id="whitelistHelp"
-                ><span data-i18n="ui_157"
-                  >Trusted sender entries suppress local sender warnings. They
-                  do not authorize external scans.</span
-                ></small
-              >
-            </div>
-            <div class="mb-3">
-              <label for="customBlacklist"
-                ><span data-i18n="ui_158"
-                  >Blocklist (comma-separated domains or email addresses):</span
-                ></label
-              >
-              <textarea
-                id="customBlacklist"
-                rows="3"
-                style="width: 100%"
-                placeholder="e.g. example.com, test@example.com"
-                aria-describedby="blacklistHelp"
-                spellcheck="false"
-                data-i18n-placeholder="ui_156"
-              ></textarea>
-              <small id="blacklistHelp"
-                ><span data-i18n="ui_159"
-                  >Enter blocked domains or email addresses.</span
-                ></small
-              >
-            </div>
-          </div>
-        </section>
-        <section
-          id="data"
-          class="settings-section"
-          aria-labelledby="data-title"
-        >
-          <div class="section-heading">
-            <span class="section-number" aria-hidden="true">06</span>
-            <div>
-              <h2 id="data-title" data-i18n="settingsData">Data & tools</h2>
-            </div>
-          </div>
-          <div class="settings-resources">
-            <article>
-              <h3 data-i18n="ui_167">Data management</h3>
-              <p data-i18n="ui_168">
-                Clear locally stored results and reputation caches.
-              </p>
-              <button
-                id="clearCache"
-                class="btn-secondary"
-                aria-describedby="clearCacheStatus"
-                data-i18n="ui_085"
-              >
-                Clear cache</button
-              ><span
-                id="clearCacheStatus"
-                role="status"
-                aria-live="polite"
-                style="display: none"
-              ></span>
-            </article>
-            <article id="localProfile">
-              <h3 data-i18n="localProfileTitle">Local profiles</h3>
-              <p data-i18n="localProfileHelp"></p>
-              <button type="button" id="localProfileExport" aria-describedby="localProfileStatus" data-i18n="localProfileExport">Export appearance</button>
-              <button type="button" id="localProtectionProfileExport" aria-describedby="localProfileStatus" data-i18n="localProtectionProfileExport">Export protection settings</button>
-              <label for="localProfileFile" data-i18n="localProfileFile">Choose profile file</label>
-              <input type="file" id="localProfileFile" accept=".json,application/json">
-              <label for="localProfileInput" data-i18n="localProfileInput">Profile JSON</label>
-              <textarea id="localProfileInput" rows="5" maxlength="8192" spellcheck="false"></textarea>
-              <button type="button" id="localProfilePreview" aria-describedby="localProfileStatus" data-i18n="localProfilePreview">Preview changes</button>
-              <pre id="localProfileDiff" tabindex="0" hidden></pre>
-              <button type="button" id="localProfileApply" aria-describedby="localProfileStatus" data-i18n="localProfileApply" disabled>Apply displayed changes</button>
-              <button type="button" id="localProfileDiscard" aria-describedby="localProfileStatus" data-i18n="localProfileDiscard">Discard</button>
-              <p id="localProfileStatus" role="status" aria-live="polite"></p>
-            </article>
-            <article id="supportReport">
-              <h3 data-i18n="supportTitle">Local support report</h3>
-              <p data-i18n="supportHelp"></p>
-              <label><input type="checkbox" id="supportConfiguration"><span data-i18n="supportConfiguration"></span></label>
-              <button type="button" id="supportPreview" aria-describedby="supportStatus" data-i18n="supportPreview">Preview report</button>
-              <pre id="supportContent" tabindex="0" hidden></pre>
-              <button type="button" id="supportSave" aria-describedby="supportStatus" data-i18n="supportSave" disabled>Save report locally</button>
-              <p id="supportStatus" role="status" aria-live="polite"></p>
-            </article>
-            <article>
-              <h3 data-i18n="auditTitle">Link decision log</h3>
-              <p data-i18n="auditScope"></p>
-              <a
-                class="settings-text-link"
-                href="audit.html"
-                data-i18n="auditOpen"
-                >Review link log</a
-              >
-            </article>
-            <article>
-              <h3 data-i18n="profilesTitle">Optional enterprise profiles</h3>
-              <p data-i18n="profilesIntro"></p>
-              <a
-                class="settings-text-link"
-                href="enterprise_setup.html"
-                data-i18n="profilesOpen"
-                >Choose enterprise profiles</a
-              >
-            </article>
-            <article>
-              <h3 data-i18n="wizardReopen">Open setup wizard</h3>
-              <p data-i18n="settingsWizardHelp">
-                Revisit the guided setup at any time.
-              </p>
-              <a
-                class="settings-text-link"
-                href="onboarding.html"
-                target="_blank"
-                rel="noopener"
-                data-i18n="wizardReopen"
-                >Open setup wizard</a
-              >
-            </article>
-          </div>
-        </section>
+        </details>
         <footer class="settings-save">
           <span
             id="settingsDirty"

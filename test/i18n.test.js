@@ -6,12 +6,12 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const vm = require('node:vm');
 const { JSDOM } = require('jsdom');
-const { locales, plannedLocales, pendingTranslations } = require('../scripts/locale-catalogs.js');
+const { locales, plannedLocales } = require('../scripts/locale-catalogs.js');
 const { readCatalog, messageTokens } = require('../scripts/translation-catalog.js');
 const { exportTranslations } = require('../scripts/translation-exchange.js');
 const catalogs = Object.fromEntries(Object.keys(locales).map(language => [language, readCatalog(language)]));
 const source = fs.readFileSync('i18n.js', 'utf8');
-const pages = ['options.html', 'popup.html', 'privacy.html', 'audit.html', 'enterprise_setup.html', 'security.html', 'source_export.html', 'onboarding.html', 'attachment_download.html', 'hybrid_report.html', 'api_debug.html'];
+const pages = ['options.html', 'popup.html', 'privacy.html', 'audit.html', 'enterprise_setup.html', 'security.html', 'source_export.html', 'onboarding.html', 'attachment_download.html', 'hybrid_report.html', 'api_debug.html', 'link_review.html'];
 function substitute(item, values = []) {
     return item.message.replace(/\$\$|\$([A-Z_][A-Z0-9_]*)\$|\$(\d+)/gi, (token, key, position) => {
         if (token === '$$') return '$';
@@ -23,8 +23,7 @@ function substitute(item, values = []) {
 
 test('mandatory catalogs have complete nonempty keys and matching placeholders', () => {
     for (const [locale, catalog] of Object.entries(catalogs)) {
-        const expected = Object.keys(catalogs.en).filter(key => catalog[key] || !pendingTranslations[locale]?.includes(key));
-        assert.deepEqual(Object.keys(catalog).sort(), expected.sort(), locale);
+        assert.deepEqual(Object.keys(catalog).sort(), Object.keys(catalogs.en).sort(), locale);
         for (const [key, item] of Object.entries(catalog)) {
             assert.ok(item.message.trim(), `${locale}/${key}`);
             assert.deepEqual(catalogs.en[key].placeholders || {}, item.placeholders || {}, `${locale}/${key}`);

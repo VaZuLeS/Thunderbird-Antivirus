@@ -8,7 +8,7 @@ import hashlib
 import http.server
 import ssl
 import threading
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 import json
 import os
 import re
@@ -1000,6 +1000,7 @@ def check_identity_lifecycle(m, base, out, report, restart):
     assert all(consequences[key] for key in ['auditUnchanged','originalReportPreserved','foreignAttachmentFindingRejected',
                                             'occurrenceReportStillCurrent','siblingRemainsUnflagged','separateCoverage','separateLinks']),consequences
     assert consequences['originalScoreBefore']==consequences['originalScoreAfter']==80,consequences
+    evidence = runpy.run_path(str(ROOT/'tools/attachment-evidence.dev.py'))
     keys=m.js('''const {MailServices}=ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");
       return Array.from(MailServices.accounts.localFoldersServer.rootFolder.getChildNamed("Identity Source").messages).map(h=>h.messageKey).sort((a,b)=>a-b);''')
     for key, destination, move in [(keys[0],'Identity Copy',False),(keys[1],'Identity Moved',True)]:
@@ -1029,6 +1030,37 @@ def check_identity_lifecycle(m, base, out, report, restart):
     compacted=observe('compacted')
     expected=sorted((r['withoutLocalStatusSha256'],r['folderId'],r['attachments'][0]['sha256']) for r in compacted)
     assert sorted(r['withoutLocalStatusSha256'] for r in compacted)==sorted(r['withoutLocalStatusSha256'] for r in marked),compacted
+    attachment_hashes = [r['attachments'][0]['sha256'] for r in compacted]
+    unique = next(r for r in compacted if attachment_hashes.count(r['attachments'][0]['sha256']) == 1)
+    retained = evidence['seed'](m, unique['id'])
+    assert retained['proof'] == f"raw-v1:{unique['rawBytes']}:{unique['rawSha256']}", retained
+    identical_mail = out / 'identical-occurrences.eml'
+    identical_mail.write_bytes(evidence['identical_message']())
+    identical_folders = ['Identical Source', 'Identical Moved']
+    local_root = '''const {MailServices}=ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");
+      const root=MailServices.accounts.localFoldersServer.rootFolder;
+      const source=root.getChildNamed("Identical Source"),destination=root.getChildNamed("Identical Moved");'''
+    m.js('''const {MailServices}=ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");
+      const root=MailServices.accounts.localFoldersServer.rootFolder;
+      root.createSubfolder("Identical Source",null);root.createSubfolder("Identical Moved",null);''')
+    for count in (1, 2):
+        m.js(local_root + '''const file=Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+          file.initWithPath(arguments[0]);MailServices.copy.copyFileMessage(file,source,null,false,0,"",null,null);''',
+             [str(identical_mail)])
+        wait_for(lambda: m.js(local_root + 'return source.getTotalMessages(false);') == count)
+    identical = evidence['seed_identical_pair'](m, wait_for)
+    probe['identicalOccurrences'] = {'currentOnlyOnSeededOccurrence': True}
+    native_probe = {'seeded': evidence['native_occurrence_rows'](m, local_root, identical_folders, mark_first_folder=True)}
+    probe['identicalOccurrences']['nativeLocators'] = native_probe
+    evidence['begin_occurrence_transfer'](m, local_root, identical_folders, move=True)
+
+    def verify_identical(stage):
+        assert m.js(local_root + 'return [source.getTotalMessages(false),destination.getTotalMessages(false)];') == [0, 2]
+        probe['identicalOccurrences'][stage] = evidence['verify_identical_pair'](m, wait_for, identical)
+        native_probe[stage] = evidence['native_occurrence_rows'](m, local_root, identical_folders)
+
+    verify_identical('batchMoved')
+    native_probe['moveNotifications'] = evidence['end_occurrence_transfer'](m)
     before=storage_snapshot(m)
     close_extension_tabs(m)
     m.js('''for(const tab of [...window.gTabmail.tabInfo])if(tab.mode.name==="mailMessageTab")window.gTabmail.closeTab(tab);''')
@@ -1036,6 +1068,8 @@ def check_identity_lifecycle(m, base, out, report, restart):
     m=restart(backup_to=backup)
     open_page(m,base+'options.html')
     after=observe('restarted')
+    probe['retainedAttachmentEvidence'] = evidence['verify'](m, after, retained)
+    verify_identical('restarted')
     assert sorted((r['withoutLocalStatusSha256'],r['folderId'],r['attachments'][0]['sha256']) for r in after)==expected,after
     assert storage_snapshot(m)==before
     assert probe['folderStages']['restarted']==probe['folderStages']['compacted']
@@ -1047,16 +1081,24 @@ def check_identity_lifecycle(m, base, out, report, restart):
     m=restart(restore_from=backup)
     open_page(m,base+'options.html')
     restored=observe('profileRestored')
+    probe['restoredAttachmentEvidence'] = evidence['verify'](m, restored, retained)
+    verify_identical('profileRestored')
     assert sorted((r['withoutLocalStatusSha256'],r['folderId'],r['attachments'][0]['sha256']) for r in restored)==expected,restored
     assert storage_snapshot(m)==before
     assert m.js('''const {MailServices}=ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");
       return !MailServices.accounts.localFoldersServer.rootFolder.containsChildNamed("Identity After Backup");''')
     assert probe['folderStages']['profileRestored']==probe['folderStages']['compacted']
+    evidence['begin_occurrence_transfer'](m, local_root, identical_folders[::-1], move=False)
+    wait_for(lambda: m.js(local_root + 'return [source.getTotalMessages(false),destination.getTotalMessages(false)];') == [2, 2])
+    native_probe['batchCopied'] = evidence['native_occurrence_rows'](m, local_root, identical_folders)
+    native_probe['copyNotifications'] = evidence['end_occurrence_transfer'](m)
+    assert storage_snapshot(m)==before
     shutil.rmtree(backup)
     probe.update(passed=True,metadataCollisionDistinguished=True,copyRemainsDistinctInstance=True,
                  rawDigestStableAcrossFlagChange=sorted(r['rawSha256'] for r in marked)==sorted(r['rawSha256'] for r in current),
                  digestWithoutLocalStatusStableAcrossTestedMutations=True,auditAndSettingsPreserved=True,
                  scope='Local mbox, plaintext MIME only; unfiltered raw digest includes mutable local headers; stripped digest is an experimental candidate, not occurrence identity. No production migration or retention change.')
+    report['passed'] = True
     return m
 
 
@@ -1948,6 +1990,180 @@ def check_restart_upgrade(m, args, out, display, report, restart):
     report['passed'] = True
 
 
+def check_automatic_update(m, args, out, display, report, restart, profile, cleanup):
+    baseline = {}
+    run_checks(m, args.previous_xpi, out, display, baseline, args.locale, args.langpack, None,
+               permanent=True, audit_only=True)
+    report['client'] = baseline['client']
+    report['previousXpiSha256'] = hashlib.sha256(args.previous_xpi.read_bytes()).hexdigest()
+    before_addon = addon_state(m)
+    assert before_addon['active'] and not before_addon['temporary'] and before_addon['profileScoped']
+    candidate = args.xpi.read_bytes()
+    candidate_hash = hashlib.sha256(candidate).hexdigest()
+    with zipfile.ZipFile(args.xpi) as package:
+        manifest = json.loads(package.read('manifest.json'))
+    version = manifest['version']
+    assert manifest['browser_specific_settings']['gecko']['id'] == ADDON_ID
+    assert tuple(map(int, before_addon['version'].split('.'))) < tuple(map(int, version.split('.')))
+    profile_xpi = profile / 'extensions' / (ADDON_ID + '.xpi')
+    assert hashlib.sha256(profile_xpi.read_bytes()).hexdigest() == report['previousXpiSha256']
+
+    base = m.page('return window.wrappedJSObject.browser.runtime.getURL("");')
+    open_page(m, base + 'options.html')
+    wait_for(lambda: m.page('return document.querySelector(\'input[name="appearance"][value="dark"]\')?.disabled === false;'))
+    import_appearance_profile(m, {'schemaVersion': 1, 'kind': 'thundy-local-settings',
+                                  'appearance': {'mode': 'dark', 'accent': 'violet', 'density': 'compact'}})
+    before_storage = wait_for(lambda: m.page('''return (async () => {
+        const storage = await window.wrappedJSObject.browser.storage.local.get(null);
+        return storage.thundyAppearance === "dark" && storage.thundyAccent === "violet"
+            && storage.thundyDensity === "compact" ? storage : null;
+    })();'''))
+    assert len(before_storage['linkAuditLog']) == 3
+    assert before_storage['onboardingState']['status'] == 'completed'
+    assert before_storage.get('externalAnalysisConsent') is not True
+    close_extension_tabs(m)
+
+    # Trust is added to the disposable profile with normal TLS validation.
+    ca, ca_key = profile / 'update-ca.pem', profile / 'update-ca.key'
+    cert, key, csr = profile / 'update.pem', profile / 'update.key', profile / 'update.csr'
+    leaf_extensions = profile / 'update.ext'
+    leaf_extensions.write_text('basicConstraints=critical,CA:FALSE\n'
+                               'keyUsage=critical,digitalSignature,keyEncipherment\n'
+                               'extendedKeyUsage=serverAuth\nsubjectAltName=IP:127.0.0.1\n')
+    for command in [
+        ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
+         '-subj', '/CN=Thundy isolated update CA',
+         '-addext', 'basicConstraints=critical,CA:TRUE',
+         '-addext', 'keyUsage=critical,keyCertSign,cRLSign', '-keyout', ca_key, '-out', ca],
+        ['req', '-new', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=localhost',
+         '-keyout', key, '-out', csr],
+        ['x509', '-req', '-in', csr, '-CA', ca, '-CAkey', ca_key, '-CAcreateserial',
+         '-days', '1', '-extfile', leaf_extensions, '-out', cert],
+    ]:
+        subprocess.run(['openssl', *command], check=True, capture_output=True)
+
+    requests = []
+
+    class UpdateFeed(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            route = urlparse(self.path)
+            query = parse_qs(route.query)
+            parts = route.path.strip('/').split('/')
+            if len(parts) != 2 or parts[0] not in ('wrong-hash', 'correct-hash'):
+                self.send_error(404)
+                return
+            phase, resource = parts
+            if resource == 'updates.json':
+                updates = {}
+                if query.get('id') == [ADDON_ID] and query.get('version') == [before_addon['version']]:
+                    requests.append({'phase': phase, 'resource': resource, 'version': query['version'][0]})
+                    updates[ADDON_ID] = {'updates': [{
+                        'version': version, 'update_link': origin + '/' + phase + '/candidate.xpi',
+                        'update_hash': 'sha256:' + (candidate_hash if phase == 'correct-hash' else '0' * 64),
+                    }]}
+                body, content_type = json.dumps({'addons': updates}).encode(), 'application/json'
+            elif resource == 'candidate.xpi':
+                requests.append({'phase': phase, 'resource': resource})
+                body, content_type = candidate, 'application/x-xpinstall'
+            else:
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header('Content-Type', content_type)
+            self.send_header('Content-Length', str(len(body)))
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), UpdateFeed)
+    cleanup.callback(server.server_close)
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.minimum_version = ssl.TLSVersion.TLSv1_2
+    tls.load_cert_chain(cert, key)
+    server.socket = tls.wrap_socket(server.socket, server_side=True)
+    origin = 'https://127.0.0.1:' + str(server.server_port)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    cleanup.callback(server.shutdown)
+
+    m.js('''const db = Cc["@mozilla.org/security/x509certdb;1"].getService(Ci.nsIX509CertDB);
+        db.addCertFromBase64(arguments[0], "CT,,");
+        Services.io.offline = false;''',
+         [base64.b64encode(ssl.PEM_cert_to_DER_cert(ca.read_text())).decode()])
+
+    for phase, expected_event in [('wrong-hash', 'incorrectHash'), ('correct-hash', 'installed')]:
+        feed = origin + '/' + phase
+        outcome = m.js('''return (async () => {
+            const {AddonManager, AddonManagerPrivate} =
+                ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+            const [id, feed] = arguments;
+            Services.prefs.setCharPref("extensions.update.background.url",
+                feed + "/updates.json?id=%ITEM_ID%&version=%ITEM_VERSION%");
+            Services.prefs.setBoolPref("extensions.update.enabled", true);
+            const addon = await AddonManager.getAddonByID(id);
+            if (!AddonManager.shouldAutoUpdate(addon)) {
+                throw Error("Automatic updates are disabled in the test profile");
+            }
+            const {promise, resolve} = Promise.withResolvers();
+            const timeout = window.setTimeout(() => resolve({event: "timeout"}), 20000);
+            const settle = (install, event) => {
+                if (install.sourceURI?.spec === feed + "/candidate.xpi") {
+                    resolve({event, error: install.error});
+                }
+            };
+            const listener = {
+                onDownloadFailed(install) {
+                    settle(install, install.error === AddonManager.ERROR_INCORRECT_HASH
+                        ? "incorrectHash" : "downloadFailed");
+                },
+                onInstallFailed(install) { settle(install, "installFailed"); },
+                onInstallEnded(install) { settle(install, "installed"); },
+            };
+            AddonManager.addInstallListener(listener);
+            try {
+                await AddonManagerPrivate.backgroundUpdateCheck();
+                return await promise;
+            } finally {
+                window.clearTimeout(timeout);
+                AddonManager.removeInstallListener(listener);
+                Services.prefs.setBoolPref("extensions.update.enabled", false);
+            }
+        })();''', [ADDON_ID, feed])
+        report['updateRequests'] = list(requests)
+        report.setdefault('updateOutcomes', {})[phase] = outcome
+        assert outcome['event'] == expected_event, outcome
+        assert {item['resource'] for item in requests if item['phase'] == phase} == {'updates.json', 'candidate.xpi'}
+        if phase == 'wrong-hash':
+            assert addon_state(m) == before_addon
+            assert hashlib.sha256(profile_xpi.read_bytes()).hexdigest() == report['previousXpiSha256']
+
+    report['extensionVersion'] = version
+    after_addon = wait_for(lambda: (state := addon_state(m)) and state['version'] == version
+                           and state['active'] and state)
+    assert after_addon == {**before_addon, 'version': version}
+    assert hashlib.sha256(profile_xpi.read_bytes()).hexdigest() == candidate_hash
+    m.js('''Services.io.offline = true;
+        Services.prefs.clearUserPref("extensions.update.background.url");''')
+    open_page(m, base + 'audit.html')
+    wait_for(lambda: m.page('''return window.wrappedJSObject.browser.runtime.getManifest().version === arguments[0]
+        && document.querySelectorAll("#auditRows tr").length === 3;''', [version]))
+    close_extension_tabs(m)
+    m = restart()
+    assert addon_state(m) == after_addon
+    assert hashlib.sha256(profile_xpi.read_bytes()).hexdigest() == candidate_hash
+    assert m.js('return !window.gTabmail.tabInfo.some(t=>t.browser?.currentURI.spec.endsWith("/onboarding.html"));')
+    open_page(m, base + 'audit.html')
+    wait_for(lambda: m.page('return document.querySelectorAll("#auditRows tr").length === 3;'))
+    after_storage = storage_snapshot(m)
+    assert all(after_storage.get(key) == value for key, value in before_storage.items())
+    report['automaticUpdate'] = {'installedXpiSha256': candidate_hash, 'addon': after_addon,
+                                 'storagePreserved': True, 'auditRecordsPreserved': 3,
+                                 'onboardingWizardAbsent': True}
+    report['passed'] = True
+
+
 def open_test_link_dialog(m):
     m.js('''const {MailServices}=ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");
         const {MailUtils}=ChromeUtils.importESModule("resource:///modules/MailUtils.sys.mjs");
@@ -2562,6 +2778,8 @@ def main():
     parser.add_argument('--previous-xpi', type=Path)
     parser.add_argument('--restart-check', action='store_true',
                         help='Permanent upgrade with two graceful restarts; requires --previous-xpi')
+    parser.add_argument('--automatic-update-check', action='store_true',
+                        help='Native HTTPS background upgrade; requires --previous-xpi and a loopback-only network namespace')
     parser.add_argument('--real-browser', type=Path, help='Isolated real Chromium handoff to a controlled local HTTPS page, direct install only')
     parser.add_argument('--restore-check', action='store_true', help='Verify clean pre-upgrade profile backup restore; requires --restart-check')
     inline_modes = parser.add_mutually_exclusive_group()
@@ -2656,6 +2874,11 @@ def main():
         parser.error('--crash-check requires --restart-check')
     if args.restart_check and not args.previous_xpi:
         parser.error('--restart-check requires --previous-xpi')
+    if args.automatic_update_check:
+        if not args.previous_xpi or args.restart_check or args.real_browser:
+            parser.error('--automatic-update-check requires --previous-xpi and its own test profile')
+        if {name for _, name in socket.if_nameindex()} != {'lo'}:
+            parser.error('--automatic-update-check requires a network namespace with only loopback')
     if args.previous_xpi:
         args.previous_xpi = args.previous_xpi.resolve(strict=True)
     if args.langpack:
@@ -2668,6 +2891,8 @@ def main():
               'startedAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
               'xpiSha256': hashlib.sha256(args.xpi.read_bytes()).hexdigest(),
               'binarySha256': hashlib.sha256(args.thunderbird.read_bytes()).hexdigest()}
+    if args.automatic_update_check:
+        report['scope'] = 'Linux X11 GUI; synthetic plaintext; loopback HTTPS update feed; no API mocks'
     xvfb = tb = m = None
     try:
         with tempfile.TemporaryDirectory(prefix='thundy-tb-profile-') as directory, \
@@ -2825,7 +3050,9 @@ def main():
                 return m
 
             try:
-                if args.restart_check:
+                if args.automatic_update_check:
+                    check_automatic_update(m, args, out, display, report, restart_client, profile, cleanup)
+                elif args.restart_check:
                     check_restart_upgrade(m, args, out, display, report, restart_client)
                 else:
                     run_checks(m, args.xpi, out, display, report, args.locale, args.langpack, args.previous_xpi, permanent=args.identity_lifecycle_check or args.source_history_check or args.report_archive_check or args.source_export_check or args.hybrid_popup_check or args.storage_lifecycle_check, audit_only=args.automatic_scan_check or args.inline_scan_check or args.inline_fresh_scan_check or args.scan_coverage_check or bool(args.crypto_fixtures) or bool(args.imap_fixture) or args.storage_lifecycle_check, banner_root_shot=args.banner_root_shot, message_kib=args.message_kib)

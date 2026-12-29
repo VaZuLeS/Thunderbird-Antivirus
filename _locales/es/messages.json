@@ -1,4 +1,57 @@
 {
+  "autoUrlTitle": {
+    "message": "Enviar enlaces automáticamente"
+  },
+  "autoUrlHelp": {
+    "message": "Autorizo el envío de URL completas en análisis manuales y automáticos con nivel máximo. Los servicios pueden abrirlas y guardarlas. El filtro puede pasar por alto datos personales."
+  },
+  "linkSensitive": {
+    "message": "Enlace sensible · requiere aprobación"
+  },
+  "linkOriginal": {
+    "message": "Veredicto del servicio"
+  },
+  "linkChecked": {
+    "message": "enlaces analizados"
+  },
+  "linkIsolated": {
+    "message": "Una detección pese al veredicto limpio"
+  },
+  "linkUnconfirmed": {
+    "message": "Envío sin confirmar"
+  },
+  "linkSkipped": {
+    "message": "Sin analizar"
+  },
+  "reasonIsolatedLink": {
+    "message": "Thundy considera sospechoso el enlace $URL$ por una detección aislada en $PROVIDER$.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "provider": {
+        "content": "$2"
+      }
+    }
+  },
+  "hybridAbuseReported": {
+    "message": "Hybrid Analysis rechaza el reenvío por una denuncia de abuso."
+  },
+  "journalPartial": {
+    "message": "Evaluación provisional · Faltan resultados"
+  },
+  "journalPaused": {
+    "message": "Archivo lleno. Registro en pausa. El análisis continúa."
+  },
+  "journalGap": {
+    "message": "Historial incompleto o no disponible"
+  },
+  "journalLimit": {
+    "message": "Límite del archivo"
+  },
+  "journalDelete": {
+    "message": "Eliminar análisis"
+  },
   "authNoTrustedResult": { "message": "Sin resultado de una fuente de confianza" },
   "linkAuditUnlimitedEntries": { "message": "Número de entradas ilimitado" },
   "linkAuditUnlimitedDays": { "message": "Periodo de conservación ilimitado" },
@@ -19,7 +72,7 @@
   "linkAuditLimit": { "message": "Máximo de entradas" },
   "linkAuditDays": { "message": "Días de conservación" },
   "protectionManagedColors": { "message": "Tu organización define los colores de gravedad." },
-  "linkOpenedAutomatically": { "message": "Abierto automáticamente" },
+  "linkOpenedAutomatically": { "message": "Apertura solicitada automáticamente" },
   "providerSwitchHelp": {
     "message": "Activa o desactiva cada servicio y guarda los ajustes. Al pausar un servicio se conservan las claves y los resultados guardados."
   },
@@ -813,16 +866,16 @@
     "message": "Nivel de privacidad:"
   },
   "ui_145": {
-    "message": "Estricto (solo hashes y dominios, sin subidas)"
+    "message": "Estricto — hashes, dominios y direcciones IP públicas"
   },
   "ui_146": {
-    "message": "Equilibrado (archivos desconocidos, sin URL completas)"
+    "message": "Equilibrado — también permite enviar adjuntos aprobados individualmente"
   },
   "ui_147": {
-    "message": "Análisis máximo (archivos desconocidos y URL completas)"
+    "message": "Máximo — también permite enlaces completos aprobados individualmente"
   },
   "ui_148": {
-    "message": "Limita los datos enviados a proveedores. Solo se aplica con el análisis externo activado."
+    "message": "Este nivel se aplica a todos los proveedores cuando el análisis externo está activado. Cada enlace completo o adjunto requiere una aprobación individual."
   },
   "ui_149": {
     "message": "Reputación de IP (cabeceras Received):"
@@ -867,7 +920,7 @@
     "message": "Actualizar automáticamente los informes de enlaces pendientes"
   },
   "ui_163": {
-    "message": "Los enlaces requieren consentimiento, autorización de análisis y el nivel adecuado."
+    "message": "Actualiza los informes de enlaces existentes si lo permiten el modo de análisis, los permisos y el nivel de privacidad."
   },
   "ui_164": {
     "message": "Comprobar enlaces antes de abrirlos"
@@ -2389,7 +2442,7 @@
     "message": "Error en el análisis; inténtelo de nuevo"
   },
   "scanState_blocked": {
-    "message": "No se inició el análisis externo; vea los requisitos"
+    "message": "No se inició el análisis externo"
   },
   "analysisReason_manual": {
     "message": "Modo manual"
@@ -3220,7 +3273,7 @@
     "message": "Protección de archivos adjuntos"
   },
   "attachmentProtectionScope": {
-    "message": "Esta regla se aplica al guardar con Thundy. Los comandos de Thunderbird siguen disponibles."
+    "message": "La protección de adjuntos se aplica a las acciones de abrir y guardar de Thundy."
   },
   "attachmentPolicyMode": {
     "message": "Al alcanzar el umbral"
@@ -3590,5 +3643,170 @@
   },
   "detectionCategory_scam": {
     "message": "Estafa"
+  },
+  "settingsAdministration": {
+    "message": "Administración"
+  },
+  "settingsAdvancedLinks": {
+    "message": "Protección avanzada de enlaces"
+  },
+  "settingsAdvancedAttachments": {
+    "message": "Protección avanzada de adjuntos"
+  },
+  "settingsSaveProtection": {
+    "message": "Guardar la configuración de protección"
+  },
+  "scanNeedConsent": {
+    "message": "Activa y guarda el consentimiento para análisis externos en Privacidad. Vuelve al mensaje y repite la comprobación elegida."
+  },
+  "scanNeedHostPermission": {
+    "message": "Thunderbird no ha concedido a Thundy acceso a este servicio. Concede acceso en los ajustes del proveedor y repite la comprobación."
+  },
+  "scanNeedPrivacyTier": {
+    "message": "El nivel de privacidad bloquea esta solicitud. Revisa los ajustes de privacidad."
+  },
+  "scanFullNeedsMaximum": {
+    "message": "Enviar un enlace completo requiere el nivel máximo y una confirmación individual."
+  },
+  "scanFileNeedsBalanced": {
+    "message": "Enviar un archivo requiere el nivel equilibrado o máximo y una confirmación individual."
+  },
+  "scanNeedKey": {
+    "message": "Introduce y guarda la clave API en los ajustes del proveedor y prueba la conexión."
+  },
+  "scanTransferExpired": {
+    "message": "Vuelve a abrir la revisión del enlace y confirma el envío."
+  },
+  "scanGrantConsent": {
+    "message": "Dar consentimiento"
+  },
+  "scanConfigureProvider": {
+    "message": "Configurar proveedor"
+  },
+  "scanOpenPrivacy": {
+    "message": "Abrir los ajustes de privacidad"
+  },
+  "scanOpenProtection": {
+    "message": "Abrir los ajustes de protección"
+  },
+  "scanSelectLink": {
+    "message": "Elegir enlace"
+  },
+  "scanSelectAttachment": {
+    "message": "Elegir adjunto"
+  },
+  "scanSelectLinkHelp": {
+    "message": "Para enviar la URL completa, elige Comprobar enlace completo junto al enlace y confirma."
+  },
+  "scanLinkDomain": {
+    "message": "Comprobar dominio"
+  },
+  "scanLinkComplete": {
+    "message": "Comprobar enlace completo"
+  },
+  "scanChooseService": {
+    "message": "Elige un proveedor de análisis."
+  },
+  "scanDomainHit": {
+    "message": "URLhaus ha registrado una amenaza para este dominio."
+  },
+  "scanDomainNoHit": {
+    "message": "URLhaus no contiene registros para este dominio."
+  },
+  "providerConsentNotice": {
+    "message": "El análisis de correos requiere consentimiento. La prueba de conexión envía la clave API y datos de prueba predefinidos."
+  },
+  "analysisErrorNoDetail": {
+    "message": "No se registró una causa concreta del fallo."
+  },
+  "analysisErrorFetchUnknown": {
+    "message": "La solicitud falló antes de registrar una respuesta utilizable."
+  },
+  "analysisErrorProvider": {
+    "message": "El proveedor notificó un error de servidor. Vuelve a intentarlo más tarde."
+  },
+  "analysisErrorHttp": {
+    "message": "El proveedor rechazó la solicitud."
+  },
+  "analysisErrorInvalidResponse": {
+    "message": "La respuesta no contiene el resultado esperado. Abre el informe de diagnóstico de la API si se repite el error."
+  },
+  "analysisErrorResourceMismatch": {
+    "message": "Thundy no pudo asociar el resultado con el elemento seleccionado. Vuelve a abrir el mensaje y elige el enlace o adjunto afectado."
+  },
+  "scanBlockedConsent": {
+    "message": "Las comprobaciones externas esperan tu consentimiento."
+  },
+  "scanBlockedManual": {
+    "message": "Las comprobaciones externas automáticas están desactivadas."
+  },
+  "scanBlockedSender": {
+    "message": "Este remitente no está autorizado para las comprobaciones externas automáticas."
+  },
+  "scanBlockedUnknown": {
+    "message": "La comprobación no se inició y no se conoce el motivo. Elige Comprobar ahora para revisar los requisitos."
+  },
+  "scanManualHelp": {
+    "message": "El modo es Solo manual. Elige Comprobar ahora para analizar este mensaje una vez."
+  },
+  "scanSenderHelp": {
+    "message": "Elige Comprobar ahora para analizar este mensaje una vez. Para las comprobaciones automáticas futuras, añade la dirección a las reglas de remitentes y guarda."
+  },
+  "scanOpenSenders": {
+    "message": "Abrir las reglas de remitentes"
+  },
+  "scanLinkReportsDisabled": {
+    "message": "La recuperación automática de informes pendientes está desactivada. Elige Comprobar ahora o actívala en Protección y guarda."
+  },
+  "scanNoAttachment": {
+    "message": "No hay un adjunto que permita una búsqueda por hash."
+  },
+  "scanNoLink": {
+    "message": "Este mensaje no contiene un enlace compatible con esta comprobación."
+  },
+  "scanNoPublicIp": {
+    "message": "Este mensaje no contiene una IP pública para comprobar su reputación."
+  },
+  "scanProviderDisabled": {
+    "message": "El servicio está desactivado. Actívalo en los ajustes del proveedor, guarda y repite la comprobación."
+  },
+  "scanInvalidKey": {
+    "message": "El proveedor rechazó la clave API. Comprueba la clave y sus permisos, guarda y prueba la conexión."
+  },
+  "scanContextUnavailable": {
+    "message": "Thundy no pudo cargar los datos de comprobación. Vuelve a abrir el mensaje en Thunderbird y repite la comprobación."
+  },
+  "scanRuntimeUnavailable": {
+    "message": "La extensión Thundy no respondió. Vuelve a abrir el mensaje. Si el error se repite, reinicia Thunderbird."
+  },
+  "scanSettingsUnavailable": {
+    "message": "Thundy no pudo abrir sus ajustes. Abre Complementos y temas en Thunderbird y accede a los ajustes de Thundy AV."
+  },
+  "scanFailure_message_read": {
+    "message": "Thundy no pudo leer el mensaje en Thunderbird. Vuelve a abrirlo. Si está en el servidor, espera a que Thunderbird termine de cargarlo."
+  },
+  "scanFailure_storage": {
+    "message": "Thundy no pudo acceder al almacenamiento local. Reinicia Thunderbird y repite la comprobación. Comprueba el espacio libre si el error se repite."
+  },
+  "scanNoResult": {
+    "message": "Falta la referencia del informe guardado. Selecciona el enlace o adjunto y realiza una comprobación individual si es necesario."
+  },
+  "scanLinkReviewBusy": {
+    "message": "Hay demasiadas revisiones de enlaces abiertas. Espera antes de volver a elegir Comprobar enlace completo."
+  },
+  "linkReviewReturn": {
+    "message": "Volver al mensaje"
+  },
+  "linkReviewCheckExisting": {
+    "message": "Comprobar los resultados existentes"
+  },
+  "linkReviewDuplicateWarning": {
+    "message": "Es posible que el proveedor ya haya aceptado la solicitud anterior. Si la vuelves a enviar, podrías duplicar el análisis."
+  },
+  "linkReviewUnassigned": {
+    "message": "El proveedor aceptó la solicitud, pero Thundy no pudo asociar su informe con este enlace."
+  },
+  "scanTransferInterrupted": {
+    "message": "Thundy no recibió confirmación del envío. Revisa los resultados antes de volver a enviar el enlace o el adjunto."
   }
 }

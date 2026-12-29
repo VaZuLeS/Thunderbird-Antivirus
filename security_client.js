@@ -106,12 +106,13 @@ const ThundySettings = (() => {
         if (ThundyI18n.ready) await ThundyI18n.ready;
         const shell=document.querySelector('.settings-shell')||document.querySelector('main');
         if(!shell)return;
+        const optionsPage = location.pathname.endsWith('/options.html');
         const initial=await command('status');
         if(!initial.protected&&!location.pathname.endsWith('/options.html'))return;
         const hideShell=!location.pathname.endsWith('/audit.html');
         shell.hidden=hideShell;
         const panel=document.createElement('section');panel.className='security-controls';panel.setAttribute('aria-label',t('securityTitle'));
-        const heading=document.createElement('h2');heading.textContent=t('securityTitle');panel.append(heading);
+        const heading=document.createElement('h2');heading.textContent=t(optionsPage ? 'settingsAdministration' : 'securityTitle');panel.append(heading);
         const note=document.createElement('p');note.textContent=t('securityScope');panel.append(note);
         const state=document.createElement('p');state.id='securityState';state.setAttribute('role','status');panel.append(state);
         const form=document.createElement('form');form.id='securitySettingsForm';panel.append(form);
@@ -137,7 +138,7 @@ const ThundySettings = (() => {
             if (!auditLimit.disabled && auditLimit.value === '') auditLimit.value = 2000;
             if (!auditDays.disabled && auditDays.value === '') auditDays.value = 30;
         };
-        let attachmentMode, attachmentThreshold, attachmentUnknown, attachmentSource;
+        let attachmentMode, attachmentThreshold, attachmentUnknown, attachmentSource, protectionSave;
         if (location.pathname.endsWith('/options.html')) {
             const waitHelp = document.createElement('p');
             waitHelp.textContent = t('linkOpeningOptionsHelp');
@@ -203,7 +204,34 @@ const ThundySettings = (() => {
             attachmentControls.push(attachmentMode,attachmentThreshold,attachmentUnknown);
             attachmentSource = document.createElement('p');
             group.append(attachmentSource);
-            form.append(group);
+            const scanning = document.getElementById('scanning');
+            const protection = document.createElement('div');
+            protection.className = 'security-controls';
+            const disclosure = (id, label, controls) => {
+                const details = document.createElement('details');
+                details.id = id;
+                const summary = document.createElement('summary');
+                summary.textContent = t(label);
+                details.append(summary, ...controls);
+                return details;
+            };
+            for (const input of [...linkControls, ...auditControls, ...attachmentControls]) {
+                input.setAttribute('form', form.id);
+            }
+            const links = disclosure('advanced-link-protection', 'settingsAdvancedLinks',
+                [enabled.parentElement, threshold.parentElement, unknown.parentElement,
+                    waitForResults.parentElement, autoOpenBelow.parentElement, waitHelp, linkSource, auditGroup]);
+            const attachments = disclosure('advanced-attachment-protection', 'settingsAdvancedAttachments', [group]);
+            protectionSave = document.createElement('button');
+            protectionSave.type = 'submit';
+            protectionSave.setAttribute('form', form.id);
+            protectionSave.dataset.protection = 'true';
+            protectionSave.textContent = t('settingsSaveProtection');
+            const protectionStatus = document.createElement('p');
+            protectionStatus.id = 'protectionSaveStatus';
+            protectionStatus.setAttribute('role', 'status');
+            protection.append(links, attachments, colorsSource, protectionSave, protectionStatus);
+            (scanning || form).append(protection);
         }
         const unlock=document.createElement('button');unlock.type='button';unlock.dataset.security='unlock';unlock.textContent=t('securityUnlock');form.append(unlock);
         const save=document.createElement('button');save.type='submit';save.textContent=t('securitySave');form.append(save);
@@ -226,16 +254,21 @@ const ThundySettings = (() => {
             const entry=document.createElement('section'),name=document.createElement('h2');name.textContent=config.name;entry.append(name);
             const p=document.createElement('p');p.textContent=t(configured[config.key]?'analysisProviderConfigured':'analysisProviderNoKey');entry.append(p);
             for(const [scope,tier] of Object.entries(config.capabilities)){const line=document.createElement('p');line.textContent=t('analysisData'+scope[0].toUpperCase()+scope.slice(1))+' · '+tier;entry.append(line);}
-            const test=configured.providerConnectionTests?.[id];if(test){const result=document.createElement('p');const keys={valid:'testApiKeyValid',invalid_key:'testApiKeyInvalid',rate_limited:'testApiKeyRateLimited',permission_denied:'testApiKeyPermissionDenied',error:'testApiKeyError'};result.textContent=t(keys[test.status]||'testApiKeyError')+' · '+(Number.isFinite(test.observedAt)?new Date(test.observedAt).toLocaleString():'—')+' · HTTP '+(Number.isInteger(test.httpStatus)&&test.httpStatus>=100&&test.httpStatus<600?test.httpStatus:'—');entry.append(result);}
+            const test=ThundyProviders.connectionTest(id,configured.providerConnectionTests?.[id]);if(test){const result=document.createElement('p');const keys={valid:'testApiKeyValid',invalid_key:'testApiKeyInvalid',rate_limited:'testApiKeyRateLimited',permission_denied:'testApiKeyPermissionDenied',error:'testApiKeyError'};result.textContent=t(keys[test.status]||'testApiKeyError')+' · '+(Number.isFinite(test.observedAt)?new Date(test.observedAt).toLocaleString():'—')+' · HTTP '+(Number.isInteger(test.httpStatus)&&test.httpStatus>=100&&test.httpStatus<600?test.httpStatus:'—');entry.append(result);}
             providers.append(entry);
         }
         };
         await refreshProviders();
         const providerChanged=(changes,area)=>{if(area==='local'&&providerKeys.some(key=>changes[key]))refreshProviders().catch(()=>{});};
         browser.storage.onChanged?.addListener(providerChanged);
-        panel.append(providers);
+        panel.id = 'administration';
+        panel.tabIndex = -1;
+        panel.classList.toggle('settings-section', optionsPage);
+        const tools = document.getElementById('data');
+        const providerSettings = document.getElementById('providers');
+        (providerSettings || panel).append(providers);
         document.body.prepend(panel);
-        const renderReporting = location.pathname.endsWith('/options.html') ? mountReporting(panel) : () => {};
+        const renderReporting = optionsPage ? mountReporting(tools || panel) : () => {};
         // Appearance preferences have their own save operation: no key tests,
         // permission prompts, scan restart or consent changes accompany it.
         let view,showDetails,displaySave,debugControls=[],debugRefresh=async()=>{},debugHide=()=>{};
@@ -251,7 +284,7 @@ const ThundySettings = (() => {
             const status=document.createElement('p');status.id='analysisDisplayStatus';status.setAttribute('role','status');section.append(status);
             const saved=await browser.storage.local.get(['analysisDefaultView','analysisShowHybridDetails']);view.value=saved.analysisDefaultView==='expert'?'expert':'simple';showDetails.checked=saved.analysisShowHybridDetails!==false;
             preferences.onsubmit=async event=>{event.preventDefault();displaySave.disabled=view.disabled=showDetails.disabled=true;status.textContent='';try{await set({analysisDefaultView:view.value,analysisShowHybridDetails:showDetails.checked});status.textContent=t('displaySaved');}catch(e){status.textContent=t(e.code==='ADMIN_LOCKED'?'securityLocked':'securityError');await refresh();}finally{displaySave.disabled=view.disabled=showDetails.disabled=!current?.unlocked;}};
-            const appearance=shell.querySelector('#appearance');if(appearance)appearance.after(section);else (shell.querySelector('main')||shell).prepend(section);
+            const appearance=shell.querySelector('#appearance');if(appearance)appearance.append(section);else (shell.querySelector('main')||shell).prepend(section);
 
             const debug=document.createElement('section');debug.className='security-controls';debug.id='apiDebugSettings';
             const debugTitle=document.createElement('h2');debugTitle.id='apiDebugTitle';debugTitle.textContent=t('apiDebugTitle');debug.setAttribute('aria-labelledby',debugTitle.id);debug.append(debugTitle);
@@ -263,7 +296,7 @@ const ThundySettings = (() => {
             for(const [button,key,id] of [[debugPreview,'apiDebugPreview','apiDebugPreview'],[debugExport,'apiDebugExport','apiDebugExport'],[debugClear,'apiDebugClear','apiDebugClear']]){button.type='button';button.id=id;button.textContent=t(key);debug.append(button);}
             const openDebug=document.createElement('button');openDebug.type='button';openDebug.id='apiDebugOpen';openDebug.textContent=t('apiDebugOpen');openDebug.onclick=()=>browser.tabs.create({url:browser.runtime.getURL('api_debug.html')});debug.append(openDebug);
             const debugState=document.createElement('p');debugState.id='apiDebugStatus';debugState.setAttribute('role','status');debug.append(debugState);
-            const debugContent=document.createElement('pre');debugContent.id='apiDebugContent';debugContent.tabIndex=0;debugContent.hidden=true;debugContent.setAttribute('aria-label',t('apiDebugPreview'));debugContent.style.cssText='max-height:24rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere';debug.append(debugContent);section.after(debug);
+            const debugContent=document.createElement('pre');debugContent.id='apiDebugContent';debugContent.tabIndex=0;debugContent.hidden=true;debugContent.setAttribute('aria-label',t('apiDebugPreview'));debugContent.style.cssText='max-height:24rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere';debug.append(debugContent);(tools || section).append(debug);
             debugControls=[debugEnabled,debugSave,debugPreview,debugExport,debugClear];let debugBusy=false;
             debugHide=()=>{debugContent.textContent='';debugContent.hidden=true;};
             debugRefresh=async()=>{if(!current?.unlocked){debugHide();return;}const result=await command('apiDebugStatus');debugEnabled.checked=result.enabled;};
@@ -277,11 +310,37 @@ const ThundySettings = (() => {
             debugExport.onclick=()=>debugRun(async()=>{const result=await command('apiDebugReport');let url;try{url=URL.createObjectURL(new Blob([JSON.stringify(result.report,null,2)],{type:'application/json'}));await browser.downloads.download({url,filename:'thundy-api-debug.json',saveAs:true});debugState.textContent=t('auditExported');}finally{if(url)URL.revokeObjectURL(url);}});
             debugClear.onclick=()=>debugRun(async()=>{await command('apiDebugClear');debugHide();debugState.textContent=t('apiDebugCleared');});
         }
-        let current;
+        let current, pendingSection = optionsPage ? location.hash.slice(1) : '';
+        const focusSection = () => {
+            if (!pendingSection || !current) return;
+            if (!current.unlocked) {
+                if (document.activeElement !== admin) admin.focus();
+                return;
+            }
+            const target = document.getElementById(pendingSection);
+            pendingSection = '';
+            if (!target) return;
+            if (target.tagName === 'DETAILS') target.open = true;
+            const focus = target.querySelector(':scope > summary') || target;
+            if (!focus.hasAttribute('tabindex') && focus.tagName !== 'SUMMARY') focus.tabIndex = -1;
+            focus.focus();
+            target.scrollIntoView?.({block:'start'});
+        };
+        if (optionsPage) window.addEventListener('hashchange', () => {
+            pendingSection = location.hash.slice(1);
+            focusSection();
+        });
         const refresh=async()=>{
             try{current=await command('status');shell.hidden=hideShell&&!current.unlocked;
+                if (optionsPage && tools) {
+                    const destination = current.unlocked ? tools.parentElement : document.body;
+                    if (panel.parentElement !== destination) {
+                        if (current.unlocked) tools.before(panel);
+                        else document.body.prepend(panel);
+                    }
+                }
                 state.textContent=t(current.protected?current.unlocked?'securityUnlocked':'securityLocked':'securityOptional');
-                for(const input of [approval,adminConfirm,approvalConfirm,save,view,showDetails,displaySave,...linkControls,...auditControls,...debugControls,...attachmentControls])if(input)input.disabled=!current.unlocked;
+                for(const input of [approval,adminConfirm,approvalConfirm,save,protectionSave,view,showDetails,displaySave,...linkControls,...auditControls,...debugControls,...attachmentControls])if(input)input.disabled=!current.unlocked;
                 adminConfirm.parentElement.hidden=!current.unlocked;approvalConfirm.parentElement.hidden=!current.unlocked;
                 admin.autocomplete=current.unlocked?'new-password':'current-password';admin.parentElement.firstChild.textContent=t(current.unlocked?'securityAdminPassword':'securityUnlockPassword');
                 disable.hidden=!current.protected||!current.unlocked;lock.hidden=!current.protected||!current.unlocked;unlock.hidden=!current.protected||current.unlocked;recoveryGroup.hidden=!current.protected||current.unlocked;
@@ -321,18 +380,19 @@ const ThundySettings = (() => {
                 }
                 renderReporting(current.reporting,current.unlocked);
                 await debugRefresh();
+                focusSection();
             }catch(_){shell.hidden=hideShell;debugHide();for(const input of [...linkControls,...auditControls,...debugControls,...attachmentControls])input.disabled=true;state.textContent=t('securityError');}
         };
         const run=async fn=>{if(busy)return;busy=true;output.textContent='';try{await fn();await refresh();}catch(e){output.textContent=t(e.code==='PASSWORD_WAIT'?'securityWait':['PASSWORD_LENGTH','PASSWORDS_DISTINCT'].includes(e.code)?'securityLength':e.code==='PASSWORD_CONFIRM'?'securityConfirmMismatch':'securityError');if(e.code==='ADMIN_LOCKED')await refresh();}finally{busy=false;for(const input of [admin,adminConfirm,approval,approvalConfirm,recovery,recoveryAdmin,recoveryConfirm])input.value='';}};
         const confirm=(password,repeated)=>{if(password!==repeated)throw Object.assign(Error('PASSWORD_CONFIRM'),{code:'PASSWORD_CONFIRM'});};
         unlock.onclick=()=>run(async()=>{token=(await command('unlock',{password:admin.value})).token;connect();});
-        form.onsubmit=event=>{event.preventDefault();run(async()=>{confirm(admin.value,adminConfirm.value);confirm(approval.value,approvalConfirm.value);const result=await command('configure',{adminPassword:admin.value||undefined,approvalPassword:approval.value||undefined,
+        form.onsubmit=event=>{event.preventDefault();run(async()=>{if (!event.submitter?.dataset.protection) { confirm(admin.value,adminConfirm.value);confirm(approval.value,approvalConfirm.value); }const result=await command('configure',{adminPassword:event.submitter?.dataset.protection ? undefined : admin.value||undefined,approvalPassword:event.submitter?.dataset.protection ? undefined : approval.value||undefined,
             ...(!current.policy.managed ? {policy:{enabled:enabled.checked,threshold:Number(threshold.value),unknown:unknown.checked?'approval':'warn',
                 ...(waitForResults ? {waitForResults:waitForResults.checked,autoOpenBelow:autoOpenBelow.value === '' ? null : autoOpenBelow.valueAsNumber} : {})}} : {}),
             ...(auditLimit && !current.linkAudit?.managed ? {linkAudit:{maxRecords:unlimitedEntries.checked ? null : auditLimit.valueAsNumber,
                 retentionDays:unlimitedDays.checked ? null : auditDays.valueAsNumber}} : {}),
             ...(attachmentMode && !current.attachmentPolicy?.managed ? {attachmentPolicy:{mode:attachmentMode.value,threshold:Number(attachmentThreshold.value),unknown:attachmentUnknown.value}} : {})
-        });token=null;output.textContent=result.recovery?t('securityRecoverySave')+' '+result.recovery:t('securitySaved');});};
+        });token=null;const status=event.submitter?.dataset.protection ? document.getElementById('protectionSaveStatus') : output;status.textContent=result.recovery?t('securityRecoverySave')+' '+result.recovery:t('securitySaved');});};
         lock.onclick=()=>run(async()=>{await command('lock');token=null;});
         disable.onclick=()=>run(async()=>{if(!window.confirm(t('securityDisableConfirm')))return;await command('disableAdmin');token=null;});
         recover.onclick=()=>run(async()=>{confirm(recoveryAdmin.value,recoveryConfirm.value);const result=await command('recover',{recovery:recovery.value,password:recoveryAdmin.value});token=null;output.textContent=t('securityRecoverySave')+' '+result.recovery;});

@@ -1,0 +1,19 @@
+From: Thundy Test <sender@example.invalid>
+To: Thunderbird Test <recipient@example.invalid>
+Subject: Thundy AV test message
+Date: Wed, 09 Dec 2026 10:00:00 +0100
+Message-ID: <thundy-first-check@example.invalid>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="thundy-first-check"
+
+--thundy-first-check
+Content-Type: text/html; charset=UTF-8
+
+<p>Open the test link to check the Thundy dialog: <a href="https://example.invalid/thundy-test">Test link</a>.</p>
+<p>Choose Cancel in the dialog. The text attachment is available for testing Thundy’s save action.</p>
+--thundy-first-check
+Content-Type: text/plain; charset=UTF-8
+Content-Disposition: attachment; filename="thundy-test.txt"
+
+Plain-text sample for Thundy AV.
+--thundy-first-check--

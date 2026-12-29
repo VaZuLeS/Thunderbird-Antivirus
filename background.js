@@ -10,7 +10,7 @@ const Logger = {
 const providerTransfers = new Map();
 const activeProviderTransfers = new Set();
 const transferEndpoints = {
-    hybridanalysis: {link:'https://hybrid-analysis.com/api/v2/quick-scan/url-for-analysis', attachment:'https://hybrid-analysis.com/api/v2/quick-scan/file'},
+    hybridanalysis: {link:'https://hybrid-analysis.com/api/v2/quick-scan/url', attachment:'https://hybrid-analysis.com/api/v2/quick-scan/file'},
     urlscan: {link:'https://urlscan.io/api/v1/scan/'}
 };
 
@@ -167,18 +167,52 @@ function messageReportOptions(message, options = {}) {
     const reportScope=occurrenceMetadataKey(getAnalysisRuntimeId(),message?.id);
     return reportScope ? {...options,reportScope} : options;
 }
+
+async function attachmentMessageContentProof(message) {
+    const limit = 25 * 1024 * 1024;
+    if (!Number.isSafeInteger(message?.size) || message.size <= 0 || message.size > limit) return null;
+    try {
+        const file = await browser.messages.getRaw(message.id, {decrypt:false,data_format:'File'});
+        if (!Number.isSafeInteger(file.size) || file.size <= 0 || file.size > limit) return null;
+        const bytes = await file.arrayBuffer();
+        if (bytes.byteLength !== file.size) return null;
+        return 'raw-v1:' + file.size + ':' + await get_sha256_hash(bytes);
+    } catch (_) {
+        return null;
+    }
+}
 const MAX_SOURCE_SNAPSHOTS = 64;
 const MAX_SOURCE_SNAPSHOT_BYTES = 1024 * 1024;
 const messageAnalyses = typeof ExpiringMap !== 'undefined' ? new ExpiringMap(900000, () => Date.now(), {
     maxSize: MAX_MESSAGE_ANALYSES, autoExpire: true,
     onEvict: ready => Promise.resolve(ready).then(context => { if(!context.scanJobOwner)context.dispose(); }).catch(() => {})
 }) : new Map();
+async function openScanSettings(section, provider) {
+    const allowed = ['scanning', 'privacy', 'providers', 'administration', 'senders'];
+    const target = section === 'providers' && ['hybridanalysis', 'virustotal', 'urlhaus', 'urlscan', 'ip'].includes(provider)
+        ? 'provider-' + provider
+        : allowed.includes(section) ? section : null;
+    if (!target) {
+        await browser.runtime.openOptionsPage();
+        return;
+    }
+    const page = browser.runtime.getURL('options.html');
+    const tabs = await browser.tabs.query({});
+    const existing = tabs.find(tab => tab.url?.split(/[?#]/)[0] === page);
+    if (existing) {
+        await browser.tabs.update(existing.id, {url:page + '#' + target, active:true});
+    } else {
+        await browser.tabs.create({url:page + '#' + target});
+    }
+}
+
 async function getMessageAnalysisContext(message, tabId = null, inventory = {}) {
     if (typeof ThundyAnalysis === 'undefined' || !message) return null;
     const key = typeof resolveMessageStorageKey === 'function' ? resolveMessageStorageKey(message) : message.headerMessageId || 'message:' + message.id;
     const pinned = typeof ThundyScans !== 'undefined' ? ThundyScans.contextFor?.(message.id) : null;
     if(pinned && !pinned.disposed && pinned.headerMessageId===key) {
         if(tabId!=null)pinned.tabs.add(tabId);
+        if (inventory.attachments) pinned.setAttachmentInventory(inventory.attachments);
         return pinned;
     }
     const contextKey = key + ':' + message.id;
@@ -186,9 +220,10 @@ async function getMessageAnalysisContext(message, tabId = null, inventory = {}) 
         const ready = (async () => {
             // Labels must come from the actual message, not a shared Message-ID cache.
             const currentParts = new Map();
+            let listedAttachments = [];
             const verifiedHashes = new Map();
             const currentLinks = new Set();
-            const linkRefs = new Map(), usedLinkRefs = new Set();
+            const linkRefs = new Map(), usedLinkRefs = new Set(), storedLinkRefs = new Set();
             let nextLinkIndex = 0;
             function linkRef(url, index) {
                 if (!linkRefs.has(url)) {
@@ -204,6 +239,7 @@ async function getMessageAnalysisContext(message, tabId = null, inventory = {}) 
             let currentCoverage = {state:'failed',reason:'read_failed'};
             try {
                 const attachments = inventory.attachments || await browser.messages.listAttachments(message.id);
+                listedAttachments = attachments;
                 for (const item of attachments.slice(0,100)) currentParts.set(String(item.partName), item.name || '');
             } catch (_) { /* unreadable inventory stays unknown */ }
             try {
@@ -217,7 +253,10 @@ async function getMessageAnalysisContext(message, tabId = null, inventory = {}) 
                 if (!saved) return saved;
                 saved = ThundyAnalysis.resources({...saved,links:Array.isArray(saved.links) ? saved.links.map((item,index) => {
                     const url = canonicalHttpUrl(item?.url);
-                    return url && currentLinks.has(url) ? {...item,analysisResourceRef:linkRef(url,index)} : item;
+                    if (!url || !currentLinks.has(url)) return item;
+                    const ref = linkRef(url,index);
+                    storedLinkRefs.add(ref);
+                    return {...item,analysisResourceRef:ref};
                 }) : saved.links});
                 // Numeric IDs and metadata alone cannot bind historical findings.
                 const attachments = (saved.attachments || []).filter(item => item.partName && currentParts.has(String(item.partName)) && currentParts.get(String(item.partName)) === item.attachment_name && verifiedHashes.has(String(item.partName)) && typeof item.hybrid_sha256 === 'string' && verifiedHashes.get(String(item.partName)) === item.hybrid_sha256.toLowerCase());
@@ -230,17 +269,39 @@ async function getMessageAnalysisContext(message, tabId = null, inventory = {}) 
             if (currentCoverage.state !== 'checked') model.data.local = {...currentCoverage,source:'local',observedAt:Date.now()};
             let snapshotCreated = false, persistenceQueue = Promise.resolve(), flushGeneration = 0;
             let reportBindings = new Map();
-            const context = { disposed: false, model, snapshotId, persistenceFailed:false, headerMessageId: key, messageId: message.id, tabs: new Set(), timer: null,
+            const journal = typeof ThundyJournal !== 'undefined' && typeof indexedDB !== 'undefined'
+                ? createMessageJournal(message, () => context.schedule()) : null;
+            const context = { journal, disposed: false, model, snapshotId, persistenceFailed:false, headerMessageId: key, messageId: message.id, tabs: new Set(), timer: null,
                 isCached() { return messageAnalyses.get(contextKey) === ready; },
-                dispose() { context.disposed = true; if (context.timer) clearTimeout(context.timer); context.timer = null; context.tabs.clear(); reportBindings.clear(); linkRefs.clear(); usedLinkRefs.clear(); },
-                event(event) { if (context.disposed || !context.scanJobOwner && messageAnalyses.get(contextKey) !== ready) { context.dispose(); return false; } messageAnalyses.touch?.(contextKey); const valid = model.event(event); if (valid) context.schedule(); return valid; },
+                dispose() { context.disposed = true; if (context.timer) clearTimeout(context.timer); context.timer = null; context.tabs.clear(); reportBindings.clear(); linkRefs.clear(); usedLinkRefs.clear(); storedLinkRefs.clear(); },
+                event(event) {
+                    if (context.disposed || !context.scanJobOwner && messageAnalyses.get(contextKey) !== ready) {
+                        context.dispose();
+                        return false;
+                    }
+                    messageAnalyses.touch?.(contextKey);
+                    if (journal) {
+                        try { journal.record(event, event.journalRun || context.scanRunId || snapshotId); }
+                        catch (_) { /* A diagnostic cannot prevent evaluation. */ }
+                    }
+                    const valid = model.event(event);
+                    if (valid) context.schedule();
+                    return valid;
+                },
                 cached(provider, scope, verdict, observedAt) { context.event({ provider, scope, phase: 'cache', state: verdict === 'unknown' ? 'received' : 'checked', verdict, observedAt }); },
+                setAttachmentInventory(attachments) { listedAttachments = attachments; },
                 forAttachment(partName, name, hash) { if (name != null) currentParts.set(String(partName), name); if (/^[0-9a-f]{64}$/i.test(hash || '')) verifiedHashes.set(String(partName), hash.toLowerCase()); return ThundyAnalysis.bind(context, ['attachment:' + partName]); },
                 async resourceRecord() {
                     const saved = sourceRecord(await getFromStore(await getSharedDB(), 'hybridanalysis', key,messageReportOptions(message)));
                     if (!saved) return null;
                     // Unbound legacy findings may remain unknown summaries, never named popup resources.
                     return {...saved,attachments:(saved.attachments || []).filter(item => item.partName && currentParts.get(String(item.partName)) === item.attachment_name)};
+                },
+                linkTarget(ref) {
+                    for (const [url, bound] of linkRefs) {
+                        if (bound === ref && currentLinks.has(url)) return url;
+                    }
+                    return null;
                 },
                 async forLinks(urls) {
                     for (const url of urls) { const key=canonicalHttpUrl(url); if(key)currentLinks.add(key); }
@@ -249,7 +310,10 @@ async function getMessageAnalysisContext(message, tabId = null, inventory = {}) 
                         const links = Array.isArray(saved?.links) ? saved.links : [];
                         return ThundyAnalysis.bind(context, urls.map(url => {
                             const index = links.findIndex(item => item && sameAnalysisUrl(item.url,url));
-                            return index < 0 ? null : linkRef(canonicalHttpUrl(url),index);
+                            if (index < 0) return null;
+                            const ref = linkRef(canonicalHttpUrl(url),index);
+                            storedLinkRefs.add(ref);
+                            return ref;
                         }));
                     } catch (_) { return ThundyAnalysis.bind(context, []); }
                 },
@@ -264,7 +328,9 @@ async function getMessageAnalysisContext(message, tabId = null, inventory = {}) 
                     const connectionTests = (await browser.storage.local.get('providerConnectionTests')).providerConnectionTests || {};
                     const authorized = await authorizeMessageScan(message);
                     await Promise.all(ThundyAnalysis.providers.map(async provider => {
-                        providerAccess[provider] = {configured:!!configured[provider],testStatus:['valid','invalid_key','rate_limited','permission_denied','error'].includes(connectionTests[provider]?.status)?connectionTests[provider].status:null,testedAt:Number.isFinite(connectionTests[provider]?.observedAt)?connectionTests[provider].observedAt:null};
+                        const savedTest = connectionTests[provider];
+                        const test = savedTest && ThundyProviders.connectionTest(provider, savedTest);
+                        providerAccess[provider] = {configured:!!configured[provider],testStatus:['valid','invalid_key','rate_limited','permission_denied','error'].includes(test?.status)?test.status:null,testedAt:Number.isFinite(test?.observedAt)?test.observedAt:null};
                         const enabled = provider === 'virustotal'
                             ? ((apikey_virustotal || !virusTotalIpConfigured) && providerEnabled(provider)) || (virusTotalIpConfigured && providerEnabled(provider,'ip'))
                             : providerEnabled(provider,provider === 'abuseipdb' ? 'ip' : undefined);
@@ -292,6 +358,7 @@ async function getMessageAnalysisContext(message, tabId = null, inventory = {}) 
                     const nextBindings = new Map();
                     const hybridReports = {};
                     const urlscanReports = {};
+                    const linkChecks = [];
                     const resourceDetections = {};
                     const attachmentRisk = {};
                     let hybridReportsTruncated=false,hybridReportBudget=500000;
@@ -302,6 +369,11 @@ async function getMessageAnalysisContext(message, tabId = null, inventory = {}) 
                             const url = new URL(item.url);
                             const ref = item.analysisResourceRef;
                             resourceLabels[ref] = clean(url.origin + url.pathname);
+                            if (typeof ThundyScans !== 'undefined' && ThundyScans.sensitiveLink && linkChecks.length<100) {
+                                const sensitive=ThundyScans.sensitiveLink(item.url);
+                                linkChecks.push({ref,sensitive,label:clean(sensitive?url.origin:url.origin+url.pathname),
+                                    results:ThundyProviderResults.linkSummary(item)});
+                            }
                             const reportUrl = safeUrlscanReport(item.urlscan?.reportUrl);
                             if (reportUrl && /^link:[0-9]{1,6}$/.test(ref)) urlscanReports[ref] = reportUrl;
                         }
@@ -336,12 +408,21 @@ async function getMessageAnalysisContext(message, tabId = null, inventory = {}) 
                         }
                         if (!context.scanRunId) ThundyAnalysis.refreshStored(model,current);
                         data = JSON.parse(JSON.stringify(model.data));
-                        const displaced = row => usedLinkRefs.has(row.resource) && !Object.hasOwn(resourceLabels,row.resource);
+                        const displaced = row => storedLinkRefs.has(row.resource) && !Object.hasOwn(resourceLabels,row.resource);
                         const unbound = data.rows.filter(displaced);
                         data.rows = data.rows.filter(row => !displaced(row));
                         sourceHistory = ThundyAnalysis.history({...saved,attachments:(saved?.attachments || []).filter(item => !current.attachments.includes(item)),
                             links:(saved?.links || []).filter(item => !currentLinks.has(canonicalHttpUrl(item.url)))},snapshotId,unbound);
                     } catch (_) { /* retain known live metadata */ }
+                    const linkInventoryLabels = {};
+                    const spareLabels = Math.max(0, 500 - Object.keys(resourceLabels).length - currentParts.size);
+                    for (const address of currentLinks) {
+                        const ref = linkRefs.get(address);
+                        if (ref && Object.hasOwn(resourceLabels,ref)) continue;
+                        if (Object.keys(linkInventoryLabels).length >= spareLabels) break;
+                        const url = new URL(address);
+                        linkInventoryLabels[ref || linkRef(address,nextLinkIndex)] = clean(url.origin + url.pathname);
+                    }
                     for (const [partName,name] of currentParts) {
                         const ref = 'attachment:' + partName;
                         if (!ThundyAnalysis.validResource(ref)) continue;
@@ -354,8 +435,17 @@ async function getMessageAnalysisContext(message, tabId = null, inventory = {}) 
                     data ||= JSON.parse(JSON.stringify(model.data));
                     const {local,rows} = data;
                     const protection = security ? ThundySecurity.decision({...ThundySecurity.defaults,...security.policy},{score:local.score,coverage:local.state,verdict:rows.some(row=>row.verdict==='malicious')?'MALICIOUS':rows.length && rows.every(row=>['none','suspicious'].includes(row.verdict)&&row.state==='checked')?rows.some(row=>row.verdict==='suspicious')?'SUSPICIOUS':'CLEAN':'UNKNOWN'}) : null;
-                    const view = { ...data, displayPreferences, hybridReports, hybridReportsTruncated, urlscanReports, scanJob:context.scanJob || {state:'idle',migration:displaySettings.scanMode===undefined,manualAllowed:mayTransmitExternally()}, scanRunId:context.scanRunId || null, contextToken:context.snapshotId, protection, providerAccess, providerNames:typeof ThundyProviders !== 'undefined' ? Object.fromEntries(Object.entries(ThundyProviders.registry).map(([id,v])=>[id,v.name])) : undefined, sourceHistory, attachmentActions:typeof ThundyAttachmentDownload !== 'undefined', sourcePersistenceFailed:context.persistenceFailed, sourcePersistenceReason:context.persistenceReason || null, sourcePersistenceError:context.persistenceError || null, diagnosticRun:context.diagnosticRun||null, reportArchiveBlocked:typeof wasReportArchiveBlocked === 'function' && wasReportArchiveBlocked(key), resourceLabels, availability, diagnostics: { backoffs }, messageId: message.id };
+                    // Explicit submissions arrive after the initial (often blocked)
+                    // scan plan. Re-evaluate only references bound to this message.
+                    const awaitingReport = current?.links?.some(item =>
+                        ThundyProviderResults.urlscanPending(item.urlscan) ||
+                        item.state === 'UPLOADED' && (item.hybrid_sha256 || item.hybrid_quick_scan_id || item.hybrid_submission_id || item.hybrid_job_id));
+                    const view = { ...data, journal:journal?.snapshot(), displayPreferences, hybridReports, hybridReportsTruncated, urlscanReports, scanJob:context.scanJob || {state:'idle',migration:displaySettings.scanMode===undefined,manualAllowed:mayTransmitExternally()}, scanRunId:context.scanRunId || null, contextToken:context.snapshotId, protection, providerAccess, providerNames:typeof ThundyProviders !== 'undefined' ? Object.fromEntries(Object.entries(ThundyProviders.registry).map(([id,v])=>[id,v.name])) : undefined, sourceHistory, attachmentActions:typeof ThundyAttachmentDownload !== 'undefined', sourcePersistenceFailed:context.persistenceFailed, sourcePersistenceReason:context.persistenceReason || null, sourcePersistenceError:context.persistenceError || null, diagnosticRun:context.diagnosticRun||null, reportArchiveBlocked:typeof wasReportArchiveBlocked === 'function' && wasReportArchiveBlocked(key), resourceLabels, availability, diagnostics: { backoffs }, messageId: message.id };
                     view.inlineProviderIds = getInlineProviderIds();
+                    view.inlineAttachmentLabels = Object.fromEntries(listedAttachments.flatMap(({partName,name}) => {
+                        const ref = 'attachment:' + partName;
+                        return ThundyAnalysis.validResource(ref) ? [[ref,clean(name)]] : [];
+                    }));
                     const threat = context.bannerThreat;
                     const assessment = local.assessment;
                     const relevantThreat = assessment && threat?.assessment?.runtimeId === assessment.runtimeId &&
@@ -364,11 +454,15 @@ async function getMessageAnalysisContext(message, tabId = null, inventory = {}) 
                     view.sourceSessionOnly = context.sourceSessionOnly === true;
                     view.resourceDetections = resourceDetections;
                     view.attachmentRisk = attachmentRisk;
+                    view.singleLinkChecks = true;
+                    view.linkInventoryLabels = linkInventoryLabels;
+                    view.linkChecks = linkChecks;
                     view.transferProviders = mayTransmitExternally() ? {
                         link: [apikey_hybridanalysis && providerEnabled('hybridanalysis') && 'hybridanalysis',
                             urlscanApikey && providerEnabled('urlscan') && 'urlscan'].filter(id => id && tierAtLeast('max')),
                         attachment: apikey_hybridanalysis && providerEnabled('hybridanalysis') && tierAtLeast('balanced') ? ['hybridanalysis'] : []
                     } : null;
+                    if (awaitingReport) view.scanJob = {...view.scanJob,pending:true};
                     return project ? project(view,current) : view;
                 },
                 async flush() {
@@ -425,6 +519,7 @@ async function getMessageAnalysisContext(message, tabId = null, inventory = {}) 
     const context = await messageAnalyses.get(contextKey);
     messageAnalyses.touch?.(contextKey);
     if (tabId != null) context.tabs.add(tabId);
+    if (inventory.attachments) context.setAttachmentInventory(inventory.attachments);
     return context;
 }
 function clearAnalysisMemory() {
@@ -576,7 +671,7 @@ browser.storage.onChanged.addListener((changes, area) => {
             }
         }).catch(()=>{});
     }
-    if (typeof ThundyScans !== 'undefined' && (providerSetupChanged || ['scanMode','alwaysManual','autoScanLinks','externalAnalysisConsent','privacyTier','scanningEnabledSenders'].some(key=>changes[key]))) { ThundyScans.reconfigure();apiGateway.abortAll(); }
+    if (typeof ThundyScans !== 'undefined' && (providerSetupChanged || ['scanMode','submitUrlscan','submitHybrid','alwaysManual','autoScanLinks','externalAnalysisConsent','privacyTier','scanningEnabledSenders'].some(key=>changes[key]))) { ThundyScans.reconfigure();apiGateway.abortAll(); }
     if (changes.thundySecurityV1) {
         for (const ready of messageAnalyses.values()) Promise.resolve(ready).then(async context => {
             for (const tabId of context.tabs || []) { try { const current=await getFirstDisplayedMessage(tabId,{throwOnError:true});if(current?.id===context.messageId) await injectTimeOfClickProtection(tabId,[],current.id); }catch(_){} }
@@ -914,43 +1009,51 @@ async function persistThreatIntelSummary(message, summary) {
   }
 }
 
-function attachmentRiskEvidence(item, digest, archived) {
+function attachmentRiskEvidence(item, digest, archived, contentProof = null) {
   const {bound,fullyBound} = ThundyProviderResults.boundAttachmentReports(item.report,digest);
   // An assessment derived from a mixed legacy response cannot be bound separately.
   const assessment = fullyBound ? item.assessment : null;
   const hybrid = ThundyProviderResults.stored('hybridanalysis', {assessment, report:bound.length ? bound : null});
-  const time = typeof item.report_fetched_at === 'string' ? Date.parse(item.report_fetched_at) : NaN;
-  const observedAt = Number.isFinite(time) ? time : null;
-  const confirmed = item.state !== 'UPLOADED' && hybrid.verdict !== 'unknown' &&
+  const boundHistory = archived && contentProof !== null && contentProof === item.messageContentProof;
+  const hybridTime = Date.parse(item.report_fetched_at || '');
+  const hybridConfirmed = item.state !== 'UPLOADED' && hybrid.verdict !== 'unknown' &&
     hybrid.completion === 'complete' && bound.length > 0 && fullyBound &&
     bound.every(ThundyProviderResults.hybridCompletionConfirmed);
-  const stats = archived ? null : item.virustotal_stats;
+  const stats = !archived || boundHistory ? item.virustotal_stats : null;
+  const virusTotalTime = Date.parse(item.virustotalObservedAt || '');
+  const virusTotalConfirmed = Number.isSafeInteger(stats?.malicious) && stats.malicious >= 0 &&
+    Number.isSafeInteger(stats.suspicious) && stats.suspicious >= 0 &&
+    (stats.malicious > 0 || stats.suspicious > 0 || stats.harmless > 0 || stats.undetected > 0);
   const virusTotal = Number.isFinite(stats?.malicious) && stats.malicious > 0 ? 'malicious' :
     Number.isFinite(stats?.suspicious) && stats.suspicious > 0 ? 'suspicious' : 'unknown';
-  return {digest, archived, observedAt, confirmed, hybrid:hybrid.verdict, virusTotal};
+  return {digest, archived, providers:[
+    {provider:'Hybrid Analysis',verdict:hybrid.verdict,confirmed:hybridConfirmed,observedAt:Number.isFinite(hybridTime) ? hybridTime : null},
+    {provider:'VirusTotal',verdict:virusTotal,confirmed:virusTotalConfirmed,observedAt:Number.isFinite(virusTotalTime) ? virusTotalTime : null}
+  ]};
 }
 
 function attachmentFindingStrength(verdict) {
   return verdict === 'malicious' ? 2 : verdict === 'suspicious' ? 1 : 0;
 }
 function selectAttachmentRiskFinding(items, name) {
-  let latestCompleted = -Infinity;
+  const latestCompleted = new Map();
   for (const item of items) {
-    if (!item.archived && item.confirmed && item.observedAt !== null) {
-      latestCompleted = Math.max(latestCompleted, item.observedAt);
+    if (item.archived) continue;
+    for (const {provider,confirmed,observedAt} of item.providers) {
+      if (confirmed && observedAt !== null) latestCompleted.set(provider,Math.max(latestCompleted.get(provider) ?? -Infinity,observedAt));
     }
   }
   let best = null;
   // Current records precede archived ones, so ties preserve current provenance.
   for (const item of items) {
-    if (item.archived && item.observedAt !== null && latestCompleted > item.observedAt) continue;
-    for (const [provider, verdict] of [['Hybrid Analysis',item.hybrid],['VirusTotal',item.virusTotal]]) {
+    for (const {provider,verdict,observedAt} of item.providers) {
+      if (item.archived && observedAt !== null && latestCompleted.get(provider) > observedAt) continue;
       const strength = attachmentFindingStrength(verdict);
       if (strength > attachmentFindingStrength(best?.verdict)) {
-        best = {name,verdict,provider,...(item.archived ? {source:'archive',observedAt:item.observedAt} : {})};
+        best = {name,verdict,provider,...(item.archived ? {source:'archive',observedAt} : {})};
       } else if (strength && item.archived && best?.source === 'archive' && verdict === best.verdict &&
-          (item.observedAt ?? -Infinity) > (best.observedAt ?? -Infinity)) {
-        best.observedAt = item.observedAt;
+          (observedAt ?? -Infinity) > (best.observedAt ?? -Infinity)) {
+        best = {name,verdict,provider,source:'archive',observedAt};
       }
     }
   }
@@ -965,21 +1068,23 @@ async function collectAttachmentFindings(message) {
     const key = typeof resolveMessageStorageKey === 'function' ? resolveMessageStorageKey(message) : message.headerMessageId || 'message:' + message.id;
     const record = await getFromStore(await getSharedDB(), 'hybridanalysis', key,messageReportOptions(message,{includeHistory:'attachment'}));
     const candidates = new Map();
+    const archive = record?.analysisReportArchive;
+    const archiveEntries = archive?.schemaVersion === 1 && Array.isArray(archive.entries) ? archive.entries : [];
+    const hasBoundHistory = archiveEntries.some(entry => entry?.kind === 'attachment' && entry.resource?.messageContentProof &&
+      (entry.resource.virustotal_stats?.malicious > 0 || entry.resource.virustotal_stats?.suspicious > 0));
+    const contentProof = hasBoundHistory ? await attachmentMessageContentProof(message) : null;
     const add = (item, archived) => {
       if (typeof item?.partName !== 'string' || !/^[0-9]+(?:\.[0-9]+)*$/.test(item.partName) ||
           typeof item.hybrid_sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(item.hybrid_sha256)) return;
       if (!candidates.has(item.partName)) candidates.set(item.partName, []);
-      candidates.get(item.partName).push(attachmentRiskEvidence(item,item.hybrid_sha256.toLowerCase(),archived));
+      candidates.get(item.partName).push(attachmentRiskEvidence(item,item.hybrid_sha256.toLowerCase(),archived,contentProof));
     };
     for (const item of Array.isArray(record?.attachments) ? record.attachments : []) add(item,false);
-    const archive = record?.analysisReportArchive;
-    if (archive?.schemaVersion === 1 && Array.isArray(archive.entries)) {
-      for (const entry of archive.entries) {
-        if (entry?.kind === 'attachment') add(entry.resource,true);
-      }
+    for (const entry of archiveEntries) {
+      if (entry?.kind === 'attachment') add(entry.resource,true);
     }
     for (const [part, items] of candidates) {
-      if (!items.some(item => attachmentFindingStrength(item.hybrid) || attachmentFindingStrength(item.virusTotal))) candidates.delete(part);
+      if (!items.some(item => item.providers.some(({verdict}) => attachmentFindingStrength(verdict)))) candidates.delete(part);
     }
     if (!candidates.size) return [];
     const current=await browser.messages.listAttachments(message.id);
@@ -1085,7 +1190,7 @@ async function collectLinkFindings(message, fullMessage = null) {
         for (const url of urls) {
             const fact = saved.get(url);
             if (['malicious', 'suspicious'].includes(fact?.verdict)) {
-                findings.push({url, verdict: fact.verdict, provider: fact.provider === 'hybridanalysis' ? 'Hybrid Analysis' : 'URLScan.io', source: fact.source});
+                findings.push({url, ...(fact.isolated?{isolated:true}:{}), verdict: fact.verdict, provider: fact.provider === 'hybridanalysis' ? 'Hybrid Analysis' : 'URLScan.io', source: fact.source});
             }
         }
         return findings;
@@ -1729,7 +1834,7 @@ async function indexedDB_save_links_objects_to_db(message, urlObjects) {
             seen.add(item.url);
             const next = incoming.get(item.url);
             if (!next) return item;
-            if (next.state === 'UNKNOWN' && (item.report != null || item.urlscan != null || item.hybrid_verdict != null || ['KNOWN', 'UPLOADED'].includes(item.state))) return item;
+            if (next.state === 'UNKNOWN' && (item.autoAttempts || item.report != null || item.urlscan != null || item.hybrid_verdict != null || ['KNOWN', 'UPLOADED'].includes(item.state))) return item;
             return item.urlscan != null && next.urlscan == null ? { ...next, urlscan: item.urlscan } : next;
           });
           for (const item of newLinks) if (!seen.has(item.url)) { recordToSave.links.push(item); seen.add(item.url); }
@@ -1968,10 +2073,10 @@ async function persistUrlscanLinkResult(message, url, res, strict = false, expec
                 if (strict) throw Error('MESSAGE_CONTEXT_CHANGED');
                 return existingRecord;
             }
-            let matched = false;
+            const matchesLink = item => item && sameAnalysisUrl(item.url,url) && (!expectedUuid || item.urlscan?.uuid === expectedUuid);
+            if (strict && existingRecord.links.filter(matchesLink).length !== 1) throw Error('MESSAGE_CONTEXT_CHANGED');
             for (const item of existingRecord.links) {
-                if (item && sameAnalysisUrl(item.url,url) && (!expectedUuid || item.urlscan?.uuid === expectedUuid)) {
-                    matched = true;
+                if (matchesLink(item)) {
                     item.urlscan = ThundyProviderResults.urlscanRecord({
                         status:res.status,
                         ...(res.terminal===true?{terminal:true}:{}),
@@ -1984,7 +2089,6 @@ async function persistUrlscanLinkResult(message, url, res, strict = false, expec
                     },item.urlscan,attemptedAt);
                 }
             }
-            if (strict && !matched) throw Error('MESSAGE_CONTEXT_CHANGED');
             existingRecord.updatedAt = attemptedAt;
             return existingRecord;
         }, messageReportOptions(message,{preserveReports:true}));
@@ -2006,6 +2110,7 @@ async function persistHybridLinkVerdict(message, url, result, expected = null) {
                     item.hybrid_sha256 === expected.hybrid_sha256 && hybridLinkScanId(item) === hybridLinkScanId(expected))) {
                     if (result.check?.outcome !== 'success' && item.hybrid_verdict?.status === 'MALICIOUS' && result.status !== 'MALICIOUS') continue;
                     item.hybrid_verdict = {status:result.status,observedAt,completion:result.check?.outcome === 'success'?'complete':'incomplete',
+                        ...(result.assessment ? {assessment:ThundyProviderResults.project(result.assessment)} : {}),
                         ...(result.detections?.length ? {detections:result.detections} : {})};
                 }
             }
@@ -2175,7 +2280,11 @@ async function handleCheckLinkState(request, sender, sendResponse, click) {
                 if (limited || unfinished) result={...result,status:result.status==='CLEAN'?'UNKNOWN':result.status,
                     check:limited?.check || {...result.check,outcome:'incomplete'}};
                 const {scanUuid,details,detections,assessment,...publicResult} = result;
-                const answer = {...publicResult,scans:rows,pending,attempted:rows.length>0,...(withEvidence ? {incidentEvidence:evidence} : {})};
+                const settingsActions = !interim && click.settingsHelp && result.status !== 'CLEAN'
+                    ? await withinAuditDeadline(linkScanSettingsActions(rows).catch(() => []),
+                        Math.min(click.deadline, Date.now() + 100), () => []) : [];
+                const answer = {...publicResult,scans:rows,pending,attempted:rows.length>0,
+                    ...(settingsActions.length ? {settingsActions} : {}),...(withEvidence ? {incidentEvidence:evidence} : {})};
                 if (!interim) await forward(answer);
                 else if (thisRevision > lastProgressRevision) {
                     lastProgressRevision = thisRevision;
@@ -2299,7 +2408,16 @@ async function checkHybridAnalysisResult(hybrid_sha256, fallbackState, { request
         'https://hybrid-analysis.com/api/v2/quick-scan/' + encodeURIComponent(qsId) : null;
     if (!hybrid_sha256 && !qsUrl) { check.outcome = 'missing_reference'; return fallback(); }
     const options = getHybridAnalysisOptions('GET');
-    options.analysisContext = analysisContext ? {...analysisContext,event:event=>analysisContext.event?.(event),scopeOverride:'url'} : null;
+    options.analysisContext = analysisContext ? {
+        ...analysisContext, event:event=>analysisContext.event?.(event), scopeOverride:'url',
+        validateResponse(data) {
+            analysisContext.validateResponse?.(data);
+            const reports = Array.isArray(data) ? data : [data];
+            if (hybrid_sha256 && reports.some(row=>row?.sha256 != null && String(row.sha256).toLowerCase() !== String(hybrid_sha256).toLowerCase())) {
+                throw Object.assign(Error('RESOURCE_MISMATCH'),{code:'RESOURCE_MISMATCH'});
+            }
+        }
+    } : null;
     options.url = hybrid_sha256 ? 'https://hybrid-analysis.com/api/v2/overview/' + encodeURIComponent(hybrid_sha256) : qsUrl;
     try { await requireHostPermission(options.url); }
     catch (error) { check.outcome = 'permission_denied'; return fallback(); }
@@ -2361,13 +2479,13 @@ async function checkHybridAnalysisResult(hybrid_sha256, fallbackState, { request
             roots.every(ThundyProviderResults.hybridCompletionConfirmed);
         if (!verdict || verdict === 'UNKNOWN' || verdict === 'CLEAN' && !complete) {
             check.outcome = assessment.completion === 'pending' ? 'incomplete' : 'no_result';
-            return timeout === undefined ? fallback() : {...fallback(),assessment};
+            return {...fallback(),assessment};
         }
         return { status: verdict, check: { ...check, origin: 'live', outcome: complete ? 'success' : 'incomplete', observedAt: Date.now() },
-            ...(timeout === undefined ? {} : {assessment,details:ThundyProviderResults.hybridDetails(data),detections:ThundyProviderResults.hybridDetections(data)}) };
+            assessment,details:ThundyProviderResults.hybridDetails(data),detections:ThundyProviderResults.hybridDetections(data) };
     } catch (error) {
         check.outcome = 'failed';
-        check.errorCode = error instanceof SyntaxError ? 'invalid_response' : 'fetch_failed';
+        check.errorCode = error.code === 'RESOURCE_MISMATCH' ? 'resource_mismatch' : error instanceof SyntaxError ? 'invalid_response' : 'fetch_failed';
         check.errorDetails = uiText('checkOutcome_failed','Provider request failed.');
         return fallback();
     }
@@ -2384,8 +2502,21 @@ async function checkHybridAnalysisVerdict(hash, fallbackState) {
  * persist === true adds the sender to the persistent opt-in list, otherwise
  * the scan stays a one-off action (no hidden opt-in).
  */
+function scanFailureMetadata(details) {
+    const metadata = {};
+    if (Number.isInteger(details?.httpStatus) && details.httpStatus >= 100 && details.httpStatus <= 599) metadata.httpStatus = details.httpStatus;
+    if (Number.isFinite(details?.retryAfter) && details.retryAfter > 0) metadata.retryAfter = Math.min(86400,Math.ceil(details.retryAfter));
+    return metadata;
+}
+function scanProviderHttpError(response, message = msg('transferFailed')) {
+    const {status} = response;
+    const code = status === 429 ? 'rate_limited' : [401,403].includes(status) ? 'invalid_key' : 'http_'+status;
+    const retryAfter = status === 429 ? Number(response.headers?.get?.('retry-after')) : null;
+    return Object.assign(typedError(code,message),scanFailureMetadata({httpStatus:status,retryAfter}));
+}
 async function handleRequestScan(request, sender) {
-    if (typeof ThundyScans !== 'undefined') { try { return await ThundyScans.request(request,sender); } catch(error) { return {success:false,code:error.code || error.message,error:error.code || error.message}; } }
+    if (typeof ThundyScans !== 'undefined') { try { return await ThundyScans.request(request,sender); } catch(error) { return {success:false,code:error.code || error.message,error:error.code || error.message,
+        ...(error.code === EXTERNAL_ANALYSIS_DISABLED ? {state:'blocked'} : {})}; } }
     if (!request || !request.messageId) {
         return { success: false, error: 'invalid_request' };
     }
@@ -2454,6 +2585,7 @@ var attachmentDownloads = typeof ThundyAttachmentDownload === 'undefined' ? null
     security:ThundySecurity,
     reportAttempt:typeof ThundyIncidentReporting === 'undefined' ? null : ThundyIncidentReporting.capture,
     hash:get_sha256_hash,
+    contentProof:attachmentMessageContentProof,
     record:async message => getFromStore(await getSharedDB(),'hybridanalysis',resolveMessageStorageKey(message),messageReportOptions(message,{includeHistory:'attachment'})),
     revision:id => typeof ThundyScans === 'undefined' ? null : ThundyScans.revision(id),
     pending:(id,part) => typeof ThundyScans !== 'undefined' && ThundyScans.attachmentPending(id,part),
@@ -2482,35 +2614,301 @@ browser.runtime.onConnect?.addListener(port => {
     port.onDisconnect.addListener(stop);
 });
 
-async function currentTransferMessage(tabId, messageId) {
+const linkReviews = new Map();
+const linkReviewAttempts = new WeakMap();
+const MAX_PENDING_LINK_REVIEWS = 64;
+const activeDomainChecks = new Map();
+
+async function selectLiveLink(request, sender) {
+    if (sender?.id !== browser.runtime.id ||
+        !Number.isSafeInteger(request.messageId) || !/^link:[0-9]{1,6}$/.test(request.resourceRef || '')) {
+        throw Error('MESSAGE_CONTEXT_CHANGED');
+    }
     const [active] = await browser.tabs.query({active:true,currentWindow:true});
-    if (!Number.isSafeInteger(tabId) || active?.id !== tabId) throw typedError('MESSAGE_CONTEXT_CHANGED',msg('analysisContextChanged'));
+    const tabId = sender.tab?.id ?? active?.id;
+    const message = await currentTransferMessage(tabId, request.messageId);
+    const context = await getMessageAnalysisContext(message, tabId);
+    if (request.contextToken !== context.snapshotId || context.disposed) throw Error('MESSAGE_CONTEXT_CHANGED');
+    const target = context.linkTarget(request.resourceRef);
+    if (!target || !messageUrlInventory(await getAnalysisFull(message.id)).includes(target)) {
+        throw Error('MESSAGE_CONTEXT_CHANGED');
+    }
+    await currentTransferMessage(tabId, message.id);
+    return {tabId, message, context, target, resourceRef:request.resourceRef};
+}
+
+async function checkLinkDomain(request, sender) {
+    const {tabId, message, context, target, resourceRef} = await selectLiveLink(request, sender);
+    const domain = new URL(target).hostname;
+    const endpoint = 'https://urlhaus-api.abuse.ch/v1/host/';
+    assertExternalAnalysisAllowed();
+    const settings = await browser.storage.local.get(['urlhausApikey', 'disabledProviders']);
+    if (!ThundyProviders.enabled(settings, 'urlhaus')) throw Error('PROVIDER_DISABLED');
+    if (!settings.urlhausApikey) throw Error('PROVIDER_UNCONFIGURED');
+    await ThundyProviders.enforce(endpoint, {method:'POST'});
+    const key = JSON.stringify([tabId, message.id, context.snapshotId, resourceRef]);
+    if (activeDomainChecks.has(key)) return activeDomainChecks.get(key);
+    const task = (async () => {
+        await indexedDB_save_links_to_db(message,[target]);
+        const binding = await context.forLinks([target]);
+        const match = await checkURLhaus(domain, settings.urlhausApikey, {
+            ...binding,
+            async beforeFetch() {
+                if (context.disposed || context.linkTarget(resourceRef) !== target ||
+                    !messageUrlInventory(await getAnalysisFull(message.id)).includes(target) ||
+                    (await browser.storage.local.get('urlhausApikey')).urlhausApikey !== settings.urlhausApikey) {
+                    throw typedError('MESSAGE_CONTEXT_CHANGED',msg('analysisContextChanged'));
+                }
+                try { await currentTransferMessage(tabId, message.id); }
+                catch (_) { throw typedError('MESSAGE_CONTEXT_CHANGED',msg('analysisContextChanged')); }
+                assertExternalAnalysisAllowed();
+                await ThundyProviders.enforce(endpoint, {method:'POST'});
+            }
+        }, {throwOnFailure:true});
+        await currentTransferMessage(tabId, message.id);
+        return {success:true, verdict:match ? 'malicious' : 'none'};
+    })();
+    activeDomainChecks.set(key, task);
+    try { return await task; }
+    finally { activeDomainChecks.delete(key); }
+}
+
+async function openLinkReview(request, sender) {
+    const selected = await selectLiveLink(request, sender);
+    const targetHash = await get_sha256_hash(new TextEncoder().encode(selected.target));
+    for (const [id, review] of linkReviews) {
+        if (review.expires <= Date.now()) linkReviews.delete(id);
+        else if (review.tabId === selected.tabId && review.context === selected.context && review.resourceRef === selected.resourceRef) {
+            await review.ready;
+            await browser.tabs.update(review.reviewTab, {active:true});
+            return {success:true};
+        }
+    }
+    if (linkReviews.size >= 32) throw Error('SCAN_LINK_REVIEW_BUSY');
+    const id = crypto.randomUUID();
+    const review = {...selected, id, targetHash, key:resolveMessageStorageKey(selected.message), expires:Date.now()+120000};
+    linkReviews.set(id, review);
+    try {
+        review.ready = browser.tabs.create({url:browser.runtime.getURL('link_review.html') + '#' + id})
+            .then(tab => { review.reviewTab = tab.id; });
+        await review.ready;
+        return {success:true};
+    } catch (error) {
+        linkReviews.delete(id);
+        throw error;
+    }
+}
+
+function assertLinkReviewSender(sender) {
+    if (sender?.id !== browser.runtime.id || !Number.isSafeInteger(sender.tab?.id) ||
+        sender.url?.split(/[?#]/)[0] !== browser.runtime.getURL('link_review.html')) {
+        throw Error('TRANSFER_APPROVAL_REQUIRED');
+    }
+}
+
+async function getLinkReview(id, sender) {
+    assertLinkReviewSender(sender);
+    const review = linkReviews.get(id);
+    await review?.ready;
+    if (!review || review.expires <= Date.now()) throw Error('TRANSFER_APPROVAL_REQUIRED');
+    if (linkReviews.get(id) !== review || review.reviewTab !== sender.tab.id ||
+        review.context.disposed) throw Error('MESSAGE_CONTEXT_CHANGED');
+    await currentTransferMessage(review.tabId, review.message.id, review);
+    await restorePendingLinkSubmission(review);
+    return review;
+}
+
+async function linkReviewOptions(id, sender) {
+    const review = await getLinkReview(id, sender);
+    return {success:true, options:await linkProviderOptions(), submission:linkSubmissionStatus(review)};
+}
+
+function currentLinkSubmission(review) {
+    return review && (review.acceptedSubmission ?? linkReviewAttempts.get(review.context)?.get(review.target));
+}
+
+function rememberLinkSubmission(review, submission) {
+    let attempts = linkReviewAttempts.get(review.context);
+    if (!submission) {
+        attempts?.delete(review.target);
+        return;
+    }
+    if (!attempts) linkReviewAttempts.set(review.context, attempts = new Map());
+    attempts.set(review.target, submission);
+}
+
+function pendingLinkSubmissions(record) {
+    const entries = record?.pendingLinkReviewTransfers;
+    if (entries == null) return {};
+    if (typeof entries !== 'object' || Array.isArray(entries)) throw Error('SCAN_RUNTIME_UNAVAILABLE');
+    return entries;
+}
+
+async function restorePendingLinkSubmission(review) {
+    const current = currentLinkSubmission(review);
+    if (['accepted','sending'].includes(current?.state)) return;
+    const record = await getFromStore(await getSharedDB(), 'hybridanalysis', review.key);
+    const pending = pendingLinkSubmissions(record)[review.targetHash];
+    if (current !== currentLinkSubmission(review) || current?.id === pending?.id) return;
+    // The fingerprint is evidence of a possible duplicate URL submission only.
+    // A previous runtime's report scope never proves a current occurrence.
+    rememberLinkSubmission(review, pending && {...pending, checked:false});
+}
+
+async function replacePendingLinkSubmission(review, expected, next) {
+    await updateStore(await getSharedDB(), 'hybridanalysis', review.key, record => {
+        const entries = pendingLinkSubmissions(record);
+        const id = entries[review.targetHash]?.id;
+        if (!record || id !== expected?.id) throw Error('MESSAGE_CONTEXT_CHANGED');
+        if (next && !id && Object.keys(entries).length >= MAX_PENDING_LINK_REVIEWS) {
+            throw Error('SCAN_RUNTIME_UNAVAILABLE');
+        }
+        const updated = {...entries};
+        if (next) {
+            const {id, provider, previousReference, reportScope, state} = next;
+            updated[review.targetHash] = {id, provider, previousReference, reportScope,
+                state:state === 'unassigned' ? 'unassigned' : 'unconfirmed'};
+        } else {
+            delete updated[review.targetHash];
+        }
+        const result = {...record};
+        if (next?.state === 'sending') result.updatedAt = Date.now();
+        if (Object.keys(updated).length) result.pendingLinkReviewTransfers = updated;
+        else delete result.pendingLinkReviewTransfers;
+        return result;
+    });
+}
+
+async function settlePendingLinkSubmission(review, expected, next) {
+    try { await replacePendingLinkSubmission(review, expected, next); }
+    catch (_) { /* A surviving marker conservatively requires another local check. */ }
+}
+
+async function acceptLinkSubmission(review, submission) {
+    submission.state = 'accepted';
+    review.acceptedSubmission = submission;
+    const attempts = linkReviewAttempts.get(review.context);
+    if (attempts?.get(review.target) === submission) {
+        for (const active of linkReviews.values()) {
+            if (active.context === review.context && active.target === review.target) active.acceptedSubmission = submission;
+        }
+        attempts.delete(review.target);
+    }
+    await settlePendingLinkSubmission(review, submission, null);
+}
+
+function linkSubmissionStatus(review) {
+    const submission = currentLinkSubmission(review);
+    return submission ? {state:submission.state, provider:submission.provider, checked:submission.checked === true} : null;
+}
+
+async function storedLinkSubmissionReference(review, provider) {
+    const record = await getFromStore(await getSharedDB(), 'hybridanalysis', resolveMessageStorageKey(review.message),
+        messageReportOptions(review.message));
+    const matches = Array.isArray(record?.links) ? record.links.filter(link => sameAnalysisUrl(link?.url,review.target)) : [];
+    if (matches.length !== 1) return null;
+    const [item] = matches;
+    const reference = provider === 'urlscan' ? item.urlscan?.uuid : hybridLinkScanId(item) || item.hybrid_sha256;
+    return typeof reference === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(reference) ? reference : null;
+}
+
+async function recheckLinkSubmission(id, sender) {
+    const review = await getLinkReview(id, sender);
+    const submission = currentLinkSubmission(review);
+    if (['unconfirmed','unassigned'].includes(submission?.state)) {
+        const reference = submission.reportScope === messageReportOptions(review.message).reportScope
+            ? await storedLinkSubmissionReference(review,submission.provider) : null;
+        await getLinkReview(id,sender);
+        if (submission === currentLinkSubmission(review)) {
+            if (reference && reference !== submission.previousReference) await acceptLinkSubmission(review, submission);
+            submission.checked = true;
+        }
+    }
+    return {success:true, submission:linkSubmissionStatus(review)};
+}
+
+async function returnFromLinkReview(id, sender) {
+    assertLinkReviewSender(sender);
+    const review = linkReviews.get(id);
+    await review?.ready;
+    if (review && review.reviewTab !== sender.tab.id) throw Error('MESSAGE_CONTEXT_CHANGED');
+    const message = review && await getFirstDisplayedMessage(review.tabId);
+    if (review && message?.id === review.message.id) {
+        await browser.tabs.update(review.tabId,{active:true}).catch(() => {});
+    }
+    await browser.tabs.remove(sender.tab.id);
+    return {success:true};
+}
+
+async function linkProviderOptions() {
+    const settings = await browser.storage.local.get(['externalAnalysisConsent','privacyTier','disabledProviders','apikey','urlscanApikey']);
+    const options = [];
+    for (const provider of ['hybridanalysis', 'urlscan']) {
+        const config = ThundyProviders.registry[provider];
+        const code = settings.externalAnalysisConsent !== true ? 'EXTERNAL_ANALYSIS_DISABLED'
+            : !ThundyProviders.enabled(settings, provider) ? 'PROVIDER_DISABLED'
+            : !settings[config.key] ? 'PROVIDER_UNCONFIGURED'
+            : settings.privacyTier !== 'max' ? 'TIER_REQUIRES_MAX'
+            : !await browser.permissions.contains({origins:[config.origin]}) ? 'HOST_PERMISSION_MISSING'
+            : null;
+        options.push({provider, name:config.name, code});
+    }
+    return options;
+}
+
+async function linkScanSettingsActions(rows) {
+    const options = await linkProviderOptions();
+    const actions = new Map();
+    for (const {provider,code} of options) {
+        const check = rows.find(row => row.provider === provider)?.check;
+        const repair = {permission_denied:'HOST_PERMISSION_MISSING',missing_key:'PROVIDER_UNCONFIGURED',
+            invalid_key:'PROVIDER_UNCONFIGURED'}[check?.outcome];
+        const reason = code === 'EXTERNAL_ANALYSIS_DISABLED' ? code : repair || code;
+        if (reason === 'EXTERNAL_ANALYSIS_DISABLED' || reason === 'TIER_REQUIRES_MAX') {
+            actions.set('privacy',{code:reason});
+        } else if (reason) {
+            actions.set(provider,{provider,code:reason});
+        }
+    }
+    return [...actions.values()];
+}
+
+async function currentTransferMessage(tabId, messageId, review = null) {
+    const [active] = await browser.tabs.query({active:true,currentWindow:true});
+    if (!Number.isSafeInteger(tabId) || active?.id !== (review ? review.reviewTab : tabId)) throw typedError('MESSAGE_CONTEXT_CHANGED',msg('analysisContextChanged'));
     const message = await getFirstDisplayedMessage(tabId, {throwOnError:true});
     if (message?.id !== messageId) throw typedError('MESSAGE_CONTEXT_CHANGED',msg('analysisContextChanged'));
     return message;
 }
 
 async function prepareProviderTransfer(request, sender) {
-    const kind = request.partName || request.resourceRef?.startsWith('attachment:') ? 'attachment' : 'link';
+    const review = request.reviewId ? await getLinkReview(request.reviewId, sender) : null;
+    const kind = !review && (request.partName || request.resourceRef?.startsWith('attachment:')) ? 'attachment' : 'link';
     const provider = request.provider ?? 'hybridanalysis';
+    const previousSubmission = currentLinkSubmission(review);
+    if (previousSubmission && (previousSubmission.state !== 'unconfirmed' || !previousSubmission.checked ||
+        previousSubmission.provider !== provider)) {
+        throw Object.assign(typedError('LINK_SUBMISSION_CHECK_REQUIRED',msg('scanTransferInterrupted')),
+            {linkSubmission:linkSubmissionStatus(review)});
+    }
     if (!Object.hasOwn(transferEndpoints, provider)) throw Error('TRANSFER_APPROVAL_REQUIRED');
     const endpoint = transferEndpoints[provider][kind];
-    if (!endpoint || !Number.isSafeInteger(request.messageId)) throw Error('TRANSFER_APPROVAL_REQUIRED');
+    if (!endpoint || (!review && !Number.isSafeInteger(request.messageId))) throw Error('TRANSFER_APPROVAL_REQUIRED');
     const [active] = await browser.tabs.query({active:true,currentWindow:true});
-    const tabId = active?.id;
-    const message = await currentTransferMessage(tabId, request.messageId);
+    const tabId = review?.tabId ?? active?.id;
+    const message = await currentTransferMessage(tabId, review?.message.id ?? request.messageId, review);
     const key = resolveMessageStorageKey(message);
     if (request.headerMessageId && request.headerMessageId !== key) throw Error('MESSAGE_CONTEXT_CHANGED');
+    assertExternalAnalysisAllowed();
     await ThundyProviders.enforce(endpoint, {method:'POST', authorizeTransfer() {}});
     const config = ThundyProviders.registry[provider];
     const credential = (await browser.storage.local.get(config.key))[config.key];
     if (!credential) throw Error('PROVIDER_UNCONFIGURED');
     const context = await getMessageAnalysisContext(message, tabId);
-    if (request.contextToken && request.contextToken !== context.snapshotId) throw Error('MESSAGE_CONTEXT_CHANGED');
+    if (review && review.context !== context || request.contextToken && request.contextToken !== context.snapshotId) throw Error('MESSAGE_CONTEXT_CHANGED');
     let target, digest, partName;
     if (kind === 'link') {
-        const address = request.resourceRef ? await context.snapshot((_view, record) =>
-            record?.links?.find(link => link.analysisResourceRef === request.resourceRef)?.url) : request.url;
+        const address = review ? review.target : request.resourceRef ? context.linkTarget(request.resourceRef) : request.url;
         target = canonicalHttpUrl(address);
         const full = target && await readFullForAnalysis(message);
         if (!full || !messageUrlInventory(full).includes(target)) throw Error('MESSAGE_CONTEXT_CHANGED');
@@ -2523,27 +2921,29 @@ async function prepareProviderTransfer(request, sender) {
         if (request.hash && request.hash.toLowerCase() !== digest) throw Error('MESSAGE_CONTEXT_CHANGED');
         target = file.name;
     }
-    await currentTransferMessage(tabId, message.id);
+    await currentTransferMessage(tabId, message.id, review);
     if (context.disposed) throw Error('MESSAGE_CONTEXT_CHANGED');
     for (const [id, transfer] of providerTransfers) if (transfer.expires <= Date.now()) providerTransfers.delete(id);
     if (providerTransfers.size >= 32) throw Error('TRANSFER_APPROVAL_REQUIRED');
     const id = crypto.randomUUID();
     providerTransfers.set(id, {id, tabId, messageId:message.id, key, context, provider, endpoint, kind, target, partName, digest,
-        documentId:sender.documentId, credential, expires:Date.now()+120000, claimed:false});
-    return {success:true, id, target, provider:config.name, visibility:provider === 'urlscan' ? 'unlisted' : null};
+        review, previousSubmission, documentId:sender.documentId, credential, expires:Date.now()+120000, claimed:false});
+    return {success:true, id, target, provider:config.name, visibility:provider === 'urlscan' ? 'unlisted' : null,
+        ...(previousSubmission ? {possibleDuplicate:true} : {})};
 }
 
 async function submitProviderTransfer(id, sender) {
     const transfer = providerTransfers.get(id);
-    if (!transfer || transfer.claimed || transfer.expires <= Date.now() || transfer.documentId !== sender.documentId) throw Error('TRANSFER_APPROVAL_REQUIRED');
+    if (!transfer || transfer.claimed || transfer.expires <= Date.now() || transfer.documentId !== sender.documentId || transfer.review && transfer.review.reviewTab !== sender.tab?.id) throw Error('TRANSFER_APPROVAL_REQUIRED');
     transfer.claimed = true;
-    const {tabId,messageId,context,provider,endpoint,kind,target,partName,digest,key} = transfer;
-    const resourceLock = JSON.stringify([messageId,kind,partName || target]);
+    const {tabId,messageId,context,provider,endpoint,kind,target,partName,digest,key,review,previousSubmission} = transfer;
+    const resourceLock = JSON.stringify([kind === 'link' ? key : messageId,kind,partName || target,provider]);
     if (activeProviderTransfers.has(resourceLock)) {
         providerTransfers.delete(id);
         throw Error('TRANSFER_APPROVAL_REQUIRED');
     }
     activeProviderTransfers.add(resourceLock);
+    let reviewAttempt;
     const authorize = body => async (address, options) => {
         const config = ThundyProviders.registry[provider];
         if (kind === 'link') {
@@ -2553,28 +2953,87 @@ async function submitProviderTransfer(id, sender) {
             if (file.name !== target || file.size > 25 * 1024 * 1024 ||
                 await get_sha256_hash(await file.arrayBuffer()) !== digest) throw typedError('MESSAGE_CONTEXT_CHANGED',msg('analysisContextChanged'));
         }
-        await ThundyProviders.enforce(endpoint, {method:'POST', authorizeTransfer:authorize});
-        const credential = (await browser.storage.local.get(config.key))[config.key];
-        const current = await currentTransferMessage(tabId, messageId);
-        if (providerTransfers.get(id) !== transfer || transfer.expires <= Date.now() || context.disposed ||
-            resolveMessageStorageKey(current) !== key || address !== endpoint || options.body !== body ||
-            credential !== transfer.credential || new Headers(options.headers).get(config.header) !== credential) {
-            throw typedError('MESSAGE_CONTEXT_CHANGED',msg('analysisContextChanged'));
+        const validate = async (expected = previousSubmission) => {
+            await ThundyProviders.enforce(endpoint, {method:'POST', authorizeTransfer:authorize});
+            const credential = (await browser.storage.local.get(config.key))[config.key];
+            const current = await currentTransferMessage(tabId, messageId, review);
+            if (providerTransfers.get(id) !== transfer || transfer.expires <= Date.now() || context.disposed ||
+                review && (linkReviews.get(review.id) !== review || review.expires <= Date.now() ||
+                    currentLinkSubmission(review) !== expected) ||
+                resolveMessageStorageKey(current) !== key || address !== endpoint || options.body !== body ||
+                credential !== transfer.credential || new Headers(options.headers).get(config.header) !== credential) {
+                throw typedError('MESSAGE_CONTEXT_CHANGED',msg('analysisContextChanged'));
+            }
+        };
+        const previousReference = review && await storedLinkSubmissionReference(review,provider);
+        const reportScope = review && messageReportOptions(review.message).reportScope;
+        await validate();
+        if (previousSubmission && (previousSubmission.state === 'accepted' ||
+            previousSubmission.reportScope === reportScope && previousReference && previousReference !== previousSubmission.previousReference)) {
+            await acceptLinkSubmission(review, previousSubmission);
+            throw Object.assign(typedError('LINK_SUBMISSION_CHECK_REQUIRED',msg('scanTransferInterrupted')),
+                {linkSubmission:linkSubmissionStatus(review)});
+        }
+        if (review) {
+            const pending = {id,provider,previousReference,reportScope,state:'sending'};
+            // Commit the warning before leaving Thunderbird. Even a process exit
+            // before a response can then never turn this into a silent retry.
+            await replacePendingLinkSubmission(review, previousSubmission, pending);
+            rememberLinkSubmission(review, pending);
+            let lateReference;
+            try {
+                if (previousSubmission?.reportScope === reportScope) {
+                    lateReference = await storedLinkSubmissionReference(review, provider);
+                }
+                await validate(pending);
+            }
+            catch (error) {
+                rememberLinkSubmission(review, previousSubmission);
+                await settlePendingLinkSubmission(review, pending, previousSubmission);
+                throw error;
+            }
+            if (lateReference && lateReference !== previousSubmission.previousReference) {
+                await acceptLinkSubmission(review, pending);
+                throw Object.assign(typedError('LINK_SUBMISSION_CHECK_REQUIRED',msg('scanTransferInterrupted')),
+                    {linkSubmission:linkSubmissionStatus(review)});
+            }
+            reviewAttempt = pending;
         }
         providerTransfers.delete(id);
     };
     try {
         if (kind === 'attachment') return await handleManualUpload(messageId,partName,target,digest,key,authorize);
-        if (provider === 'hybridanalysis') return await handleUrlScan(target,key,context,authorize);
-        const message = await currentTransferMessage(tabId,messageId);
-        await reserveLinkTransfer(message,key,target);
-        const scoped = await context.forLinks([target]);
-        const result = await checkUrlscanIo(target,transfer.credential,{
-            ...scoped, submitted:uuid => persistUrlscanLinkResult({...message,headerMessageId:key},target,{status:'SUBMITTED',uuid},true)
-        },authorize);
-        if (result?.status !== 'SUBMITTED' || !result.uuid) throw typedError(result?.errorCode || 'TRANSFER_APPROVAL_REQUIRED',msg('transferFailed'));
-        context.schedule();
+        let result;
+        if (provider === 'hybridanalysis') {
+            result = await handleUrlScan(target,key,context,authorize);
+        } else {
+            const message = await currentTransferMessage(tabId,messageId,review);
+            await reserveLinkTransfer(message,key,target);
+            const scoped = await context.forLinks([target]);
+            result = await checkUrlscanIo(target,transfer.credential,{
+                ...scoped, submitted:uuid => persistUrlscanLinkResult({...message,headerMessageId:key},target,{status:'SUBMITTED',uuid},true)
+            },authorize);
+            if (result?.status !== 'SUBMITTED' || !result.uuid) {
+                throw Object.assign(typedError(result?.errorCode || 'invalid_response',msg('transferFailed')),scanFailureMetadata(result));
+            }
+            context.schedule();
+        }
+        if (reviewAttempt) await acceptLinkSubmission(review, reviewAttempt);
         return result;
+    } catch (error) {
+        if (reviewAttempt) {
+            if (error.uploadSent) {
+                reviewAttempt.state = 'unassigned';
+                await settlePendingLinkSubmission(review, reviewAttempt, reviewAttempt);
+            } else if ([400,401,403,404,405,413,415,422,429].includes(error.httpStatus)) {
+                rememberLinkSubmission(review, previousSubmission);
+                await settlePendingLinkSubmission(review, reviewAttempt, previousSubmission);
+            } else {
+                reviewAttempt.state = 'unconfirmed';
+            }
+            error.linkSubmission = linkSubmissionStatus(review);
+        }
+        throw error;
     } finally {
         providerTransfers.delete(id);
         activeProviderTransfers.delete(resourceLock);
@@ -2582,10 +3041,11 @@ async function submitProviderTransfer(id, sender) {
 }
 
 browser.tabs?.onActivated?.addListener(({tabId}) => {
-    for (const [id, entry] of providerTransfers) if (entry.tabId !== tabId) providerTransfers.delete(id);
+    for (const [id, entry] of providerTransfers) if ((entry.review?.reviewTab ?? entry.tabId) !== tabId) providerTransfers.delete(id);
 });
 browser.tabs?.onRemoved?.addListener(tabId => {
-    for (const [id, entry] of providerTransfers) if (entry.tabId === tabId) providerTransfers.delete(id);
+    for (const [id, entry] of providerTransfers) if (entry.tabId === tabId || entry.review?.reviewTab === tabId) providerTransfers.delete(id);
+    for (const [id, review] of linkReviews) if (review.tabId === tabId || review.reviewTab === tabId) linkReviews.delete(id);
 });
 
 browser.runtime.onMessage.addListener((request, sender, sendResponse) => {
@@ -2596,8 +3056,25 @@ browser.runtime.onMessage.addListener((request, sender, sendResponse) => {
         return false;
     }
     if (!request || typeof request !== 'object') return false;
+    if (['checkLinkDomain','openLinkReview','linkReviewOptions','recheckLinkSubmission','returnFromLinkReview'].includes(request.action)) {
+        const task = request.action === 'checkLinkDomain' ? checkLinkDomain(request,sender)
+            : request.action === 'openLinkReview' ? openLinkReview(request,sender)
+            : request.action === 'recheckLinkSubmission' ? recheckLinkSubmission(request.reviewId,sender)
+            : request.action === 'returnFromLinkReview' ? returnFromLinkReview(request.reviewId,sender)
+            : linkReviewOptions(request.reviewId,sender);
+        task.then(sendResponse).catch(error => sendResponse({success:false, code:error.code || error.message, ...scanFailureMetadata(error)}));
+        return true;
+    }
     if (['prepareProviderTransfer','submitProviderTransfer','cancelProviderTransfer'].includes(request.action)) {
-        if (sender?.url?.split(/[?#]/)[0] !== browser.runtime.getURL('popup.html')) return false;
+        const page = sender?.url?.split(/[?#]/)[0];
+        const reviewPage = page === browser.runtime.getURL('link_review.html');
+        if (page !== browser.runtime.getURL('popup.html') && !reviewPage) return false;
+        if (request.action === 'prepareProviderTransfer' && reviewPage !== !!request.reviewId) return false;
+        if (reviewPage && request.action !== 'prepareProviderTransfer' &&
+            providerTransfers.get(request.id)?.review?.reviewTab !== sender.tab?.id) {
+            sendResponse({status:'error', code:'TRANSFER_APPROVAL_REQUIRED'});
+            return false;
+        }
         if (request.action === 'cancelProviderTransfer') {
             const transfer = providerTransfers.get(request.id);
             if (transfer && !transfer.claimed && transfer.documentId === sender.documentId) providerTransfers.delete(request.id);
@@ -2607,10 +3084,42 @@ browser.runtime.onMessage.addListener((request, sender, sendResponse) => {
         const task = request.action === 'prepareProviderTransfer' ? prepareProviderTransfer(request,sender) :
             submitProviderTransfer(request.id,sender).then(data => ({status:'success', data}));
         task.then(sendResponse).catch(error => sendResponse({status:'error', code:error.code || error.message,
-            message:msg('transferFailed'), ...(error.uploadSent ? {uploadSent:true} : {})}));
+            message:msg('transferFailed'), ...scanFailureMetadata(error), ...(error.uploadSent ? {uploadSent:true} : {}),
+            ...(error.linkSubmission ? {submission:error.linkSubmission} : {})}));
         return true;
     }
 
+    if (request.action === 'journalHistory') {
+        if (sender?.url?.split(/[?#]/)[0] !== browser.runtime.getURL('popup.html') || !Number.isInteger(request.messageId)) return false;
+        (async () => {
+            const context = await getMessageAnalysisContext(await browser.messages.get(request.messageId));
+            if (request.token !== context.snapshotId || !Number.isSafeInteger(request.offset) || request.offset < 0) throw Error('context');
+            return context.journal.history(request.run,request.offset);
+        })().then(sendResponse).catch(()=>sendResponse(null));
+        return true;
+    }
+    if (request.action === 'journalManage' && typeof ThundySecurity !== 'undefined') {
+        if (sender?.url?.split(/[?#]/)[0] !== browser.runtime.getURL('options.html')) return false;
+        (async () => {
+            await ThundySecurity.authorized(sender,request.token);
+            if (request.remove || request.limit != null) {
+                if (request.remove) removedJournalRuns.add(request.remove);
+                try { await ThundyJournal.manage({remove:request.remove,limit:request.limit}); }
+                catch (error) {
+                    if (request.remove) removedJournalRuns.delete(request.remove);
+                    throw error;
+                }
+                const state = await ThundyJournal.list();
+                for (const ready of messageAnalyses.values()) Promise.resolve(ready).then(context=>{
+                    context.journal?.updatePause(state.paused);
+                    context.schedule();
+                }).catch(()=>{});
+                return {success:true,...state};
+            }
+            return {success:true,...await ThundyJournal.list()};
+        })().then(sendResponse).catch(()=>sendResponse({success:false,code:'ADMIN_LOCKED'}));
+        return true;
+    }
     if(request.action==='apiDebugCapture'&&typeof ThundyApiDiagnostics!=='undefined') {
         ThundyApiDiagnostics.capture(request,sender).then(result=>sendResponse({success:true,...result})).catch(()=>sendResponse({success:false,code:'DIAGNOSTIC_REJECTED'}));
         return true;
@@ -2627,13 +3136,22 @@ browser.runtime.onMessage.addListener((request, sender, sendResponse) => {
                 const stored=await browser.storage.local.get(['providerConnectionTests',config?.key || 'apikey','ipReputationProvider','ipReputationApiKey']);
                 const key=typeof request.key==='string' ? request.key.trim() : '';
                 const matches=key && config && (stored[config.key]===key || stored.ipReputationProvider===request.provider && stored.ipReputationApiKey===key);
-                if(matches && result.status!=='disabled')await browser.storage.local.set({providerConnectionTests:{...stored.providerConnectionTests,[request.provider]:{status:result.status,httpStatus:result.httpStatus||null,observedAt:Date.now(),uploadVerified:false}}});
+                if(matches && result.status!=='disabled')await browser.storage.local.set({providerConnectionTests:{...stored.providerConnectionTests,[request.provider]:{
+                    status:result.status,httpStatus:result.httpStatus||null,observedAt:Date.now(),uploadVerified:false,
+                    ...(result.authenticatedRead === true ? {authenticatedRead:true} : {})
+                }}});
                 return {success:true,...result};
             }
             if (request.action === 'startLinkApproval') return await ThundyLinkSecurity.start(request,sender);
             if (request.action === 'linkApprovalCommand') return await ThundyLinkSecurity.command(request,sender);
             await ThundySecurity.authorized(sender,request.token);
-            const db=await getSharedDB();await clearStore(db,'hybridanalysis');return {success:true};
+            const db=await getSharedDB();
+            if (typeof ThundyJournal !== 'undefined' && typeof indexedDB !== 'undefined') {
+                journalGeneration++;
+                removedJournalRuns.clear();
+                await ThundyJournal.manage({clear:true});
+            }
+            await clearStore(db,'hybridanalysis');return {success:true};
         })().then(sendResponse).catch(error => sendResponse({success:false,code:error.code||(/^[A-Z_]+$/.test(error.message)?error.message:'SECURITY_REQUEST_FAILED')}));
         return true;
     }
@@ -2677,7 +3195,7 @@ browser.runtime.onMessage.addListener((request, sender, sendResponse) => {
         hybridReportBroker.command(request,sender).then(sendResponse).catch(()=>sendResponse({success:false,code:'REPORT_UNAVAILABLE'}));return true;
     }
     if(request.action==='openApiDebug'&&sender?.id===browser.runtime.id){const run=Number.isSafeInteger(request.runId)&&request.runId>0?'#run='+request.runId:'';browser.tabs.create({url:browser.runtime.getURL('api_debug.html')+run}).then(()=>sendResponse({success:true})).catch(()=>sendResponse({success:false}));return true;}
-    if (request.action === 'openScanSettings') { browser.runtime.openOptionsPage().then(()=>sendResponse({success:true})).catch(()=>sendResponse({success:false}));return true; }
+    if (request.action === 'openScanSettings') { openScanSettings(request.section, request.provider).then(()=>sendResponse({success:true})).catch(()=>sendResponse({success:false}));return true; }
     switch (request.action) {
         case "reportArchiveBlocked":
             if (sender?.url?.split(/[?#]/)[0] !== browser.runtime.getURL('popup.html') || typeof request.headerMessageId !== 'string' || request.headerMessageId.length > 4096) return false;
@@ -2697,16 +3215,19 @@ browser.runtime.onMessage.addListener((request, sender, sendResponse) => {
         case "getMessageAnalysis":
             if (!Number.isInteger(request.messageId)) { sendResponse({ success: false }); return false; }
             (async () => {
-                const message = await browser.messages.get(request.messageId);
+                const message = await browser.messages.get(request.messageId).catch(()=>null);
+                if (!message) return {success:false,code:'SCAN_MESSAGE_READ'};
                 const context = await getMessageAnalysisContext(message, sender?.tab?.id);
-                return context ? { success: true, ...await context.snapshot(), contextToken:context.snapshotId } : { success: false };
-            })().then(sendResponse).catch(() => sendResponse({ success: false }));
+                return context ? { success: true, ...await context.snapshot(), contextToken:context.snapshotId } : {success:false,code:'SCAN_CONTEXT_UNAVAILABLE'};
+            })().then(sendResponse).catch(() => sendResponse({success:false,code:'SCAN_CONTEXT_UNAVAILABLE'}));
             return true;
         case "recordAnalysisEvent":
             if (sender?.url?.split(/[?#]/)[0] !== browser.runtime.getURL('popup.html') || !Number.isInteger(request.messageId) || request.event?.provider !== 'hybridanalysis' || request.event?.scope !== 'report') return false;
             (async () => {
                 const context = await getMessageAnalysisContext(await browser.messages.get(request.messageId));
-                return { success: context ? context.event(request.event) : false };
+                if (!context) return {success:false};
+                const run = /^[a-f0-9-]{36}$/i.test(request.event.journalRun) ? request.event.journalRun : context.snapshotId;
+                return {success:context.event({...request.event,journalRun:run})};
             })().then(sendResponse).catch(() => sendResponse({ success: false }));
             return true;
         case "getLocalRisk": {
@@ -2918,7 +3439,7 @@ async function handleUrlScan(url, headerMessageId, analysisContext = null, autho
     if (!tierAtLeast('max')) {
         throw typedError(TIER_REQUIRES_MAX, msg('errorTierUrlScanBlocked'));
     }
-    await requireHostPermission('https://hybrid-analysis.com/api/v2/quick-scan/url-for-analysis');
+    await requireHostPermission('https://hybrid-analysis.com/api/v2/quick-scan/url');
     const reportOptions=messageReportOptions({id:analysisContext?.messageId},{preserveReports:true});
     if (analysisContext?.forLinks) {
         await reserveLinkTransfer({id:analysisContext.messageId},headerMessageId,url);
@@ -2933,7 +3454,7 @@ async function handleUrlScan(url, headerMessageId, analysisContext = null, autho
     const options = getHybridAnalysisOptions('POST', formBody, true);
     options.analysisContext = analysisContext;
     options.authorizeTransfer = authorize?.(formBody);
-    options.url = 'https://hybrid-analysis.com/api/v2/quick-scan/url-for-analysis';
+    options.url = 'https://hybrid-analysis.com/api/v2/quick-scan/url';
 
     const response = await apiGateway.fetchWithTimeout(options.url, options);
 
@@ -2951,8 +3472,9 @@ async function handleUrlScan(url, headerMessageId, analysisContext = null, autho
                     const len = links.length;
                     for (let i = 0; i < len; i++) {
                         if (sameAnalysisUrl(links[i].url,url)) {
+                            if (linkIndex !== -1) throw Error('MESSAGE_CONTEXT_CHANGED');
                             linkIndex = i;
-                            break;
+                            if (!authorize) break;
                         }
                     }
                     if (linkIndex > -1) {
@@ -2977,7 +3499,10 @@ async function handleUrlScan(url, headerMessageId, analysisContext = null, autho
         }
         return json_data;
     } else {
-        throw new Error(uiText("ui_099", "Fehler beim URL-Scan: ") + String(response.status));
+        if (response.status === 400 && ThundyProviderResults.hybridSubmissionBlocked(await response.json().catch(()=>null))) {
+            throw Object.assign(typedError('abuse_reported',msg('hybridAbuseReported')),{httpStatus:400});
+        }
+        throw scanProviderHttpError(response);
     }
 }
 
@@ -3072,7 +3597,9 @@ async function handleManualUpload(messageId, partName, attachmentName, hash, hea
     options.authorizeTransfer = authorize?.(formData);
     options.url = url;
     const response = await apiGateway.fetchWithTimeout(options.url, options, 60000);
-    if (response.status !== 200 && response.status !== 201) throw new Error(uiText('ui_060', 'Fehler beim Upload: ') + String(response.status));
+    if (response.status !== 200 && response.status !== 201) {
+        throw scanProviderHttpError(response,uiText('ui_060', 'Fehler beim Upload: ') + String(response.status));
+    }
     const data = await response.json().catch(() => { throw transferUnassigned(); });
     if (!data || typeof data !== 'object' || Array.isArray(data) || (authorize && !hasHybridTransferReference(data))) throw transferUnassigned();
     validateResponse(data);
@@ -3118,3 +3645,78 @@ async function openInitialSetup(details) {
     }
 }
 if (browser.runtime?.onInstalled) browser.runtime.onInstalled.addListener(openInitialSetup);
+
+
+// Keep live delivery independent of the database and of opt-in API debugging.
+let journalGeneration = 0;
+const removedJournalRuns = new Set();
+async function journalContentProof(message) {
+    // Reuse the existing small-message proof. For large mail, bound peak memory
+    // by hashing fixed-size chunks in order. Never store the message bytes.
+    if (message.size > 0 && message.size <= 25 * 1024 * 1024) return attachmentMessageContentProof(message);
+    const file = await browser.messages.getRaw(message.id,{decrypt:false,data_format:'File'});
+    if (!Number.isSafeInteger(file.size) || file.size <= 0) return null;
+    const chunks = [];
+    const step = 4 * 1024 * 1024;
+    for (let offset=0; offset<file.size; offset+=step) {
+        const bytes = await file.slice(offset,offset+step).arrayBuffer();
+        if (bytes.byteLength !== Math.min(step,file.size-offset)) return null;
+        chunks.push(await get_sha256_hash(bytes));
+    }
+    return 'chunks-v1:' + file.size + ':' + chunks.join('');
+}
+
+function createMessageJournal(message, notify) {
+    let identity, queue = Promise.resolve(), warning = null, dropped = 0;
+    const generation = journalGeneration;
+    const live = [];
+    const key = () => identity ||= journalContentProof(message).then(async proof => {
+        if (!proof) return null;
+        const scope = [message.folder?.accountId, message.folder?.path, message.headerMessageId, proof];
+        return get_sha256_hash(new TextEncoder().encode(JSON.stringify(scope)).buffer);
+    });
+    function record(event, run) {
+        if (generation !== journalGeneration || removedJournalRuns.has(run) ||
+            !['hybridanalysis','urlscan'].includes(event.provider) ||
+            !['start','queue','attempt','response','parse','wait','finish','blocked','assessment','cache'].includes(event.phase)) return;
+        const row = {at:Date.now(),phase:event.phase,provider:event.provider};
+        for (const [field,allowed] of Object.entries({
+            method:['GET','POST','HEAD'], scope:['url','file','hash','report'],
+            verdict:['malicious','suspicious','unknown','none'],
+            state:['failed','checked','incomplete','received','running','submitted','pending','complete']
+        })) if (allowed.includes(event[field])) row[field] = event[field];
+        if (/^(link:\d{1,6}|attachment:[\d.]{1,60})$/.test(event.resource)) row.resource = event.resource;
+        if (/^[a-f0-9-]{36}$/i.test(event.operation)) row.operation = event.operation;
+        for (const field of ['count','httpStatus','durationMs','retryAfter','retryAt','quotaRemaining','quotaResetAt','providerScore','maliciousCount','suspiciousCount','totalCount']) {
+            if (Number.isFinite(event[field])) row[field] = event[field];
+        }
+        if (event.errorCode) row.errorCode = /^(http_\d{3}|invalid_key|invalid_request|network_error|invalid_response|invalid_json|timeout|cancelled|result_gone|resource_mismatch|rate_limited|domain_unresolvable|submission_rejected|abuse_reported|server_error|fetch_failed)$/.test(event.errorCode) ? event.errorCode : 'unknown';
+        if (/^\/api\/v[12]\/(?:overview|quick-scan(?:\/(?:file|url))?|report|result|scan|submit)$/.test(event.endpoint)) row.endpoint = event.endpoint;
+        if (event.response != null) row.response = ThundyApiDiagnostics.clean(event.response);
+        Object.assign(row,ThundyProviderResults.project(event));
+        if (live.length >= 100) { live.shift(); dropped++; }
+        live.push({...row,run});
+        notify();
+        queue = queue.then(async () => {
+            const messageKey = await key();
+            if (generation !== journalGeneration || removedJournalRuns.has(run)) return;
+            if (!messageKey) throw Error('unbound');
+            const saved = await ThundyJournal.append(messageKey,run,row);
+            if (!saved) warning = 'paused';
+            else if (warning) warning = 'gap';
+        }).catch(() => { warning = 'failed'; identity = null; }).then(() => { if (warning) notify(); });
+    }
+    return {
+        record,
+        updatePause(paused) {
+            if (warning === 'paused' && !paused) warning = 'gap';
+        },
+        snapshot:() => ({live:live.filter(row=>!removedJournalRuns.has(row.run)),warning,dropped}),
+        async history(id,offset) {
+            await queue;
+            const messageKey = await key();
+            if (!messageKey || generation !== journalGeneration) throw Error('unbound');
+            return id ? ThundyJournal.read(messageKey,id,offset) : ThundyJournal.list(messageKey);
+        }
+    };
+}

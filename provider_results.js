@@ -91,8 +91,15 @@ var ThundyProviderResults = (function () {
     function result(signals,completion,receipt=false,invalid=false){
         if(invalid)completion='failed';
         const observed=signals.filter(s=>verdicts.includes(s.verdict)&&s.verdict!=='unknown');
-        const verdict=observed.reduce((a,s)=>verdicts.indexOf(s.verdict)>verdicts.indexOf(a)?s.verdict:a,'unknown');
-        return {assessmentVersion:1,state:invalid?'failed':completion==='pending'?receipt?'submitted':'incomplete':completion==='failed'?'failed':verdict==='unknown'?'received':'checked',verdict,completion,
+        // Preserve the actual scanner finding in signals. A conflicting single hit
+        // is a Thundy warning, not a malicious overall verdict from the service.
+        const cleanOverall=observed.some(s=>['verdict','overall'].includes(s.code) && s.verdict==='none');
+        const threats=observed.filter(s=>s.verdict==='malicious');
+        const [hit]=threats;
+        const isolated=cleanOverall && threats.length===1 &&
+            (hit.code==='engines' && hit.value===1 || hit.code==='scanner' && (hit.value===undefined || hit.value===1));
+        const verdict=isolated?'suspicious':observed.reduce((a,s)=>verdicts.indexOf(s.verdict)>verdicts.indexOf(a)?s.verdict:a,'unknown');
+        return {assessmentVersion:1,...(isolated?{isolated:true}:{}),state:invalid?'failed':completion==='pending'?receipt?'submitted':'incomplete':completion==='failed'?'failed':verdict==='unknown'?'received':'checked',verdict,completion,
             signals:[...new Set([...verdicts.slice().reverse().map(v=>signals.find(s=>s.verdict===v)).filter(Boolean),...signals])].slice(0,128),conflicts:new Set(observed.map(s=>s.verdict)).size>1?['mixed_verdicts']:[],...(invalid?{errorCode:'invalid_response'}:{})};
     }
     function hybridCompletionConfirmed(data) {
@@ -103,6 +110,25 @@ var ThundyProviderResults = (function () {
         const bound = reports.filter(report => object(report) && (report.sha256 == null ||
             (typeof report.sha256 === 'string' && report.sha256.toLowerCase() === digest)));
         return {bound,fullyBound:bound.length === reports.length};
+    }
+    // Only known scanner identifiers can reach the history or UI.
+    const knownScanners=['crowdstrike_ml','metadefender','virustotal','urlscan_io','scam_adviser','clean_dns','bfore_ai','criminal_ip','vipre'];
+    function scannerIssues(data) {
+        const issues = {};
+        for (const id of knownScanners) {
+            const status = word(data?.scanners_v2?.[id]?.status);
+            if (['ERROR','FAILED','FAILURE','NO-RESULT','NO_RESULT'].includes(status)) issues[id] = status;
+        }
+        return issues;
+    }
+    function scannerWarnings(data) {
+        const warnings={};
+        for (const id of knownScanners) {
+            const scanner=data?.scanners_v2?.[id];
+            const verdict=number(scanner?.positives) && scanner.positives>0?'malicious':judgement(scanner?.status);
+            if (verdict==='suspicious' || verdict==='malicious') warnings[id]=verdict;
+        }
+        return warnings;
     }
     function hybrid(data,scope='report'){
         if(Array.isArray(data)){
@@ -120,6 +146,8 @@ var ThundyProviderResults = (function () {
             let verdict=judgement(scanner.status);const positives=number(scanner.positives)?scanner.positives:null,total=number(scanner.total)?scanner.total:null;
             if(positives>0)verdict='malicious';else if(verdict==='unknown'&&positives===0&&total>0)verdict='none';
             if(verdict!=='unknown')add('scanner',verdict,positives,total);
+            // Count an aggregate and its underlying engine only once.
+            if (verdict==='malicious') continue;
             for(const av of (Array.isArray(scanner.anti_virus_results)?scanner.anti_virus_results:[])){const avVerdict=judgement(av?.verdict);if(avVerdict!=='unknown')add('scanner',avVerdict);}
         }
         for(const [code,value] of [['threat_score',data.threat_score],['multiscan_result',data.multiscan_result],['threat_level',data.threat_level]]){
@@ -132,7 +160,10 @@ var ThundyProviderResults = (function () {
         const receipt=['file','url'].includes(scope)&&!!(data.id||data.submission_id||data.job_id)&&data.finished!==true&&!complete.includes(state)&&!signals.some(s=>s.verdict!=='unknown');
         const completion=isPending||receipt?'pending':failed?'failed':hybridCompletionConfirmed(data)||signals.some(s=>s.verdict!=='unknown')?'complete':'unknown';
         const valid=signals.length||scanners.length||data.finished!==undefined||state||data.verdict!==undefined||data.id||data.submission_id||data.job_id||data.sha256;
-        return result(signals,completion,receipt,!valid);
+        const partial = completion === 'complete' && scanners.some(s=>['ERROR','FAILED','FAILURE','NO-RESULT','NO_RESULT'].includes(word(s.status)));
+        const assessment = result(signals,partial ? 'unknown' : completion,receipt,!valid);
+        if (partial) assessment.state = 'incomplete';
+        return assessment;
     }
     function urlscan(data,scope='report'){
         if(!object(data))return result([],'failed',false,true);
@@ -141,9 +172,13 @@ var ThundyProviderResults = (function () {
             if(!object(part))continue;
             let verdict=typeof part.malicious==='boolean'?part.malicious?'malicious':'none':'unknown';
             if(code==='engines'&&number(part.maliciousTotal)){if(part.maliciousTotal>0)verdict='malicious';else if(verdict==='unknown')verdict='none';}
-            if(code==='overall'&&number(part.score)){if(part.score>=80)verdict='malicious';else if(part.score>=50&&verdict!=='malicious')verdict='suspicious';else if(verdict==='unknown')verdict='none';}
+            if(code==='overall'&&number(part.score)){
+                if(part.malicious===false && part.score>=50)signals.push({code,verdict:'none'});
+                if(part.score>=80 && part.malicious!==false)verdict='malicious';else if(part.score>=50&&verdict!=='malicious')verdict='suspicious';else if(verdict==='unknown')verdict='none';}
             if(code==='urlscan'&&number(part.score)){if(part.score>=50&&verdict!=='malicious')verdict='suspicious';else if(verdict==='unknown')verdict='none';}
-            if(verdict!=='unknown')signals.push({code,verdict,...(number(part.score)?{value:part.score}:code==='engines'&&number(part.maliciousTotal)?{value:part.maliciousTotal}:{})});
+            // An engine score is not a detection count. Keep the count for re-evaluation after storage.
+            const value=code==='engines'?part.maliciousTotal:part.score;
+            if(verdict!=='unknown')signals.push({code,verdict,...(number(value)?{value}:{})});
         }
         if(Array.isArray(us?.brands)&&us.brands.length)signals.push({code:'brand',verdict:'unknown'});
         const receipt=scope==='url'&&typeof data.uuid==='string'&&!data.verdicts&&!data.page;
@@ -174,6 +209,10 @@ var ThundyProviderResults = (function () {
     }
     function urlscanPending(item){
         return !!item?.uuid&&item.terminal!==true&&item.errorCode!=='result_gone'&&(item.assessment?.completion==='pending'||['TIMEOUT','SUBMITTED','ERROR'].includes(item.status));
+    }
+    function hybridSubmissionBlocked(data) {
+        return typeof data?.message === 'string' &&
+            /already (?:been )?reported for abuse/i.test(data.message) && /resubmit/i.test(data.message);
     }
     function urlscanRejection(data){
         const errors=Array.isArray(data?.errors)?data.errors:[];
@@ -214,10 +253,10 @@ var ThundyProviderResults = (function () {
         const fetchedAt=Date.parse(item?.report_fetched_at);
         const hybrid = {provider:'hybridanalysis',reference:item?.hybrid_sha256,jobId:item?.hybrid_job_id};
         return [
-            {...hybrid,verdict:ha.verdict,observedAt:Number.isFinite(fetchedAt)?fetchedAt:null,completion:ha.completion,detections:hybridDetections(item?.report)},
+            {...hybrid,verdict:ha.verdict,...(ha.isolated?{isolated:true}:{}),observedAt:Number.isFinite(fetchedAt)?fetchedAt:null,completion:ha.completion,detections:hybridDetections(item?.report)},
             {...hybrid,verdict:judgement(live?.status),observedAt:live?.observedAt??null,completion:live?.completion,detections:projectDetections(live?.detections)},
             {verdict:judgement(retained?.status),provider:'urlscan',observedAt:retained?.observedAt||null,reference:retained?.reference,detections:projectDetections(retained?.detections)},
-            {verdict:us.verdict,provider:'urlscan',observedAt:item?.urlscan?.observedAt||null,completion:us.completion,reference:item?.urlscan?.uuid,detections:projectDetections(item?.urlscan?.detections)}
+            {verdict:us.verdict,...(us.isolated?{isolated:true}:{}),provider:'urlscan',observedAt:item?.urlscan?.observedAt||null,completion:us.completion,reference:item?.urlscan?.uuid,detections:projectDetections(item?.urlscan?.detections)}
         ];
     }
     function resource(item){
@@ -230,6 +269,31 @@ var ThundyProviderResults = (function () {
         }
         const strongest=values.reduce((a,b)=>verdicts.indexOf(b.verdict)>verdicts.indexOf(a.verdict)?b:a,{verdict:'unknown',provider:null,observedAt:null});
         return {...strongest, completedAt};
+    }
+    function linkSummary(item) {
+        const winner=resource(item);
+        return ['hybridanalysis','urlscan'].map(provider=>{
+            const ha=provider==='hybridanalysis', source=ha?item:item.urlscan;
+            const assessment=stored(provider,source);
+            const signals=assessment.signals || [];
+            const original=signals.find(s=>s.code===(ha?'verdict':'overall') && s.value===undefined) ||
+                signals.find(s=>s.code===(ha?'verdict':'overall'));
+            const issues=ha?scannerIssues(item.report):{};
+            const warnings=ha?scannerWarnings(item.report):{};
+            const partial=ha && assessment.completion==='unknown' && Object.keys(issues).length>0;
+            const pending=ha?item.state==='UPLOADED' && !partial:urlscanPending(source);
+            const failed=ha?item.report && assessment.completion==='failed':source?.status==='ERROR';
+            const attempted=!!item.autoAttempts?.[provider];
+            const complete=assessment.completion==='complete' && !failed && !pending;
+            const verdict=assessment.verdict==='none' && !complete?'unknown':assessment.verdict;
+            const time=ha?Date.parse(item.report_fetched_at):source?.observedAt;
+            return {provider,verdict,original:original?.verdict||'unknown',isolated:!!assessment.isolated,
+                ...(Object.keys(warnings).length?{scannerWarnings:warnings}:{}),
+                issues,completion:failed?'failed':partial?'partial':pending?'pending':complete?'complete':attempted&&!signals.length?'unconfirmed':'unknown',
+                observedAt:Number.isFinite(time)?time:null,
+                signals:project(assessment).signals?.filter(s=>Number.isFinite(s.value)).slice(0,8)||[],
+                contribution:winner.provider!==provider?0:winner.verdict==='malicious'?80:winner.verdict==='suspicious'?35:0};
+        });
     }
     function legacy(provider,data){const a=evaluate(provider,data);return a.verdict==='malicious'?'MALICIOUS':a.verdict==='suspicious'?'SUSPICIOUS':a.verdict==='none'&&a.completion==='complete'?'CLEAN':a.completion==='complete'?'UNKNOWN':null;}
     // Display-only API v2 projection. Kept separate from provenance, exports and
@@ -318,5 +382,5 @@ var ThundyProviderResults = (function () {
         if(scanners.some(s=>Array.isArray(s.anti_virus_results))&&scanners.filter(s=>Array.isArray(s.anti_virus_results)).every(s=>s.anti_virus_results.length===0))emptySections.push('antivirus');
         return {schemaVersion:1,sections,emptySections,truncated};
     }
-    return {evaluate,project,merge,stored,resource,linkObservations,legacy,hybridDetails,hybridCompletionConfirmed,boundAttachmentReports,urlscanStatus,urlscanRecord,urlscanPending,urlscanRejection,projectQuota,projectDetections,hybridDetections,virusTotalDetections,urlscanDetections};
+    return {evaluate,project,merge,stored,resource,linkSummary,linkObservations,legacy,hybridDetails,hybridCompletionConfirmed,boundAttachmentReports,urlscanStatus,urlscanRecord,urlscanPending,urlscanRejection,hybridSubmissionBlocked,scannerIssues,projectQuota,projectDetections,hybridDetections,virusTotalDetections,urlscanDetections};
 }());

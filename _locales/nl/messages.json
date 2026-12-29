@@ -1,4 +1,57 @@
 {
+  "autoUrlTitle": {
+    "message": "Links automatisch verzenden"
+  },
+  "autoUrlHelp": {
+    "message": "Ik sta volledige URL’s toe bij handmatige en automatische scans op het hoogste niveau. Diensten kunnen ze openen en opslaan. Het filter kan persoonsgegevens missen."
+  },
+  "linkSensitive": {
+    "message": "Gevoelige link · goedkeuring vereist"
+  },
+  "linkOriginal": {
+    "message": "Oordeel van de dienst"
+  },
+  "linkChecked": {
+    "message": "links gecontroleerd"
+  },
+  "linkIsolated": {
+    "message": "Eén detectie ondanks een schoon oordeel"
+  },
+  "linkUnconfirmed": {
+    "message": "Verzending niet bevestigd"
+  },
+  "linkSkipped": {
+    "message": "Niet gecontroleerd"
+  },
+  "reasonIsolatedLink": {
+    "message": "Thundy vindt $URL$ verdacht vanwege één detectie bij $PROVIDER$.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "provider": {
+        "content": "$2"
+      }
+    }
+  },
+  "hybridAbuseReported": {
+    "message": "Hybrid Analysis weigert opnieuw indienen wegens een melding van misbruik."
+  },
+  "journalPartial": {
+    "message": "Voorlopige beoordeling · Resultaten ontbreken"
+  },
+  "journalPaused": {
+    "message": "Archief vol. Opslag gepauzeerd. Analyse gaat door."
+  },
+  "journalGap": {
+    "message": "Geschiedenis onvolledig of niet beschikbaar"
+  },
+  "journalLimit": {
+    "message": "Archieflimiet"
+  },
+  "journalDelete": {
+    "message": "Controle verwijderen"
+  },
   "authNoTrustedResult": { "message": "Geen resultaat van een vertrouwde bron" },
   "linkAuditUnlimitedEntries": { "message": "Onbeperkt aantal vermeldingen" },
   "linkAuditUnlimitedDays": { "message": "Onbeperkte bewaartermijn" },
@@ -19,7 +72,7 @@
   "linkAuditLimit": { "message": "Maximumaantal items" },
   "linkAuditDays": { "message": "Bewaardagen" },
   "protectionManagedColors": { "message": "Je organisatie bepaalt de kleuren voor de risiconiveaus." },
-  "linkOpenedAutomatically": { "message": "Automatisch geopend" },
+  "linkOpenedAutomatically": { "message": "Openen automatisch aangevraagd" },
   "providerSwitchHelp": {
     "message": "Zet iedere dienst afzonderlijk aan of uit en sla je instellingen op. Bij het pauzeren blijven opgeslagen sleutels en bevindingen behouden."
   },
@@ -813,16 +866,16 @@
     "message": "Privacybeleid niveau:"
   },
   "ui_145": {
-    "message": "Strict (default: hashes en domeinen alleen, geen uploads)"
+    "message": "Strikt — hashes, domeinen en openbare IP-adressen"
   },
   "ui_146": {
-    "message": "Afgestemd (opladen van onbekende bestanden, geen volledige URLs)"
+    "message": "Evenwichtig — staat ook afzonderlijk goedgekeurde bijlagen toe"
   },
   "ui_147": {
-    "message": "Maximaal analyses (opladen van onbekende bestanden en voltooien URLs)"
+    "message": "Maximaal — staat ook afzonderlijk goedgekeurde volledige links toe"
   },
   "ui_148": {
-    "message": "Het begrenzt de data die aan analytische providers worden verzonden. geldt alleen wanneer externe analyses zijn ingeschakeld."
+    "message": "Dit niveau geldt voor alle analysediensten wanneer externe analyse is ingeschakeld. Voor elke volledige link of bijlage is afzonderlijke toestemming nodig."
   },
   "ui_149": {
     "message": "IP getuigenis (checke Gevangen header):"
@@ -867,7 +920,7 @@
     "message": "Openstaande linkrapporten automatisch ophalen"
   },
   "ui_163": {
-    "message": "Linkchecks vereisen insteming, een scanvergunning en de geschikte privé-niveau."
+    "message": "Vernieuwt bestaande linkrapporten als scanmodus, machtigingen en privacyniveau dit toestaan."
   },
   "ui_164": {
     "message": "Kijk naar de links voor ze open"
@@ -2389,7 +2442,7 @@
     "message": "Kijk mislukte; proef weer"
   },
   "scanState_blocked": {
-    "message": "Geen externe check is gestart; zie de vereisten hieronder"
+    "message": "De externe controle is niet gestart"
   },
   "analysisReason_manual": {
     "message": "Handmatige modus"
@@ -3220,7 +3273,7 @@
     "message": "Achtergrondbescherming"
   },
   "attachmentProtectionScope": {
-    "message": "Deze regel geldt bij het besparen met Thundy. Thunderbird’s eigen bijlagebevelen zijn nog steeds verkrijgbaar."
+    "message": "Bijlagebescherming geldt voor de open- en opslagacties van Thundy."
   },
   "attachmentPolicyMode": {
     "message": "wanneer de grens wordt bereikt"
@@ -3590,5 +3643,170 @@
   },
   "detectionCategory_scam": {
     "message": "Fraude"
+  },
+  "settingsAdministration": {
+    "message": "Beheer"
+  },
+  "settingsAdvancedLinks": {
+    "message": "Geavanceerde linkbescherming"
+  },
+  "settingsAdvancedAttachments": {
+    "message": "Geavanceerde bijlagebescherming"
+  },
+  "settingsSaveProtection": {
+    "message": "Beveiligingsinstellingen opslaan"
+  },
+  "scanNeedConsent": {
+    "message": "Geef onder Privacy toestemming voor externe controles en sla op. Ga terug naar het bericht en herhaal de controle."
+  },
+  "scanNeedHostPermission": {
+    "message": "Thunderbird heeft Thundy geen toegang gegeven. Verleen toegang in de instellingen van de dienst en herhaal de controle."
+  },
+  "scanNeedPrivacyTier": {
+    "message": "Het privacyniveau blokkeert dit verzoek. Controleer de privacy-instellingen."
+  },
+  "scanFullNeedsMaximum": {
+    "message": "Voor een volledige link zijn het maximale niveau en afzonderlijke bevestiging vereist."
+  },
+  "scanFileNeedsBalanced": {
+    "message": "Voor een bestand zijn het evenwichtige of maximale niveau en afzonderlijke bevestiging vereist."
+  },
+  "scanNeedKey": {
+    "message": "Voer de API-sleutel in bij de dienstinstellingen, sla op en test de verbinding."
+  },
+  "scanTransferExpired": {
+    "message": "Open de linkcontrole opnieuw en bevestig het verzenden."
+  },
+  "scanGrantConsent": {
+    "message": "Toestemming geven"
+  },
+  "scanConfigureProvider": {
+    "message": "Dienst instellen"
+  },
+  "scanOpenPrivacy": {
+    "message": "Privacy-instellingen openen"
+  },
+  "scanOpenProtection": {
+    "message": "Beveiligingsinstellingen openen"
+  },
+  "scanSelectLink": {
+    "message": "Link kiezen"
+  },
+  "scanSelectAttachment": {
+    "message": "Bijlage kiezen"
+  },
+  "scanSelectLinkHelp": {
+    "message": "Kies Volledige link controleren naast de link en bevestig om de volledige URL te verzenden."
+  },
+  "scanLinkDomain": {
+    "message": "Domein controleren"
+  },
+  "scanLinkComplete": {
+    "message": "Volledige link controleren"
+  },
+  "scanChooseService": {
+    "message": "Kies een analysedienst."
+  },
+  "scanDomainHit": {
+    "message": "URLhaus meldt een bedreiging voor dit domein."
+  },
+  "scanDomainNoHit": {
+    "message": "URLhaus heeft geen vermeldingen voor dit domein gevonden."
+  },
+  "providerConsentNotice": {
+    "message": "Voor e-mailanalyse is toestemming nodig. De verbindingstest verzendt de API-sleutel en vaste testgegevens."
+  },
+  "analysisErrorNoDetail": {
+    "message": "Er is geen specifieke oorzaak voor de fout vastgelegd."
+  },
+  "analysisErrorFetchUnknown": {
+    "message": "Het verzoek mislukte voordat er een bruikbaar antwoord was vastgelegd."
+  },
+  "analysisErrorProvider": {
+    "message": "De dienst meldde een serverfout. Probeer het later opnieuw."
+  },
+  "analysisErrorHttp": {
+    "message": "De dienst heeft het verzoek afgewezen."
+  },
+  "analysisErrorInvalidResponse": {
+    "message": "Het antwoord bevatte niet het verwachte resultaat. Open het API-diagnoserapport als de fout terugkomt."
+  },
+  "analysisErrorResourceMismatch": {
+    "message": "Thundy kon het resultaat niet aan het gekozen item koppelen. Open het bericht opnieuw en kies de betrokken link of bijlage."
+  },
+  "scanBlockedConsent": {
+    "message": "Externe controles wachten op toestemming."
+  },
+  "scanBlockedManual": {
+    "message": "Automatische externe controles zijn uitgeschakeld."
+  },
+  "scanBlockedSender": {
+    "message": "Automatische externe controles zijn voor deze afzender niet toegestaan."
+  },
+  "scanBlockedUnknown": {
+    "message": "De controle is om onbekende reden niet gestart. Kies Nu controleren om de vereisten te bekijken."
+  },
+  "scanManualHelp": {
+    "message": "De modus is Alleen handmatig. Kies Nu controleren om dit bericht eenmaal te controleren."
+  },
+  "scanSenderHelp": {
+    "message": "Kies Nu controleren voor een eenmalige controle. Voeg voor latere automatische controles het adres toe aan de afzenderregels en sla op."
+  },
+  "scanOpenSenders": {
+    "message": "Afzenderregels openen"
+  },
+  "scanLinkReportsDisabled": {
+    "message": "Automatisch ophalen van lopende linkrapporten staat uit. Kies Nu controleren of schakel ophalen in onder Bescherming en sla op."
+  },
+  "scanNoAttachment": {
+    "message": "Er is geen bijlage beschikbaar voor een hashcontrole."
+  },
+  "scanNoLink": {
+    "message": "Dit bericht bevat geen link die deze controle kan verwerken."
+  },
+  "scanNoPublicIp": {
+    "message": "Dit bericht bevat geen openbaar IP-adres voor een reputatiecontrole."
+  },
+  "scanProviderDisabled": {
+    "message": "De dienst staat uit. Schakel deze in bij de dienstinstellingen, sla op en herhaal de controle."
+  },
+  "scanInvalidKey": {
+    "message": "De dienst weigerde de API-sleutel. Controleer de sleutel en machtigingen, sla op en test de verbinding."
+  },
+  "scanContextUnavailable": {
+    "message": "Thundy kon de controlegegevens niet laden. Open het bericht opnieuw in Thunderbird en probeer het nog eens."
+  },
+  "scanRuntimeUnavailable": {
+    "message": "De extensie antwoordde niet. Open het bericht opnieuw. Start Thunderbird opnieuw als de fout terugkomt."
+  },
+  "scanSettingsUnavailable": {
+    "message": "Thundy kon de instellingen niet openen. Ga in Thunderbird naar Add-ons en thema’s en open de instellingen van Thundy AV."
+  },
+  "scanFailure_message_read": {
+    "message": "Thundy kon het bericht niet lezen. Open het opnieuw. Wacht bij een serverbericht totdat Thunderbird het heeft geladen."
+  },
+  "scanFailure_storage": {
+    "message": "Thundy kon de lokale opslag niet openen. Start Thunderbird opnieuw en controleer opnieuw. Controleer de vrije schijfruimte als de fout terugkomt."
+  },
+  "scanNoResult": {
+    "message": "De verwijzing naar het opgeslagen rapport ontbreekt. Selecteer de link of bijlage en start zo nodig een afzonderlijke controle."
+  },
+  "scanLinkReviewBusy": {
+    "message": "Er staan te veel linkcontroles open. Wacht voordat je opnieuw Volledige link controleren kiest."
+  },
+  "linkReviewReturn": {
+    "message": "Terug naar bericht"
+  },
+  "linkReviewCheckExisting": {
+    "message": "Bestaande resultaten controleren"
+  },
+  "linkReviewDuplicateWarning": {
+    "message": "De aanbieder heeft het vorige verzoek mogelijk al geaccepteerd. Opnieuw verzenden kan een dubbele scan opleveren."
+  },
+  "linkReviewUnassigned": {
+    "message": "De aanbieder heeft het verzoek geaccepteerd, maar Thundy kon het rapport niet aan deze link koppelen."
+  },
+  "scanTransferInterrupted": {
+    "message": "Thundy kreeg geen bevestiging van verzending. Controleer de bestaande resultaten voordat je de link of bijlage opnieuw verzendt."
   }
 }

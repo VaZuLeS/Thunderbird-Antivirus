@@ -1,25 +1,122 @@
 {
-  "authNoTrustedResult": { "message": "No result from a trusted source" },
-  "linkAuditUnlimitedEntries": { "message": "Unlimited entries" },
-  "linkAuditUnlimitedDays": { "message": "Unlimited retention period" },
-  "linkPreviousFinding": { "message": "Earlier finding" },
-  "protectionSeverity_low": { "message": "Low risk" },
-  "protectionSeverity_unknown": { "message": "Risk unknown" },
-  "protectionSeverity_caution": { "message": "Caution" },
-  "protectionSeverity_high": { "message": "High risk" },
-  "protectionSeverity_critical": { "message": "Critical risk", "description": "Highest risk level. Keep the distinction from High risk." },
-  "linkScanSummary": { "message": "URL scan results" },
-  "linkScansPending": { "message": "URL scans are still running." },
-  "linkNoScanResults": { "message": "No URL scan results are available." },
-  "protectionCategoryUnavailable": { "message": "The provider gave no threat category." },
-  "linkWaitForResults": { "message": "Wait for pending URL scans" },
-  "linkAutoOpenBelow": { "message": "Open directly below this score", "description": "Setting for links. A score strictly below the threshold can skip the link dialog." },
-  "linkOpeningOptionsHelp": { "message": "Leave the score empty to always show the link dialog." },
-  "linkAuditRetentionTitle": { "message": "Link audit retention" },
-  "linkAuditLimit": { "message": "Maximum entries" },
-  "linkAuditDays": { "message": "Days to keep" },
-  "protectionManagedColors": { "message": "Severity colors are set by your organization." },
-  "linkOpenedAutomatically": { "message": "Opened automatically" },
+  "autoUrlTitle": {
+    "message": "Automatically submit new links"
+  },
+  "autoUrlHelp": {
+    "message": "I allow the selected services to receive complete URLs during automatic and manual message scans. Requires external analysis and Maximum privacy tier. Services may visit and store links. Filters can miss personal data and access codes. Detected sensitive links require individual approval."
+  },
+  "linkSensitive": {
+    "message": "Sensitive link · individual approval required"
+  },
+  "linkOriginal": {
+    "message": "Provider verdict"
+  },
+  "linkChecked": {
+    "message": "Links checked"
+  },
+  "linkIsolated": {
+    "message": "Single detection despite a clean overall verdict"
+  },
+  "linkUnconfirmed": {
+    "message": "Submission unconfirmed · check before resending"
+  },
+  "linkSkipped": {
+    "message": "Not checked"
+  },
+  "reasonIsolatedLink": {
+    "message": "Thundy considers the link \"$URL$\" suspicious due to an isolated detection at $PROVIDER$.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "provider": {
+        "content": "$2"
+      }
+    }
+  },
+  "hybridAbuseReported": {
+    "message": "Hybrid Analysis refuses resubmission due to a previous abuse report. This is not a verdict."
+  },
+  "journalPartial": {
+    "message": "Provisional assessment · Results missing"
+  },
+  "journalPaused": {
+    "message": "Archive full. Recording paused. Analysis continues. Free space or raise the limit."
+  },
+  "journalGap": {
+    "message": "History incomplete or unavailable"
+  },
+  "journalLimit": {
+    "message": "Archive limit"
+  },
+  "journalDelete": {
+    "message": "Delete run"
+  },
+  "authNoTrustedResult": {
+    "message": "No result from a trusted source"
+  },
+  "linkAuditUnlimitedEntries": {
+    "message": "Unlimited entries"
+  },
+  "linkAuditUnlimitedDays": {
+    "message": "Unlimited retention period"
+  },
+  "linkPreviousFinding": {
+    "message": "Earlier finding"
+  },
+  "protectionSeverity_low": {
+    "message": "Low risk"
+  },
+  "protectionSeverity_unknown": {
+    "message": "Risk unknown"
+  },
+  "protectionSeverity_caution": {
+    "message": "Caution"
+  },
+  "protectionSeverity_high": {
+    "message": "High risk"
+  },
+  "protectionSeverity_critical": {
+    "message": "Critical risk",
+    "description": "Highest risk level. Keep the distinction from High risk."
+  },
+  "linkScanSummary": {
+    "message": "URL scan results"
+  },
+  "linkScansPending": {
+    "message": "URL scans are still running."
+  },
+  "linkNoScanResults": {
+    "message": "No URL scan results are available."
+  },
+  "protectionCategoryUnavailable": {
+    "message": "The provider gave no threat category."
+  },
+  "linkWaitForResults": {
+    "message": "Wait for pending URL scans"
+  },
+  "linkAutoOpenBelow": {
+    "message": "Open directly below this score",
+    "description": "Setting for links. A score strictly below the threshold can skip the link dialog."
+  },
+  "linkOpeningOptionsHelp": {
+    "message": "Leave the score empty to always show the link dialog."
+  },
+  "linkAuditRetentionTitle": {
+    "message": "Link audit retention"
+  },
+  "linkAuditLimit": {
+    "message": "Maximum entries"
+  },
+  "linkAuditDays": {
+    "message": "Days to keep"
+  },
+  "protectionManagedColors": {
+    "message": "Severity colors are set by your organization."
+  },
+  "linkOpenedAutomatically": {
+    "message": "Opening requested automatically"
+  },
   "providerSwitchHelp": {
     "message": "Switch providers on or off and save your settings. Saved keys and findings are kept when you pause a provider."
   },
@@ -817,16 +914,16 @@
     "message": "Privacy tier:"
   },
   "ui_145": {
-    "message": "Strict (default: hashes and domains only, no uploads)"
+    "message": "Strict — hashes, domains and public IP addresses"
   },
   "ui_146": {
-    "message": "Balanced (upload unknown files, no complete URLs)"
+    "message": "Balanced — also allows individually approved attachment uploads"
   },
   "ui_147": {
-    "message": "Maximum analysis (upload unknown files and complete URLs)"
+    "message": "Maximum — also allows approved full links"
   },
   "ui_148": {
-    "message": "Limits the data sent to analysis providers. Applies only when external analysis is enabled."
+    "message": "This limit applies to all analysis providers when external analysis is enabled. Files and detected sensitive links require individual approval. Other links can be approved automatically per service."
   },
   "ui_149": {
     "message": "IP reputation (check Received headers):"
@@ -871,13 +968,13 @@
     "message": "Refresh pending link reports automatically"
   },
   "ui_163": {
-    "message": "Link checks require consent, a scan authorization and the appropriate privacy tier."
+    "message": "Refreshes existing link reports when the scan mode, permissions and privacy tier allow it."
   },
   "ui_164": {
     "message": "Check links before opening them"
   },
   "ui_165": {
-    "message": "Pauses navigation to show the result. Unchecked links and errors are clearly identified. Full URL analysis requires the Maximum tier. Full links and attachments require individual confirmation."
+    "message": "Pauses navigation to show the result. Unchecked links and errors are clearly identified. Full URL analysis requires the Maximum tier. Files and detected sensitive links require individual approval. Other links can be approved automatically per service."
   },
   "ui_166": {
     "message": "Remember to save your settings."
@@ -943,7 +1040,7 @@
     "message": "Only list recipient mail servers you administer or explicitly trust. Unconfigured header reports remain unverified."
   },
   "consentHelp": {
-    "message": "Without consent, nothing is sent externally. After consent, only explicitly authorized messages or senders are scanned. Hashes, domains and public IPs may be sent in Strict; Balanced also permits unknown file uploads; Maximum also permits complete URL uploads. Turn this option off to stop new transfers and cancel pending requests. Previously transmitted data cannot be recalled. Full links and attachments require individual confirmation."
+    "message": "Without consent, nothing is sent externally. After consent, only explicitly authorized messages or senders are scanned. Hashes, domains and public IPs may be sent in Strict; Balanced also permits unknown file uploads; Maximum also permits complete URL uploads. Turn this option off to stop new transfers and cancel pending requests. Previously transmitted data cannot be recalled. Files and detected sensitive links require individual approval. Other links can be approved automatically per service."
   },
   "visualImpersonation": {
     "message": "Visual detection: the page impersonates $BRANDS$ (suspected phishing).",
@@ -1003,13 +1100,13 @@
     }
   },
   "gatewayRequestTimeout": {
-    "message": "The provider request was cancelled or timed out."
+    "message": "The request to the provider timed out. Try again."
   },
   "gatewayInvalidJson": {
-    "message": "The provider returned an unreadable response."
+    "message": "The provider returned an unreadable response. Try again later."
   },
   "gatewayNetworkError": {
-    "message": "The provider could not be reached."
+    "message": "Thundy could not reach the provider. Check your internet connection and try again."
   },
   "noMessageFound": {
     "message": "No displayed message found."
@@ -1387,7 +1484,7 @@
     "message": "Protection"
   },
   "settingsProviders": {
-    "message": "Analysis providers"
+    "message": "External services"
   },
   "settingsSenders": {
     "message": "Sender rules"
@@ -1869,7 +1966,7 @@
     "message": "No external check recorded for this resource"
   },
   "analysisContextChanged": {
-    "message": "The message context changed. Close and reopen the popup before submitting again."
+    "message": "The selected message changed or is no longer available. Reopen the message and repeat the action."
   },
   "analysisLocalIncomplete": {
     "message": "Local analysis is incomplete: some message content is unavailable."
@@ -2371,7 +2468,7 @@
     "description": "Progress indicator label. The count shows completed processing, regardless of the individual check result."
   },
   "scanMigrationNotice": {
-    "message": "Choose an automatic scan mode in settings. Until then, previous sender and manual rules apply."
+    "message": "Open Settings → Protection, choose a mode under Automatic external scans, and select Save."
   },
   "scanState_idle": {
     "message": "No scan job is active in this view."
@@ -2392,10 +2489,10 @@
     "message": "Check incomplete; some results are missing"
   },
   "scanState_failed": {
-    "message": "Check failed; try again"
+    "message": "Check failed"
   },
   "scanState_blocked": {
-    "message": "No external check started; see requirements below"
+    "message": "External check did not start"
   },
   "analysisReason_manual": {
     "message": "Manual mode"
@@ -2434,7 +2531,7 @@
     "message": "Manual only"
   },
   "scanModeHelp": {
-    "message": "Automatic checks send only hashes, domains and public IP addresses. Full links and attachments require individual confirmation. Unopened messages stay local."
+    "message": "By default, automatic checks send only hashes, domains and public IP addresses. Files and detected sensitive links require individual approval. Other links can be approved automatically per service. Unopened messages stay local."
   },
   "assessmentCompletion": {
     "message": "Processing status"
@@ -2593,7 +2690,7 @@
     "message": "Display preferences saved."
   },
   "urlscanDnsError": {
-    "message": "The provider could not resolve the target domain."
+    "message": "The provider could not resolve the target domain. Check the spelling of the link in the message before trying again."
   },
   "urlscanInvalidRequest": {
     "message": "The provider rejected invalid submission parameters."
@@ -2623,10 +2720,10 @@
     "message": "Links selected"
   },
   "scanCoverage_read_failed": {
-    "message": "An attachment could not be read or hashed."
+    "message": "Thundy could not read or hash one or more attachments. Wait for Thunderbird to finish loading the message and run the check again."
   },
   "scanCoverage_size_limit": {
-    "message": "An attachment exceeds the 25 MiB scan limit."
+    "message": "One or more attachments exceed the 25 MiB check limit. Thundy skips those attachments."
   },
   "scanCoverage_resource_limit": {
     "message": "The scan resource limit was reached."
@@ -2638,13 +2735,13 @@
     "message": "Source history is full. This check did not start; existing records were retained."
   },
   "scanFailure_cancelled": {
-    "message": "The check was cancelled. No completed result is implied."
+    "message": "The check was cancelled. Open the message and start the check again if you need a complete result."
   },
   "scanFailure_timeout": {
-    "message": "The check timed out. Results remain incomplete."
+    "message": "The check reached its time limit. Select Update results if a provider is still processing, or Check again to start a new check."
   },
   "scanFailure_scan_failed": {
-    "message": "The check could not finish. Existing records were retained."
+    "message": "Thundy could not finish the check and received no more specific reason. Select Check again. If the error recurs, open the API debug report."
   },
   "localProtectionProfileExport": {
     "message": "Export protection settings"
@@ -3226,7 +3323,7 @@
     "message": "Attachment protection"
   },
   "attachmentProtectionScope": {
-    "message": "This rule applies when saving with Thundy. Thunderbird’s own attachment commands remain available."
+    "message": "Attachment protection applies to Thundy’s open and save actions."
   },
   "attachmentPolicyMode": {
     "message": "When threshold is reached"
@@ -3518,7 +3615,7 @@
     "message": "The source archive is full. The current source view is available for this session only."
   },
   "analysisReason_transfer_approval": {
-    "message": "Full links and attachments require individual confirmation."
+    "message": "Files and detected sensitive links require individual approval. Other links can be approved automatically per service."
   },
   "analysisCompactDetails": {
     "message": "Inspection details"
@@ -3600,5 +3697,170 @@
   },
   "analysisDetectionGrouping": {
     "message": "Group detections"
+  },
+  "settingsAdministration": {
+    "message": "Administration"
+  },
+  "settingsAdvancedLinks": {
+    "message": "Advanced link protection"
+  },
+  "settingsAdvancedAttachments": {
+    "message": "Advanced attachment protection"
+  },
+  "settingsSaveProtection": {
+    "message": "Save protection settings"
+  },
+  "scanNeedConsent": {
+    "message": "Enable and save consent to external checks under Privacy. Return to the message and repeat the check you selected."
+  },
+  "scanNeedHostPermission": {
+    "message": "Thunderbird has not granted Thundy access to this service. Open the provider settings, grant access and run the check again."
+  },
+  "scanNeedPrivacyTier": {
+    "message": "The current privacy level blocks this type of request. Check the privacy settings."
+  },
+  "scanFullNeedsMaximum": {
+    "message": "Sending a full link requires the Maximum privacy level and approval."
+  },
+  "scanFileNeedsBalanced": {
+    "message": "Sending a file requires the Balanced or Maximum privacy level and approval."
+  },
+  "scanNeedKey": {
+    "message": "Enter the API key in the provider settings, save it and test the connection."
+  },
+  "scanTransferExpired": {
+    "message": "Open the link review again and confirm the transfer."
+  },
+  "scanGrantConsent": {
+    "message": "Grant consent"
+  },
+  "scanConfigureProvider": {
+    "message": "Set up provider"
+  },
+  "scanOpenPrivacy": {
+    "message": "Open privacy settings"
+  },
+  "scanOpenProtection": {
+    "message": "Open protection settings"
+  },
+  "scanSelectLink": {
+    "message": "Choose link"
+  },
+  "scanSelectAttachment": {
+    "message": "Choose attachment"
+  },
+  "scanSelectLinkHelp": {
+    "message": "To send the full URL, choose Check full link next to the link and confirm."
+  },
+  "scanLinkDomain": {
+    "message": "Check domain"
+  },
+  "scanLinkComplete": {
+    "message": "Check full link"
+  },
+  "scanChooseService": {
+    "message": "Choose an analysis provider."
+  },
+  "scanDomainHit": {
+    "message": "URLhaus lists a threat for this domain."
+  },
+  "scanDomainNoHit": {
+    "message": "URLhaus found no entries for this domain."
+  },
+  "providerConsentNotice": {
+    "message": "Email analysis requires separate consent. The connection test sends the API key and fixed test data."
+  },
+  "analysisErrorNoDetail": {
+    "message": "No specific cause was recorded for this failed attempt."
+  },
+  "analysisErrorFetchUnknown": {
+    "message": "The request failed before a usable response was recorded."
+  },
+  "analysisErrorProvider": {
+    "message": "The provider reported a server error. Try again later."
+  },
+  "analysisErrorHttp": {
+    "message": "The provider rejected the request."
+  },
+  "analysisErrorInvalidResponse": {
+    "message": "The provider’s response did not contain the expected result. Open the API debug report if the error recurs."
+  },
+  "analysisErrorResourceMismatch": {
+    "message": "Thundy could not match the result to the selected item. Reopen the message and select the affected link or attachment."
+  },
+  "scanBlockedConsent": {
+    "message": "External checks are waiting for your consent."
+  },
+  "scanBlockedManual": {
+    "message": "Automatic external checks are turned off."
+  },
+  "scanBlockedSender": {
+    "message": "This sender is not approved for automatic external checks."
+  },
+  "scanBlockedUnknown": {
+    "message": "Thundy received no reason why the check did not start. Select Check now to recheck the requirements."
+  },
+  "scanManualHelp": {
+    "message": "The scan mode is Manual only. Select Check now to check this message once."
+  },
+  "scanSenderHelp": {
+    "message": "Select Check now to check this message once. For future automatic checks, add the sender’s email address under Sender rules and save."
+  },
+  "scanOpenSenders": {
+    "message": "Open sender rules"
+  },
+  "scanLinkReportsDisabled": {
+    "message": "Thundy is not retrieving pending link reports automatically. Select Check now, or enable automatic retrieval of pending link reports under Protection and save."
+  },
+  "scanNoAttachment": {
+    "message": "No checkable attachment is available for a hash lookup."
+  },
+  "scanNoLink": {
+    "message": "This message has no link that this check can process."
+  },
+  "scanNoPublicIp": {
+    "message": "This message has no public IP address for the IP reputation check."
+  },
+  "scanProviderDisabled": {
+    "message": "This service is disabled. Enable it in the provider settings and save. Then run the check again."
+  },
+  "scanInvalidKey": {
+    "message": "The provider rejected the API key. Check the key and its permissions in the provider settings. Save the key and test the connection."
+  },
+  "scanContextUnavailable": {
+    "message": "Thundy could not load the check data for this message. Reopen the message in Thunderbird and start the check again."
+  },
+  "scanRuntimeUnavailable": {
+    "message": "The Thundy interface received no reply from the add-on. Reopen the message. Restart Thunderbird if the error recurs."
+  },
+  "scanSettingsUnavailable": {
+    "message": "Thundy could not open settings. In Thunderbird, open Add-ons and Themes, find Thundy AV, and open its settings."
+  },
+  "scanFailure_message_read": {
+    "message": "Thundy could not read the message content from Thunderbird. Reopen the message. If it is on the mail server, wait for Thunderbird to finish loading it."
+  },
+  "scanFailure_storage": {
+    "message": "Thundy could not access local check storage. Restart Thunderbird and run the check again. Check available disk space if the error recurs."
+  },
+  "scanNoResult": {
+    "message": "The stored report reference for this resource is missing. Select the affected link or attachment and start an individual check if needed."
+  },
+  "scanLinkReviewBusy": {
+    "message": "All link review slots are occupied. Wait briefly before selecting Check full link again."
+  },
+  "linkReviewReturn": {
+    "message": "Return to message"
+  },
+  "linkReviewCheckExisting": {
+    "message": "Check existing results"
+  },
+  "linkReviewDuplicateWarning": {
+    "message": "The provider may have accepted the previous request. Sending it again may create a duplicate scan."
+  },
+  "linkReviewUnassigned": {
+    "message": "The provider accepted the request, but Thundy could not associate its report with this link."
+  },
+  "scanTransferInterrupted": {
+    "message": "Thundy did not receive confirmation of the transfer. Check the existing results before sending the link or attachment again."
   }
 }

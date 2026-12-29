@@ -19,21 +19,28 @@ title: Dokumentation auf Deutsch
 
 ### Installieren
 
-Thundy AV ist eine Erweiterung für Thunderbird ab **140**. Laden Sie das freigegebene XPI und `SHA256SUMS.txt` vom selben [GitHub-Release](https://github.com/VaZuLeS/Thunderbird-Antivirus/releases/latest). Prüfen Sie den SHA-256-Wert der Datei. Öffnen Sie in einem Testprofil den Add-ons-Manager und wählen Sie **Add-on aus Datei installieren**. Eine als unsigniert gekennzeichnete GitHub-Version hat keine Signatur von Thunderbird Add-ons.
+Thundy AV ist eine Erweiterung für Thunderbird ab **140**. Laden Sie auf der [Downloadseite](index_de.html) das freigegebene XPI und die zugehörige Datei `SHA256SUMS.txt` herunter. Vergleichen Sie die Prüfsumme mit der XPI-Datei. Öffnen Sie in einem Testprofil den Add-ons-Manager und wählen Sie **Add-on aus Datei installieren**. Die Downloadseite nennt den Signaturstatus der Version.
 
 Der Einrichtungsassistent führt durch die Sprache, den Linkschutz und die optionale Anbieteranalyse. Die lokale Prüfung funktioniert ohne Schlüssel. Für Darstellung und Informationsdichte gibt es Einstellungen für Hell, Dunkel, Thunderbird-Theme und die einfache oder erweiterte Ansicht.
+
+### Erster Test ohne API-Schlüssel
+
+1. Lassen Sie im Assistenten den Linkschutz eingeschaltet und wählen Sie **Mit lokalen Prüfungen abschließen**.
+2. Laden Sie die [Beispielmail](thundy-test.eml) herunter. Öffnen Sie die EML-Datei in Thunderbird oder ziehen Sie sie in einen lokalen Ordner Ihres Testprofils und öffnen Sie dort die Nachricht.
+3. Klicken Sie auf den Testlink. Der Thundy-Dialog zeigt die Zieladresse und hält die Browserübergabe bis zu Ihrer Entscheidung an. „Es liegen keine Ergebnisse aus URL-Scans vor“ beschreibt den Stand der externen Prüfung. Beenden Sie den Versuch mit **Abbrechen**. Im Linkprotokoll sehen Sie den abgebrochenen Versuch.
+4. Wählen Sie in Thundys Anhangsansicht **Mit Thundy speichern**. Bei aktiviertem Anhangschutz richtet sich die Anzeige nach Ihrer Schutzregel. Der Anhangschutz gilt für Thundys eigene Öffnen- und Speichern-Aktionen.
 
 ### Schutz im Mailalltag
 
 - Die Nachrichtenübersicht zeigt den Befund und den aufklappbaren [lokalen Score mit Einzelpunkten](LOCAL_SCORE.md#deutsch). Unter **Prüfdetails** stehen Prüfumfang und Anbieterbefunde. In der Ressourcenansicht lassen sich Erkennungen nach Familie, Kategorie, Marke oder Signatur gruppieren.
 - Der Linkdialog zeigt den Schweregrad, den Stand der URL-Scans und vorliegende Bedrohungskategorien, Marken und Malware-Familien. Unter **Fachansicht** lassen sich die verfügbaren Anbieterbelege und die Einzelpunkte der lokalen Bewertung aufklappen. Für Anhänge verwenden Sie **Mit Thundy öffnen** oder **Mit Thundy speichern**.
-- Unter **Administration und Schutz** können Sie auf laufende Scans warten lassen, direkte Öffnungen unterhalb einer Schwelle erlauben und das Linkprotokoll auch ohne feste Höchstzahl aufbewahren. Direkte Browserübergaben bleiben als „Automatisch geöffnet“ nachvollziehbar. Bei aktivierten Firmenmeldungen verbindet die Ereignis-ID das lokale Protokoll mit dem Vorfall.
+- Unter **Administration und Schutz** können Sie auf laufende Scans warten lassen, direkte Öffnungen unterhalb einer Schwelle erlauben und das Linkprotokoll auch ohne feste Höchstzahl aufbewahren. „Öffnung automatisch angefordert“ protokolliert, dass Thunderbird die automatische Anfrage angenommen hat. Bei aktivierten Firmenmeldungen verbindet die Ereignis-ID das lokale Protokoll mit dem Vorfall.
 
 ### Anbieter und Datenschutz
 
 Anbieter werden einzeln in den Einstellungen eingerichtet und können mit gespeichertem Schlüssel pausiert werden. Die dort verlinkten Anleitungen erklären die Schlüsselvergabe. Hybrid Analysis und VirusTotal prüfen Dateihashes, URLhaus bewertet Domains und AbuseIPDB oder VirusTotal prüfen öffentliche IP-Adressen. Hybrid Analysis und urlscan.io können zusätzlich vollständige Links untersuchen.
 
-Ab Version **1.26.3** können automatische Prüfungen abhängig vom Modus, von der Einwilligung und von der Hostfreigabe Hashes, Domains und öffentliche IPs abfragen. Vollständige Links und Dateien benötigen eine Einzelfreigabe im Popup. Bereits angenommene Anbieteraufträge lassen sich anhand ihrer Kennung weiter abfragen. Die [Datenmatrix](privacy_policy.md#deutsch) beschreibt die übertragenen Daten und die lokale Aufbewahrung. Die [Scanmodi im Detail](AUTOMATISCHE_PRUEFUNGEN.md) erklären außerdem, was bei vollem Quellenarchiv angezeigt wird.
+Ab Version **1.26.3** können automatische Prüfungen abhängig vom Modus, von der Einwilligung und von der Hostfreigabe Hashes, Domains und öffentliche IPs abfragen. Anhänge und als sensibel erkannte Links benötigen eine Einzelfreigabe. Unter „Maximal“ können Sie die automatische Übermittlung anderer vollständiger URLs für Hybrid Analysis und urlscan.io getrennt aktivieren. Beide Optionen sind standardmäßig aus. Bereits angenommene Anbieteraufträge lassen sich anhand ihrer Kennung weiter abfragen. Die [Datenmatrix](privacy_policy.md#deutsch) beschreibt die übertragenen Daten und die lokale Aufbewahrung. Die [Scanmodi im Detail](AUTOMATISCHE_PRUEFUNGEN.md) erklären außerdem, was bei vollem Quellenarchiv angezeigt wird.
 
 ## Thunderbird im Unternehmen betreiben
 
