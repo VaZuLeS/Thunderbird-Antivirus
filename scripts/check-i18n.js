@@ -2,8 +2,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 const { JSDOM } = require('jsdom');
-const ts = require('typescript');
-const { locales, plannedLocales, pendingTranslations, catalogFiles } = require('./locale-catalogs.js');
+const { parse } = require('acorn');
+const { locales, plannedLocales, catalogFiles } = require('./locale-catalogs.js');
 const { ALLOWED_FILES } = require('./verify-package.js');
 const { root, sourceLocale, isRecord, readCatalog, messageTokens, validateMessage } = require('./translation-catalog.js');
 
@@ -62,37 +62,41 @@ function checkCatalog(locale, catalog, source, manifestKeys, report) {
     }
   }
 
-  const pending = new Set(pendingTranslations[locale]);
   for (const key of manifestKeys) {
     if (!Object.hasOwn(catalog, key)) report.fail(`${locale}/${key}: required by the manifest`);
   }
   for (const key of Object.keys(source)) {
     if (Object.hasOwn(catalog, key) || manifestKeys.has(key)) continue;
-    if (pending.has(key)) report.note(`${locale}/${key}: awaiting translation`);
-    else report.fail(`${locale}/${key}: missing translation`);
+    report.fail(`${locale}/${key}: missing translation`);
   }
 }
 
 function literalKeys(expression) {
   if (!expression) return [];
-  if (ts.isStringLiteralLike(expression)) return [expression.text];
-  if (ts.isConditionalExpression(expression)) return [...literalKeys(expression.whenTrue), ...literalKeys(expression.whenFalse)];
+  if (expression.type === 'Literal' && typeof expression.value === 'string') return [expression.value];
+  if (expression.type === 'TemplateLiteral' && !expression.expressions.length) return [expression.quasis[0].value.cooked];
+  if (expression.type === 'ConditionalExpression') return [...literalKeys(expression.consequent), ...literalKeys(expression.alternate)];
   return [];
 }
 
 function* scriptKeys(file) {
-  const tree = ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const source = read(file);
+  const tree = parse(source, { ecmaVersion: 'latest' });
   const names = new Set(file === 'onboarding.js' ? ['text'] : ['msg', 'uiText', 't']);
   function* visit(node) {
-    if (ts.isCallExpression(node)) {
-      const callee = node.expression;
-      const wrapper = ts.isIdentifier(callee) && names.has(callee.text);
-      const catalogMethod = ts.isPropertyAccessExpression(callee) &&
-          ((callee.name.text === 'get' && callee.expression.getText(tree) === 'ThundyI18n') ||
-           (callee.name.text === 'getMessage' && callee.expression.getText(tree) === 'browser.i18n'));
+    if (node.type === 'CallExpression') {
+      const callee = node.callee;
+      const wrapper = callee.type === 'Identifier' && names.has(callee.name);
+      const catalogMethod = callee.type === 'MemberExpression' && !callee.computed &&
+          ((callee.property.name === 'get' && source.slice(callee.object.start, callee.object.end) === 'ThundyI18n') ||
+           (callee.property.name === 'getMessage' && source.slice(callee.object.start, callee.object.end) === 'browser.i18n'));
       if (wrapper || catalogMethod) yield* literalKeys(node.arguments[0]);
     }
-    for (const child of node.getChildren(tree)) yield* visit(child);
+    for (const value of Object.values(node)) {
+      if (Array.isArray(value)) {
+        for (const child of value) if (child?.type) yield* visit(child);
+      } else if (value?.type) yield* visit(value);
+    }
   }
   yield* visit(tree);
 }
@@ -116,12 +120,6 @@ function main() {
   const manifest = read('manifest.json');
   if (JSON.parse(manifest).default_locale !== sourceLocale) report.fail(`Manifest default_locale must be ${sourceLocale}`);
   const manifestKeys = new Set([...manifest.matchAll(/__MSG_(\w+)__/g)].map(([, key]) => key));
-  for (const [locale, keys] of Object.entries(pendingTranslations)) {
-    if (locale === sourceLocale || !Object.hasOwn(locales, locale)) report.fail(`Invalid pending translation locale: ${locale}`);
-    for (const key of keys) {
-      if (!Object.hasOwn(source, key) || manifestKeys.has(key)) report.fail(`Invalid pending translation: ${locale}/${key}`);
-    }
-  }
   for (const locale of Object.keys(locales)) {
     try { checkCatalog(locale, readCatalog(locale), source, manifestKeys, report); }
     catch (error) { report.fail(`${locale}: ${error.message}`); }

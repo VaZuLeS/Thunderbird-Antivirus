@@ -1,6 +1,6 @@
 {
   "name": "thundy-av",
-  "version": "1.26.4",
+  "version": "1.27.0",
   "description": "Thundy AV - opt-in email attachment and link scanner for Thunderbird (WebExtension, Manifest V3).",
   "license": "GPL-3.0-only",
   "private": true,
@@ -69,6 +69,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "6.3.1",
+    "acorn": "8.19.2",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "canonicalize": "5.1.0",
@@ -78,5 +79,20 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "web-ext": "10.10.0"
+  },
+  "overrides": {
+    "cheerio": {
+      "domutils": "4.1.2",
+      "css-what": "8.1.0",
+      "parse5": "8.1.1",
+      "parse5-parser-stream": "8.1.1",
+      "parse5-htmlparser2-tree-adapter": "8.0.2",
+      "cheerio-select": {
+        "domutils": "file:./scripts/domutils-compat"
+      }
+    },
+    "multimatch": {
+      "minimatch": "11.0.31"
+    }
   }
 }

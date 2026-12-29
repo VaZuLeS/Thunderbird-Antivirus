@@ -1,4 +1,57 @@
 {
+  "autoUrlTitle": {
+    "message": "Automātiski sūtīt saites"
+  },
+  "autoUrlHelp": {
+    "message": "Atļauju pilnas adreses manuālās un automātiskās pārbaudēs augstākajā līmenī. Pakalpojumi var tās atvērt un saglabāt. Filtrs var nepamanīt personas datus."
+  },
+  "linkSensitive": {
+    "message": "Sensitīva saite · jāapstiprina"
+  },
+  "linkOriginal": {
+    "message": "Pakalpojuma vērtējums"
+  },
+  "linkChecked": {
+    "message": "pārbaudītās saites"
+  },
+  "linkIsolated": {
+    "message": "Viens atradums, lai gan vērtējums ir tīrs"
+  },
+  "linkUnconfirmed": {
+    "message": "Sūtīšana nav apstiprināta"
+  },
+  "linkSkipped": {
+    "message": "Nav pārbaudīts"
+  },
+  "reasonIsolatedLink": {
+    "message": "Thundy uzskata $URL$ par aizdomīgu viena atraduma dēļ pakalpojumā $PROVIDER$.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "provider": {
+        "content": "$2"
+      }
+    }
+  },
+  "hybridAbuseReported": {
+    "message": "Hybrid Analysis noraida atkārtotu iesniegšanu ļaunprātīgas izmantošanas ziņojuma dēļ."
+  },
+  "journalPartial": {
+    "message": "Sākotnējais vērtējums · Trūkst rezultātu"
+  },
+  "journalPaused": {
+    "message": "Arhīvs pilns. Ierakstīšana apturēta. Analīze turpinās."
+  },
+  "journalGap": {
+    "message": "Vēsture nepilnīga vai nav pieejama"
+  },
+  "journalLimit": {
+    "message": "Arhīva limits"
+  },
+  "journalDelete": {
+    "message": "Dzēst pārbaudi"
+  },
   "authNoTrustedResult": { "message": "Nav rezultāta no uzticama avota" },
   "linkAuditUnlimitedEntries": { "message": "Neierobežots ierakstu skaits" },
   "linkAuditUnlimitedDays": { "message": "Neierobežots glabāšanas ilgums" },
@@ -19,7 +72,7 @@
   "linkAuditLimit": { "message": "Maksimālais ierakstu skaits" },
   "linkAuditDays": { "message": "Glabāšanas dienas" },
   "protectionManagedColors": { "message": "Riska līmeņu krāsas nosaka jūsu organizācija." },
-  "linkOpenedAutomatically": { "message": "Atvērts automātiski" },
+  "linkOpenedAutomatically": { "message": "Atvēršana pieprasīta automātiski" },
   "providerSwitchHelp": {
     "message": "Ieslēdziet vai izslēdziet katru pakalpojumu atsevišķi un saglabājiet iestatījumus. Apturot pakalpojumu, saglabātās atslēgas un atradumi tiek paturēti."
   },
@@ -813,16 +866,16 @@
     "message": "Privātuma līmenis:"
   },
   "ui_145": {
-    "message": "Striktas (default: tikai hashes un domēni, nav lejupielādēt)"
+    "message": "Stingrs — jaucējvērtības, domēni un publiskas IP adreses"
   },
   "ui_146": {
-    "message": "Balansēts (uzlādēt nezināmas failus, nav pilna URLs)"
+    "message": "Līdzsvarots — atļauj arī atsevišķi apstiprinātus pielikumus"
   },
   "ui_147": {
-    "message": "Maksimālais analīze (uzlādēt nezināmas failus un pabeigt URLs)"
+    "message": "Maksimāls — atļauj arī atsevišķi apstiprinātas pilnas saites"
   },
   "ui_148": {
-    "message": "Apjoms, ko dati nosūta analīzes nodrošinātājiem, ir piemērojams tikai tad, ja ir atļauts ārējais analīzes."
+    "message": "Ja ārējā analīze ir ieslēgta, līmenis attiecas uz visiem pakalpojumiem. Katrai pilnai saitei vai pielikumam vajadzīgs atsevišķs apstiprinājums."
   },
   "ui_149": {
     "message": "IP reputacija (pārbaudiet saņemtās nosaukuma nosaukumus):"
@@ -867,7 +920,7 @@
     "message": "Automātiski atjaunināt gaidošos saišu ziņojumus"
   },
   "ui_163": {
-    "message": "Saites pārbaudes prasa piekrišanu, skenēšanas atļauju un attiecīgo privātuma līmeni."
+    "message": "Atjaunina esošos saišu pārskatus, ja to atļauj pārbaudes režīms, atļaujas un privātuma līmenis."
   },
   "ui_164": {
     "message": "Pārbaudiet saites pirms to atvēršanas"
@@ -2389,7 +2442,7 @@
     "message": "Pārbaudiet neveiksmi; mēģiniet vēlreiz"
   },
   "scanState_blocked": {
-    "message": "Nav sākta ārējā pārbaude; skatīt prasības zemāk"
+    "message": "Ārējā pārbaude netika sākta"
   },
   "analysisReason_manual": {
     "message": "Manuālais režīms"
@@ -3220,7 +3273,7 @@
     "message": "Aizsardzības piesaiste"
   },
   "attachmentProtectionScope": {
-    "message": "Šī noteikums attiecas, ja ietaupīt ar Thundy. Thunderbird 's pašu pielikuma komandas paliek pieejamas."
+    "message": "Pielikumu aizsardzība attiecas uz Thundy atvēršanas un saglabāšanas darbībām."
   },
   "attachmentPolicyMode": {
     "message": "Kad sasniedzamās robežvērtības"
@@ -3590,5 +3643,170 @@
   },
   "detectionCategory_scam": {
     "message": "Krāpšana"
+  },
+  "settingsAdministration": {
+    "message": "Administrēšana"
+  },
+  "settingsAdvancedLinks": {
+    "message": "Papildu saišu aizsardzība"
+  },
+  "settingsAdvancedAttachments": {
+    "message": "Papildu pielikumu aizsardzība"
+  },
+  "settingsSaveProtection": {
+    "message": "Saglabāt aizsardzības iestatījumus"
+  },
+  "scanNeedConsent": {
+    "message": "Privātuma iestatījumos dodiet un saglabājiet piekrišanu ārējām pārbaudēm. Atgriezieties ziņojumā un atkārtojiet pārbaudi."
+  },
+  "scanNeedHostPermission": {
+    "message": "Thunderbird nav atļāvis Thundy izmantot šo pakalpojumu. Piešķiriet piekļuvi pakalpojuma iestatījumos un atkārtojiet pārbaudi."
+  },
+  "scanNeedPrivacyTier": {
+    "message": "Privātuma līmenis bloķē šo pieprasījumu. Pārbaudiet privātuma iestatījumus."
+  },
+  "scanFullNeedsMaximum": {
+    "message": "Pilnas saites nosūtīšanai vajadzīgs maksimālais līmenis un atsevišķs apstiprinājums."
+  },
+  "scanFileNeedsBalanced": {
+    "message": "Faila nosūtīšanai vajadzīgs līdzsvarotais vai maksimālais līmenis un atsevišķs apstiprinājums."
+  },
+  "scanNeedKey": {
+    "message": "Ievadiet un saglabājiet API atslēgu pakalpojuma iestatījumos un pārbaudiet savienojumu."
+  },
+  "scanTransferExpired": {
+    "message": "Atkal atveriet saites pārbaudi un apstipriniet nosūtīšanu."
+  },
+  "scanGrantConsent": {
+    "message": "Dot piekrišanu"
+  },
+  "scanConfigureProvider": {
+    "message": "Iestatīt pakalpojumu"
+  },
+  "scanOpenPrivacy": {
+    "message": "Atvērt privātuma iestatījumus"
+  },
+  "scanOpenProtection": {
+    "message": "Atvērt aizsardzības iestatījumus"
+  },
+  "scanSelectLink": {
+    "message": "Izvēlēties saiti"
+  },
+  "scanSelectAttachment": {
+    "message": "Izvēlēties pielikumu"
+  },
+  "scanSelectLinkHelp": {
+    "message": "Lai nosūtītu visu URL, blakus saitei atlasiet Pārbaudīt pilnu saiti un apstipriniet."
+  },
+  "scanLinkDomain": {
+    "message": "Pārbaudīt domēnu"
+  },
+  "scanLinkComplete": {
+    "message": "Pārbaudīt pilnu saiti"
+  },
+  "scanChooseService": {
+    "message": "Izvēlieties analīzes pakalpojumu."
+  },
+  "scanDomainHit": {
+    "message": "URLhaus reģistrē draudus šim domēnam."
+  },
+  "scanDomainNoHit": {
+    "message": "URLhaus neatrada ierakstus par šo domēnu."
+  },
+  "providerConsentNotice": {
+    "message": "E-pasta analīzei vajadzīga piekrišana. Savienojuma pārbaude nosūta API atslēgu un iepriekš noteiktus testa datus."
+  },
+  "analysisErrorNoDetail": {
+    "message": "Konkrēts neveiksmes iemesls netika reģistrēts."
+  },
+  "analysisErrorFetchUnknown": {
+    "message": "Pieprasījums neizdevās pirms derīgas atbildes reģistrēšanas."
+  },
+  "analysisErrorProvider": {
+    "message": "Pakalpojums ziņoja par servera kļūdu. Mēģiniet vēlāk."
+  },
+  "analysisErrorHttp": {
+    "message": "Pakalpojums noraidīja pieprasījumu."
+  },
+  "analysisErrorInvalidResponse": {
+    "message": "Atbildē nebija gaidītā rezultāta. Ja kļūda atkārtojas, atveriet API diagnostikas pārskatu."
+  },
+  "analysisErrorResourceMismatch": {
+    "message": "Thundy nevarēja saistīt rezultātu ar atlasīto vienumu. Atkal atveriet ziņojumu un atlasiet attiecīgo saiti vai pielikumu."
+  },
+  "scanBlockedConsent": {
+    "message": "Ārējās pārbaudes gaida jūsu piekrišanu."
+  },
+  "scanBlockedManual": {
+    "message": "Automātiskās ārējās pārbaudes ir izslēgtas."
+  },
+  "scanBlockedSender": {
+    "message": "Sūtītājs nav apstiprināts automātiskām ārējām pārbaudēm."
+  },
+  "scanBlockedUnknown": {
+    "message": "Pārbaude nesākās nezināma iemesla dēļ. Atlasiet Pārbaudīt tagad, lai pārskatītu prasības."
+  },
+  "scanManualHelp": {
+    "message": "Ieslēgts režīms Tikai manuāli. Atlasiet Pārbaudīt tagad, lai pārbaudītu ziņojumu vienreiz."
+  },
+  "scanSenderHelp": {
+    "message": "Vienreizējai pārbaudei atlasiet Pārbaudīt tagad. Turpmākām automātiskām pārbaudēm pievienojiet adresi sūtītāju noteikumiem un saglabājiet."
+  },
+  "scanOpenSenders": {
+    "message": "Atvērt sūtītāju noteikumus"
+  },
+  "scanLinkReportsDisabled": {
+    "message": "Gaidošo saišu pārskatu automātiska izgūšana ir izslēgta. Atlasiet Pārbaudīt tagad vai ieslēdziet izgūšanu aizsardzības iestatījumos un saglabājiet."
+  },
+  "scanNoAttachment": {
+    "message": "Nav derīga pielikuma meklēšanai pēc jaucējvērtības."
+  },
+  "scanNoLink": {
+    "message": "Ziņojumā nav saites, ko var apstrādāt šī pārbaude."
+  },
+  "scanNoPublicIp": {
+    "message": "Ziņojumā nav publiskas IP adreses reputācijas pārbaudei."
+  },
+  "scanProviderDisabled": {
+    "message": "Pakalpojums ir izslēgts. Ieslēdziet to pakalpojuma iestatījumos, saglabājiet un atkārtojiet pārbaudi."
+  },
+  "scanInvalidKey": {
+    "message": "Pakalpojums noraidīja API atslēgu. Pārbaudiet atslēgu un tās atļaujas, saglabājiet un pārbaudiet savienojumu."
+  },
+  "scanContextUnavailable": {
+    "message": "Thundy nevarēja ielādēt pārbaudes datus. Atkal atveriet ziņojumu Thunderbird un atkārtojiet pārbaudi."
+  },
+  "scanRuntimeUnavailable": {
+    "message": "Paplašinājums neatbildēja. Atkal atveriet ziņojumu. Ja kļūda atkārtojas, restartējiet Thunderbird."
+  },
+  "scanSettingsUnavailable": {
+    "message": "Thundy nevarēja atvērt iestatījumus. Thunderbird atveriet Papildinājumi un motīvi un Thundy AV iestatījumus."
+  },
+  "scanFailure_message_read": {
+    "message": "Thundy nevarēja nolasīt ziņojumu. Atveriet to vēlreiz. Ja tas atrodas serverī, gaidiet ielādes beigas."
+  },
+  "scanFailure_storage": {
+    "message": "Thundy nevarēja piekļūt vietējai krātuvei. Restartējiet Thunderbird un atkārtojiet pārbaudi. Ja kļūda atkārtojas, pārbaudiet brīvo vietu diskā."
+  },
+  "scanNoResult": {
+    "message": "Trūkst saglabātā pārskata atsauces. Izvēlieties saiti vai pielikumu un pēc vajadzības sāciet atsevišķu pārbaudi."
+  },
+  "scanLinkReviewBusy": {
+    "message": "Atvērts pārāk daudz saišu pārbaužu. Uzgaidiet, pirms atkal izvēlaties Pārbaudīt pilnu saiti."
+  },
+  "linkReviewReturn": {
+    "message": "Atgriezties pie ziņojuma"
+  },
+  "linkReviewCheckExisting": {
+    "message": "Pārbaudīt esošos rezultātus"
+  },
+  "linkReviewDuplicateWarning": {
+    "message": "Pakalpojuma sniedzējs, iespējams, jau ir pieņēmis iepriekšējo pieprasījumu. Atkārtota nosūtīšana var izraisīt dublētu pārbaudi."
+  },
+  "linkReviewUnassigned": {
+    "message": "Pakalpojuma sniedzējs pieņēma pieprasījumu, taču Thundy nevarēja saistīt pārskatu ar šo saiti."
+  },
+  "scanTransferInterrupted": {
+    "message": "Thundy nesaņēma nosūtīšanas apstiprinājumu. Pirms saites vai pielikuma atkārtotas nosūtīšanas pārbaudiet esošos rezultātus."
   }
 }

@@ -188,11 +188,25 @@ class ApiGateway {
         const context = options.analysisContext;
         const info = typeof ThundyAnalysis !== 'undefined' && context ? ThundyAnalysis.spec(url, options.method) : null;
         if (info && ['report','url'].includes(context.scopeOverride) && info.provider === 'hybridanalysis') info.scope = context.scopeOverride;
-        const emit = event => { try { const pending = context?.event({ ...info, ...event }); pending?.catch?.(() => {}); } catch (_) { /* metadata never blocks protection */ } };
+        const tracked = info && ['urlscan','hybridanalysis'].includes(info.provider) && typeof ThundyApiDiagnostics !== 'undefined';
+        const operation = tracked ? globalThis.crypto?.randomUUID?.() : null;
+        const emit = event => { try { const pending = context?.event({ ...info, ...(operation ? {operation} : {}), ...event }); pending?.catch?.(() => {}); } catch (_) { /* metadata never blocks protection */ } };
 
+        const progress = (phase, fields = {}) => {
+            if (tracked) emit({phase, ...fields});
+        };
+        if (tracked) {
+            // Only static route names. Never retain URL parameters, hashes or job IDs.
+            const path = new URL(url).pathname;
+            const endpoint = path.match(/^\/api\/v[12]\/(?:overview|quick-scan(?:\/(?:file|url))?|report|result|scan|submit)(?=\/|$)/)?.[0];
+            progress('queue', {method:options.method || 'GET',endpoint});
+        }
         let ratePolicy=null;
         if(typeof ThundyProviders!=='undefined')try{ratePolicy=ThundyProviders.rateLimit(url,options);}catch(_){}
-        const rateKey=ratePolicy?.key||hostname;
+        // Hybrid Analysis limits new URL submissions separately from report reads.
+        const hybridUrlPost=hostname==='hybrid-analysis.com' && options.method==='POST' &&
+            new URL(url).pathname==='/api/v2/quick-scan/url';
+        const rateKey=hybridUrlPost?'hybrid-analysis.com:submit-url':ratePolicy?.key||hostname;
         const currentBackoff=()=>[...new Set([rateKey,hostname,ratePolicy?.host])].map(key=>this.getBackoff(key)).filter(Boolean).sort((a,b)=>b.remainingSeconds-a.remainingSeconds)[0]||null;
         const localResponse=backoff=>{
             if(trace){trace.localBackoff=true;trace.reason='rate_limited';}
@@ -218,6 +232,7 @@ class ApiGateway {
         if(upstreamSignal?.aborted)controller.abort();
         this.controllers.add(controller);
         const id = setTimeout(() => controller.abort(), timeout);
+        let observedStatus = null;
 
         const fetchOptions = { ...this._injectAuthHeaders(url, options), signal: controller.signal };
         delete fetchOptions.analysisContext;
@@ -246,14 +261,18 @@ class ApiGateway {
                 const blocked=currentBackoff();
                 if(blocked){if(response)break;return localResponse(blocked);}
                 if (info && !started) { emit({ phase: 'start' }); started = true; }
+                progress('attempt',{count:attempt+1});
                 if(trace)await ThundyApiDiagnostics.progress(trace.ticket,'attempt',{state:'running',count:attempt+1});
+                if (options.analysisContext?.beforeFetch) await options.analysisContext.beforeFetch();
                 if (options.authorizeTransfer) await options.authorizeTransfer(url, fetchOptions);
                 if (controller.signal.aborted) throw Object.assign(Error('Aborted'), {name:'AbortError'});
                 const attemptAt=Date.now();
                 response = await fetch(url, fetchOptions);
                 if(trace){const type=response.headers?.get?.('content-type')||'';trace.attempts.push({status:response.status,durationMs:Math.max(0,Date.now()-attemptAt),contentType:!type?'missing':/json/i.test(type)?'json':/html/i.test(type)?'html':/^text\//i.test(type)?'text':'other'});trace.reason=ThundyApiDiagnostics.classify(null,response.status);}
+                progress('response',{httpStatus:response.status,durationMs:Math.max(0,Date.now()-attemptAt)});
                 if(trace)await ThundyApiDiagnostics.progress(trace.ticket,'response',{httpStatus:response.status,durationMs:Math.max(0,Date.now()-attemptAt)});
                 responded = true;
+                observedStatus = response.status;
                 const rate=this.rateHeaders(response,ratePolicy);quota=rate.quota;retrySeconds=rate.seconds;cooldownKey=rate.key||rateKey;
                 if(response.status===429||quota.quotaRemaining===0&&retrySeconds!==null){
                     const seconds=retrySeconds??60;
@@ -262,6 +281,7 @@ class ApiGateway {
                 const isGet=(options.method||'GET').toUpperCase()==='GET';
                 if(!isGet||options.analysisContext?.skipRateLimitWait && response.status===429||
                     ![429,503].includes(response.status)||retrySeconds===null||retrySeconds>2||attempt===2)break;
+                progress('wait',{durationMs:Math.max(1,Math.ceil(retrySeconds))*1000,errorCode:'rate_limited'});
                 if(trace)await ThundyApiDiagnostics.progress(trace.ticket,'wait',{reason:'rate_limited',durationMs:Math.max(1,Math.ceil(retrySeconds))*1000});
                 await this.pause(Math.max(1,Math.ceil(retrySeconds))*1000,controller.signal);
             }
@@ -271,17 +291,27 @@ class ApiGateway {
             if ((response.body || info) && typeof response.json === 'function') {
                 let data;
                 try { data = await response.json(); }
-                catch(error) { if(trace){await ThundyApiDiagnostics.progress(trace.ticket,'parse',{state:'failed',reason:'invalid_json'});trace.bodyState='invalid_json';if(response.status>=200&&response.status<300)trace.reason='invalid_json';}if(response.status>=200&&response.status<300)throw error;data=null; }
+                catch(error) { progress('parse',{errorCode:'invalid_json'}); if(trace){await ThundyApiDiagnostics.progress(trace.ticket,'parse',{state:'failed',reason:'invalid_json'});trace.bodyState='invalid_json';if(response.status>=200&&response.status<300)trace.reason='invalid_json';}if(response.status>=200&&response.status<300)throw error;data=null; }
                 if(trace)await ThundyApiDiagnostics.progress(trace.ticket,'parse',{state:trace.bodyState==='invalid_json'?'failed':'complete'});
                 data=this.sanitizeResponse(data,fetchOptions);
                 if(trace){trace.bodyState=trace.bodyState||'json';trace.response=ThundyApiDiagnostics.project(data);}
                 await options.analysisContext?.validateResponse?.(data);
+                if (tracked && data != null) {
+                    try { progress('parse',{response:ThundyApiDiagnostics.journal(data)}); }
+                    catch (_) { progress('parse',{errorCode:'invalid_response'}); }
+                }
                 observedData = data;
                 response.json = async () => data;
             }
             clearTimeout(id);
 
             if(response.status===429){
+                // Without Retry-After, respect an explicit hourly quota conservatively.
+                // This is a local cooldown, not a reset time promised by the provider.
+                if (hybridUrlPost && retrySeconds===null &&
+                    /\bhour(?:ly|s)?\b/i.test(String(observedData?.message || observedData?.error || ''))) {
+                    this.setBackoff(rateKey,3600,{quotaWindow:'hour'});
+                }
                 console.warn('[ApiGateway] Provider rate limit exceeded (429)');
                 retrySeconds=this.getBackoff(cooldownKey)?.remainingSeconds||currentBackoff()?.remainingSeconds||retrySeconds||60;
                 if(observedData&&typeof observedData==='object')observedData.retry_after=retrySeconds;
@@ -292,12 +322,18 @@ class ApiGateway {
             return response;
         } catch (error) {
             if(trace){trace.reason=ThundyApiDiagnostics.classify(error);trace.errorCode=ThundyApiDiagnostics.code(error);}
-            if (info && started) emit({ phase: 'finish', responded, state: 'failed', verdict: 'unknown',errorCode:error.code||error.name, errorDetails: error.code || error.name || 'Request failed', observedAt: null });
+            // DOMException.code is numeric (20 for AbortError) in Thunderbird.
+            const errorCode = error.name === 'AbortError' ? (upstreamSignal?.aborted ? 'cancelled' : 'timeout')
+                : typeof error.code === 'string' && error.code ? error.code
+                : error.name === 'SyntaxError' ? 'invalid_json' : 'network_error';
+            if (tracked && !started) progress('blocked',{errorCode});
+            if (info && started) emit({ phase:'finish', responded, state:'failed', verdict:'unknown', errorCode,
+                httpStatus:responded ? observedStatus : null, observedAt:null });
             clearTimeout(id);
             if (error.name === 'AbortError') {
-                throw new Error(typeof ThundyI18n !== 'undefined' ? ThundyI18n.get('gatewayRequestTimeout') : `[ApiGateway] Request cancelled or timed out after ${timeout}ms`);
+                throw Object.assign(new Error(typeof ThundyI18n !== 'undefined' ? ThundyI18n.get('gatewayRequestTimeout') : `[ApiGateway] Request cancelled or timed out after ${timeout}ms`), {code:errorCode});
             }
-            if (typeof ThundyI18n !== 'undefined' && !error.code) throw new Error(ThundyI18n.get(error.name === 'SyntaxError' ? 'gatewayInvalidJson' : 'gatewayNetworkError'));
+            if (typeof ThundyI18n !== 'undefined' && !error.code) throw Object.assign(new Error(ThundyI18n.get(error.name === 'SyntaxError' ? 'gatewayInvalidJson' : 'gatewayNetworkError')), {code:errorCode});
             throw error; // Preserve typed policy failures
         } finally {
             clearTimeout(id);

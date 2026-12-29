@@ -15,3 +15,14 @@
         outline-offset:3px;
     }
 }
+
+.link-review-page .transfer-confirmation {
+  box-sizing: border-box;
+  max-inline-size: min(42rem, calc(100% - 2rem));
+  max-block-size: calc(100% - 2rem);
+  overflow-wrap: anywhere;
+}
+
+.link-review-page .transfer-confirmation button {
+  margin-inline-end: 0.5rem;
+}

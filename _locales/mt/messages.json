@@ -1,4 +1,57 @@
 {
+  "autoUrlTitle": {
+    "message": "Ibgħat il-links awtomatikament"
+  },
+  "autoUrlHelp": {
+    "message": "Nippermetti indirizzi sħaħ fi skans manwali u awtomatiċi fl-ogħla livell. Is-servizzi jistgħu jiftħuhom u jaħżnuhom. Il-filtru jista’ ma jaqbadx data personali."
+  },
+  "linkSensitive": {
+    "message": "Link sensittiv · jeħtieġ konferma"
+  },
+  "linkOriginal": {
+    "message": "Verdett tas-servizz"
+  },
+  "linkChecked": {
+    "message": "links iċċekkjati"
+  },
+  "linkIsolated": {
+    "message": "Sejba waħda minkejja riżultat nadif"
+  },
+  "linkUnconfirmed": {
+    "message": "Trażmissjoni mhux ikkonfermata"
+  },
+  "linkSkipped": {
+    "message": "Mhux iċċekkjat"
+  },
+  "reasonIsolatedLink": {
+    "message": "Thundy iqis $URL$ suspettuż minħabba sejba waħda minn $PROVIDER$.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "provider": {
+        "content": "$2"
+      }
+    }
+  },
+  "hybridAbuseReported": {
+    "message": "Hybrid Analysis jirrifjuta sottomissjoni mill-ġdid minħabba rapport ta’ abbuż."
+  },
+  "journalPartial": {
+    "message": "Valutazzjoni proviżorja · Riżultati neqsin"
+  },
+  "journalPaused": {
+    "message": "L-arkivju mimli. Ir-reġistrazzjoni waqfet. L-analiżi tkompli."
+  },
+  "journalGap": {
+    "message": "Storja mhux kompluta jew mhux disponibbli"
+  },
+  "journalLimit": {
+    "message": "Limitu tal-arkivju"
+  },
+  "journalDelete": {
+    "message": "Ħassar il-verifika"
+  },
   "authNoTrustedResult": { "message": "Ebda riżultat minn sors affidabbli" },
   "linkAuditUnlimitedEntries": { "message": "Għadd bla limitu ta’ entrati" },
   "linkAuditUnlimitedDays": { "message": "Perjodu ta’ żamma bla limitu" },
@@ -19,7 +72,7 @@
   "linkAuditLimit": { "message": "Numru massimu ta’ entrati" },
   "linkAuditDays": { "message": "Jiem ta’ żamma" },
   "protectionManagedColors": { "message": "L-organizzazzjoni tiegħek tistabbilixxi l-kuluri tal-livelli tar-riskju." },
-  "linkOpenedAutomatically": { "message": "Infetaħ awtomatikament" },
+  "linkOpenedAutomatically": { "message": "Il-ftuħ intalab awtomatikament" },
   "providerSwitchHelp": {
     "message": "Ixgħel jew itfi s-servizzi wieħed wieħed u ssejvja s-settings. Meta twaqqaf servizz temporanjament, iċ-ċwievet u s-sejbiet issejvjati jinżammu."
   },
@@ -813,16 +866,16 @@
     "message": "Livell ta' privatezza:"
   },
   "ui_145": {
-    "message": "DETTALJAT (default: hashes u dominji biss, ebda uploads)"
+    "message": "Strett — hashes, dominji u indirizzi IP pubbliċi"
   },
   "ui_146": {
-    "message": "Bilanċjat (tagħbija fajls mhux magħrufa, l-ebda URLs kompluta)"
+    "message": "Ibbilanċjat — jippermetti wkoll hemżiet approvati individwalment"
   },
   "ui_147": {
-    "message": "Analiżi massima (tagħbija fajls mhux magħrufa u kompluta URLs)"
+    "message": "Massimu — jippermetti wkoll links sħaħ approvati individwalment"
   },
   "ui_148": {
-    "message": "Limiti tad-dejta mibgħuta lill-fornituri tal-analiżi. Tapplika biss meta l-analiżi esterna tkun inizjata."
+    "message": "Il-livell japplika għall-fornituri kollha meta l-analiżi esterna tkun attiva. Kull link sħiħ jew hemża jeħtieġ approvazzjoni separata."
   },
   "ui_149": {
     "message": "Ir-reputazzjoni ta' IP (iċċekkja l-kapijiet li rċevew):"
@@ -867,7 +920,7 @@
     "message": "Aġġorna awtomatikament ir-rapporti pendenti tal-links"
   },
   "ui_163": {
-    "message": "Il-kontrolli tal-link jeħtieġu l-kunsens, awtorizzazzjoni ta' skanjar u l-livell ta' privatezza xierqa."
+    "message": "Jaġġorna r-rapporti eżistenti tal-links jekk il-mod tal-iskannjar, il-permessi u l-livell tal-privatezza jippermettu dan."
   },
   "ui_164": {
     "message": "Iċċekkja l-links qabel tiftaħhom"
@@ -2389,7 +2442,7 @@
     "message": "Iċċekkja falla; erġa' pprova"
   },
   "scanState_blocked": {
-    "message": "L-ebda kontroll estern ma nbeda; ara r-rekwiżiti ta' hawn taħt"
+    "message": "Il-kontroll estern ma bediex"
   },
   "analysisReason_manual": {
     "message": "Modalità manwali"
@@ -3220,7 +3273,7 @@
     "message": "Protezzjoni tad-dokument ta' akkumpanjament"
   },
   "attachmentProtectionScope": {
-    "message": "Din ir-regola tapplika meta l-iffrankar ma Thundy. Thunderbird jikkmanda sekwestru stess jibqgħu disponibbli."
+    "message": "Il-protezzjoni tal-hemżiet tapplika għall-azzjonijiet ta’ ftuħ u ssejvjar ta’ Thundy."
   },
   "attachmentPolicyMode": {
     "message": "Meta jintlaħaq il-limitu"
@@ -3590,5 +3643,170 @@
   },
   "detectionCategory_scam": {
     "message": "Frodi"
+  },
+  "settingsAdministration": {
+    "message": "Amministrazzjoni"
+  },
+  "settingsAdvancedLinks": {
+    "message": "Protezzjoni avvanzata tal-links"
+  },
+  "settingsAdvancedAttachments": {
+    "message": "Protezzjoni avvanzata tal-hemżiet"
+  },
+  "settingsSaveProtection": {
+    "message": "Issejvja s-settings tal-protezzjoni"
+  },
+  "scanNeedConsent": {
+    "message": "Agħti u ssejvja l-kunsens għall-kontrolli esterni fil-Privatezza. Erġa’ lura għall-messaġġ u rrepeti l-kontroll."
+  },
+  "scanNeedHostPermission": {
+    "message": "Thunderbird ma tax aċċess lil Thundy għal dan is-servizz. Agħti aċċess fis-settings tal-fornitur u rrepeti l-kontroll."
+  },
+  "scanNeedPrivacyTier": {
+    "message": "Il-livell tal-privatezza jimblokka t-talba. Iċċekkja s-settings tal-privatezza."
+  },
+  "scanFullNeedsMaximum": {
+    "message": "Biex tibgħat link sħiħ hemm bżonn il-livell massimu u konferma separata."
+  },
+  "scanFileNeedsBalanced": {
+    "message": "Biex tibgħat fajl hemm bżonn il-livell ibbilanċjat jew massimu u konferma separata."
+  },
+  "scanNeedKey": {
+    "message": "Daħħal u ssejvja ċ-ċavetta API fis-settings tal-fornitur, imbagħad ittestja l-konnessjoni."
+  },
+  "scanTransferExpired": {
+    "message": "Erġa’ iftaħ il-kontroll tal-link u kkonferma li trid tibgħatha."
+  },
+  "scanGrantConsent": {
+    "message": "Agħti l-kunsens"
+  },
+  "scanConfigureProvider": {
+    "message": "Issettja l-fornitur"
+  },
+  "scanOpenPrivacy": {
+    "message": "Iftaħ is-settings tal-privatezza"
+  },
+  "scanOpenProtection": {
+    "message": "Iftaħ is-settings tal-protezzjoni"
+  },
+  "scanSelectLink": {
+    "message": "Agħżel link"
+  },
+  "scanSelectAttachment": {
+    "message": "Agħżel hemża"
+  },
+  "scanSelectLinkHelp": {
+    "message": "Biex tibgħat il-URL kollu, agħżel Iċċekkja l-link sħiħ ħdejn il-link u kkonferma."
+  },
+  "scanLinkDomain": {
+    "message": "Iċċekkja d-dominju"
+  },
+  "scanLinkComplete": {
+    "message": "Iċċekkja l-link sħiħ"
+  },
+  "scanChooseService": {
+    "message": "Agħżel fornitur tal-analiżi."
+  },
+  "scanDomainHit": {
+    "message": "URLhaus jirreġistra theddida għal dan id-dominju."
+  },
+  "scanDomainNoHit": {
+    "message": "URLhaus ma sab l-ebda entrata għal dan id-dominju."
+  },
+  "providerConsentNotice": {
+    "message": "L-analiżi tal-posta teħtieġ il-kunsens. It-test tal-konnessjoni jibgħat iċ-ċavetta API u data tat-test stabbilita minn qabel."
+  },
+  "analysisErrorNoDetail": {
+    "message": "Ma ġiet irreġistrata l-ebda kawża speċifika għall-falliment."
+  },
+  "analysisErrorFetchUnknown": {
+    "message": "It-talba falliet qabel ma ġiet irreġistrata tweġiba li tista’ tintuża."
+  },
+  "analysisErrorProvider": {
+    "message": "Il-fornitur irrapporta żball fis-server. Erġa’ pprova aktar tard."
+  },
+  "analysisErrorHttp": {
+    "message": "Il-fornitur irrifjuta t-talba."
+  },
+  "analysisErrorInvalidResponse": {
+    "message": "It-tweġiba ma kellhiex ir-riżultat mistenni. Jekk jerġa’ jiġri, iftaħ ir-rapport dijanjostiku tal-API."
+  },
+  "analysisErrorResourceMismatch": {
+    "message": "Thundy ma setax jassoċja r-riżultat mal-oġġett magħżul. Erġa’ iftaħ il-messaġġ u agħżel il-link jew il-hemża rilevanti."
+  },
+  "scanBlockedConsent": {
+    "message": "Il-kontrolli esterni qed jistennew il-kunsens tiegħek."
+  },
+  "scanBlockedManual": {
+    "message": "Il-kontrolli esterni awtomatiċi huma mitfija."
+  },
+  "scanBlockedSender": {
+    "message": "Il-mittent mhuwiex approvat għal kontrolli esterni awtomatiċi."
+  },
+  "scanBlockedUnknown": {
+    "message": "Il-kontroll ma bediex u l-kawża mhix magħrufa. Agħżel Iċċekkja issa biex tara r-rekwiżiti."
+  },
+  "scanManualHelp": {
+    "message": "Il-mod huwa Manwalment biss. Agħżel Iċċekkja issa biex tiċċekkja l-messaġġ darba."
+  },
+  "scanSenderHelp": {
+    "message": "Agħżel Iċċekkja issa għal kontroll ta’ darba. Għal kontrolli awtomatiċi fil-futur, żid l-indirizz mar-regoli tal-mittenti u ssejvja."
+  },
+  "scanOpenSenders": {
+    "message": "Iftaħ ir-regoli tal-mittenti"
+  },
+  "scanLinkReportsDisabled": {
+    "message": "L-irkupru awtomatiku tar-rapporti pendenti tal-links huwa mitfi. Agħżel Iċċekkja issa jew ixgħel l-irkupru fi Protezzjoni u ssejvja."
+  },
+  "scanNoAttachment": {
+    "message": "M’hemmx hemża adatta għal tfittxija bil-hash."
+  },
+  "scanNoLink": {
+    "message": "Dan il-messaġġ m’għandux link li jista’ jiġi pproċessat b’dan il-kontroll."
+  },
+  "scanNoPublicIp": {
+    "message": "Dan il-messaġġ m’għandux indirizz IP pubbliku għall-kontroll tar-reputazzjoni."
+  },
+  "scanProviderDisabled": {
+    "message": "Is-servizz huwa mitfi. Ixgħelu fis-settings tal-fornitur, issejvja u rrepeti l-kontroll."
+  },
+  "scanInvalidKey": {
+    "message": "Il-fornitur irrifjuta ċ-ċavetta API. Iċċekkja ċ-ċavetta u l-permessi tagħha, issejvjaha u ttestja l-konnessjoni."
+  },
+  "scanContextUnavailable": {
+    "message": "Thundy ma setax jgħabbi d-data tal-kontroll. Erġa’ iftaħ il-messaġġ f’Thunderbird u erġa’ pprova."
+  },
+  "scanRuntimeUnavailable": {
+    "message": "L-estensjoni ma weġbitx. Erġa’ iftaħ il-messaġġ. Jekk l-iżball jerġa’ jseħħ, erġa’ ibda Thunderbird."
+  },
+  "scanSettingsUnavailable": {
+    "message": "Thundy ma setax jiftaħ is-settings. F’Thunderbird iftaħ Add-ons u Temi, imbagħad is-settings ta’ Thundy AV."
+  },
+  "scanFailure_message_read": {
+    "message": "Thundy ma setax jaqra l-messaġġ. Erġa’ iftħu. Jekk jinsab fis-server, stenna sakemm Thunderbird jgħabbih."
+  },
+  "scanFailure_storage": {
+    "message": "Thundy ma setax jaċċessa l-ħażna lokali. Erġa’ ibda Thunderbird u rrepeti l-kontroll. Jekk l-iżball jerġa’ jseħħ, iċċekkja l-ispazju fuq id-diska."
+  },
+  "scanNoResult": {
+    "message": "Ir-referenza għar-rapport issejvjat hija nieqsa. Agħżel il-link jew il-hemża u ibda kontroll separat jekk hemm bżonn."
+  },
+  "scanLinkReviewBusy": {
+    "message": "Hemm wisq kontrolli tal-links miftuħa. Stenna ftit qabel terġa’ tagħżel Iċċekkja l-link sħiħ."
+  },
+  "linkReviewReturn": {
+    "message": "Erġa’ lura għall-messaġġ"
+  },
+  "linkReviewCheckExisting": {
+    "message": "Iċċekkja r-riżultati eżistenti"
+  },
+  "linkReviewDuplicateWarning": {
+    "message": "Il-fornitur jista’ jkun diġà aċċetta t-talba preċedenti. Jekk terġa’ tibgħatha, tista’ tinħoloq analiżi doppja."
+  },
+  "linkReviewUnassigned": {
+    "message": "Il-fornitur aċċetta t-talba, iżda Thundy ma setax jassoċja r-rapport ma’ din il-ħolqa."
+  },
+  "scanTransferInterrupted": {
+    "message": "Thundy ma rċeviex konferma tat-trażmissjoni. Iċċekkja r-riżultati eżistenti qabel terġa’ tibgħat il-link jew il-hemża."
   }
 }

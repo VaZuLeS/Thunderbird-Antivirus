@@ -19,6 +19,8 @@ export default {
     // Preparatory Node-only enterprise core is not an activated extension feature.
     'enterprise',
     'enterprise/**',
+    // Chromium can write diagnostic logs to the test working directory.
+    'debug.log',
     // tests and developer tooling
     '**/*.test.js',
     'benchmark_*.js',

@@ -2409,6 +2409,12 @@ describe('fetch_hybrid_report', () => {
         assert.strictEqual(context.hasExternalAnalysisConsent(), true);
     });
 
+    it('exposes a quick-scan failure instead of reporting the original overview 404', async () => {
+        context.fetch = async url => ({status:url.includes('quick-scan/') ? 403 : 404,json:async()=>({})});
+        const result = await fetch_hybrid_report('test_sha_fallback',null,'quick-id');
+        assert.equal(result.response.status,403);
+    });
+
     it('returns cached promise if sha is in cache', async () => {
         const mockPromise = Promise.resolve('cached result');
         hybrid_report_cache.set('test_sha', mockPromise);

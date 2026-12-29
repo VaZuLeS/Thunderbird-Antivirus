@@ -234,6 +234,63 @@ test('historical protection sees applicable resources beyond the bounded history
  assert.equal(vm.runInContext('ThundyAnalysis', s.c).history(view).truncated, true);
 });
 
+test('a retained reputation finding requires the same message content and attachment bytes', async () => {
+ const raw = new File(['Subject: Test\r\n\r\nBody'], 'message.eml');
+ const file = new File(['fixture'], 'sample.txt');
+ const sha256 = async bytes => Buffer.from(await crypto.subtle.digest('SHA-256',bytes)).toString('hex');
+ const digest = await sha256(await file.arrayBuffer());
+ const proof = 'raw-v1:' + raw.size + ':' + await sha256(await raw.arrayBuffer());
+ const observedAt = '2026-10-01T08:00:00Z';
+ const legacy = {partName:'1.2',hybrid_sha256:digest,virustotal_stats:{malicious:3}};
+ const confirmed = {...legacy, messageContentProof:proof, virustotalObservedAt:observedAt};
+ const initial = {messageHeader:'mail',attachments:[legacy],analysisOccurrenceReports:{schemaVersion:1,entries:{
+    '["old-runtime",1]':{attachments:[confirmed]}
+ }}};
+ const s = setup(initial);
+ let runtimeId = 'new-runtime';
+ let currentRaw = raw;
+ let currentFile = file;
+ Object.assign(s.c,{
+    getAnalysisRuntimeId:()=>runtimeId, getSharedDB:async()=>s.db,
+    get_sha256_hash:sha256, Logger:{warn(){}},
+    browser:{messages:{
+        listAttachments:async()=>[{partName:'1.2',name:file.name,size:currentFile.size}],
+        getAttachmentFile:async()=>currentFile,
+        getRaw:async(id,options)=>{
+            assert.equal(id,7);
+            assert.equal(options.decrypt,false);
+            assert.equal(options.data_format,'File');
+            return currentRaw;
+        }
+    }}
+ });
+ vm.runInContext(['runtime.js','provider_results.js'].map(file=>fs.readFileSync(file,'utf8')).join('\n'),s.c);
+ for (const name of ['messageReportOptions','attachmentMessageContentProof','attachmentRiskEvidence',
+     'attachmentFindingStrength','selectAttachmentRiskFinding','collectAttachmentFindings']) loadBackgroundFunction(s.c,name);
+ const message = {id:7,headerMessageId:'mail',size:raw.size};
+ const next = await s.c.collectAttachmentFindings(message);
+ assert.deepEqual(Array.from(next, finding=>[finding.name,finding.provider,finding.source,finding.observedAt]),
+    [[file.name,'VirusTotal','archive',Date.parse(observedAt)]]);
+ const record = await s.c.getFromStore(s.db,'hybridanalysis','mail',s.c.messageReportOptions(message));
+ assert.equal(record.attachments,undefined);
+ assert.deepEqual(s.records.get('mail'),initial);
+
+ runtimeId = 'old-runtime';
+ assert.deepEqual(Array.from(await s.c.collectAttachmentFindings(message), finding=>[finding.provider,finding.source]),
+    [['VirusTotal','archive']]);
+ const history = await s.c.getFromStore(s.db,'hybridanalysis','mail',s.c.messageReportOptions(message,{includeHistory:true}));
+ assert.equal(history.analysisReportArchive.entries.length,1);
+ assert.deepEqual(s.records.get('mail'),initial);
+ currentRaw = new File(['Subject: Test\r\n\r\nOther'], 'message.eml');
+ assert.equal((await s.c.collectAttachmentFindings(message)).length,0);
+ currentRaw = raw;
+ currentFile = new File(['another file'],file.name);
+ assert.equal((await s.c.collectAttachmentFindings(message)).length,0);
+ currentFile = file;
+ currentRaw = null;
+ assert.equal((await s.c.collectAttachmentFindings(message)).length,0);
+});
+
 test('an archived URL warning lasts until a newer completed assessment from its provider', () => {
  const s = setup({messageHeader: 'mail'});
  s.c.URL = URL;

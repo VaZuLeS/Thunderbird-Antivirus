@@ -56,7 +56,7 @@ const ThundySourceExport = (() => {
             try {
                 const report=project(await read());
                 if (disposed || own!==generation) return;
-                preview=JSON.stringify(report,null,2);content.textContent=preview;content.hidden=false;save.disabled=false;content.focus();status.textContent=t('sourceExportReady');
+                preview=JSON.stringify(report,null,2);content.textContent=preview;content.hidden=false;save.disabled=saving;content.focus();status.textContent=t('sourceExportReady');
             } catch (_) { if (!disposed && own===generation) reset('sourceExportUnavailable'); }
         });
         cancel.addEventListener('click',() => { reset();previewButton.focus(); });
@@ -80,6 +80,7 @@ const ThundySourceExport = (() => {
         api.runtime.onMessage.addListener(onMessage);
         const dispose = () => { disposed=true;reset();api.runtime.onMessage.removeListener(onMessage); };
         document.defaultView.addEventListener('pagehide',dispose,{once:true});
+        previewButton.disabled = false;
         return {dispose};
     }
     return {project,mount};

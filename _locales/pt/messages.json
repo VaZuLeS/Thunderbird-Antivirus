@@ -1,4 +1,57 @@
 {
+  "autoUrlTitle": {
+    "message": "Enviar ligações automaticamente"
+  },
+  "autoUrlHelp": {
+    "message": "Autorizo URLs completos nas análises manuais e automáticas no nível máximo. Os serviços podem abri-los e guardá-los. O filtro pode deixar passar dados pessoais."
+  },
+  "linkSensitive": {
+    "message": "Ligação sensível · requer aprovação"
+  },
+  "linkOriginal": {
+    "message": "Veredicto do serviço"
+  },
+  "linkChecked": {
+    "message": "ligações analisadas"
+  },
+  "linkIsolated": {
+    "message": "Deteção isolada apesar do resultado limpo"
+  },
+  "linkUnconfirmed": {
+    "message": "Envio não confirmado"
+  },
+  "linkSkipped": {
+    "message": "Não analisado"
+  },
+  "reasonIsolatedLink": {
+    "message": "O Thundy considera $URL$ suspeito devido a uma deteção isolada de $PROVIDER$.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "provider": {
+        "content": "$2"
+      }
+    }
+  },
+  "hybridAbuseReported": {
+    "message": "O Hybrid Analysis recusa o reenvio devido a uma denúncia de abuso."
+  },
+  "journalPartial": {
+    "message": "Avaliação provisória · Faltam resultados"
+  },
+  "journalPaused": {
+    "message": "Arquivo cheio. Gravação suspensa. A análise continua."
+  },
+  "journalGap": {
+    "message": "Histórico incompleto ou indisponível"
+  },
+  "journalLimit": {
+    "message": "Limite do arquivo"
+  },
+  "journalDelete": {
+    "message": "Eliminar análise"
+  },
   "authNoTrustedResult": { "message": "Sem resultado de uma fonte de confiança" },
   "linkAuditUnlimitedEntries": { "message": "Número ilimitado de registos" },
   "linkAuditUnlimitedDays": { "message": "Período de retenção ilimitado" },
@@ -19,7 +72,7 @@
   "linkAuditLimit": { "message": "Máximo de entradas" },
   "linkAuditDays": { "message": "Dias de conservação" },
   "protectionManagedColors": { "message": "A organização define as cores dos níveis de risco." },
-  "linkOpenedAutomatically": { "message": "Aberto automaticamente" },
+  "linkOpenedAutomatically": { "message": "Abertura pedida automaticamente" },
   "providerSwitchHelp": {
     "message": "Ative ou desative cada serviço e guarde as definições. As chaves e os resultados guardados são mantidos quando suspende um serviço."
   },
@@ -813,16 +866,16 @@
     "message": "Nível de Privacidade:"
   },
   "ui_145": {
-    "message": "Estritamente (default: hashes e domínios apenas, não carregados)"
+    "message": "Restrito — hashes, domínios e endereços IP públicos"
   },
   "ui_146": {
-    "message": "Desligado (carregar arquivos desconhecidos, não completo URLs)"
+    "message": "Equilibrado — também permite enviar anexos aprovados individualmente"
   },
   "ui_147": {
-    "message": "Análise Máxima (carregar arquivos desconhecidos e concluir URLs)"
+    "message": "Máximo — também permite ligações completas aprovadas individualmente"
   },
   "ui_148": {
-    "message": "Limita os dados enviados aos provedores de análises. aplica-se apenas quando a análises exteriores é ativada."
+    "message": "Este nível aplica-se a todos os fornecedores quando a análise externa está ativa. Cada ligação completa ou anexo requer aprovação individual."
   },
   "ui_149": {
     "message": "Reputação IP (check Headers recebidos):"
@@ -867,7 +920,7 @@
     "message": "Atualizar automaticamente os relatórios de ligações pendentes"
   },
   "ui_163": {
-    "message": "Os controlos de ligação exigem consentir, uma autorização de escaneamento e o seu respectivo grau de Privacidade."
+    "message": "Atualiza relatórios de ligações existentes se o modo de análise, as permissões e o nível de privacidade o permitirem."
   },
   "ui_164": {
     "message": "Verifique os links antes de abri-los"
@@ -2389,7 +2442,7 @@
     "message": "Verificar falhou; tente de novo"
   },
   "scanState_blocked": {
-    "message": "Não há verificação externa iniciada; ver os pedidos a seguir"
+    "message": "A verificação externa não foi iniciada"
   },
   "analysisReason_manual": {
     "message": "Maneiras de modo manual"
@@ -3220,7 +3273,7 @@
     "message": "proteção de adesão"
   },
   "attachmentProtectionScope": {
-    "message": "Esta regra aplica-se quando você economiza com Thundy. os comando de adesão do Thunderbird permanecem disponíveis."
+    "message": "A proteção de anexos aplica-se às ações de abertura e gravação do Thundy."
   },
   "attachmentPolicyMode": {
     "message": "Quando o limiar é atingido"
@@ -3590,5 +3643,170 @@
   },
   "detectionCategory_scam": {
     "message": "Fraude"
+  },
+  "settingsAdministration": {
+    "message": "Administração"
+  },
+  "settingsAdvancedLinks": {
+    "message": "Proteção avançada de ligações"
+  },
+  "settingsAdvancedAttachments": {
+    "message": "Proteção avançada de anexos"
+  },
+  "settingsSaveProtection": {
+    "message": "Guardar definições de proteção"
+  },
+  "scanNeedConsent": {
+    "message": "Ative e guarde o consentimento para verificações externas em Privacidade. Volte à mensagem e repita a verificação."
+  },
+  "scanNeedHostPermission": {
+    "message": "O Thunderbird não concedeu ao Thundy acesso a este serviço. Conceda-o nas definições do fornecedor e repita a verificação."
+  },
+  "scanNeedPrivacyTier": {
+    "message": "O nível de privacidade bloqueia o pedido. Consulte as definições de privacidade."
+  },
+  "scanFullNeedsMaximum": {
+    "message": "O envio de uma ligação completa exige o nível máximo e confirmação individual."
+  },
+  "scanFileNeedsBalanced": {
+    "message": "O envio de um ficheiro exige o nível equilibrado ou máximo e confirmação individual."
+  },
+  "scanNeedKey": {
+    "message": "Introduza e guarde a chave API nas definições do fornecedor e teste a ligação."
+  },
+  "scanTransferExpired": {
+    "message": "Reabra a verificação da ligação e confirme o envio."
+  },
+  "scanGrantConsent": {
+    "message": "Dar consentimento"
+  },
+  "scanConfigureProvider": {
+    "message": "Configurar fornecedor"
+  },
+  "scanOpenPrivacy": {
+    "message": "Abrir definições de privacidade"
+  },
+  "scanOpenProtection": {
+    "message": "Abrir definições de proteção"
+  },
+  "scanSelectLink": {
+    "message": "Escolher ligação"
+  },
+  "scanSelectAttachment": {
+    "message": "Escolher anexo"
+  },
+  "scanSelectLinkHelp": {
+    "message": "Para enviar o URL completo, escolha Verificar ligação completa junto à ligação e confirme."
+  },
+  "scanLinkDomain": {
+    "message": "Verificar domínio"
+  },
+  "scanLinkComplete": {
+    "message": "Verificar ligação completa"
+  },
+  "scanChooseService": {
+    "message": "Escolha um fornecedor de análise."
+  },
+  "scanDomainHit": {
+    "message": "O URLhaus regista uma ameaça para este domínio."
+  },
+  "scanDomainNoHit": {
+    "message": "O URLhaus não encontrou registos deste domínio."
+  },
+  "providerConsentNotice": {
+    "message": "A análise de mensagens exige consentimento. O teste de ligação envia a chave API e dados de teste predefinidos."
+  },
+  "analysisErrorNoDetail": {
+    "message": "Não foi registada uma causa específica para a falha."
+  },
+  "analysisErrorFetchUnknown": {
+    "message": "O pedido falhou antes de ser registada uma resposta utilizável."
+  },
+  "analysisErrorProvider": {
+    "message": "O fornecedor comunicou um erro de servidor. Tente novamente mais tarde."
+  },
+  "analysisErrorHttp": {
+    "message": "O fornecedor rejeitou o pedido."
+  },
+  "analysisErrorInvalidResponse": {
+    "message": "A resposta não contém o resultado esperado. Se o erro se repetir, abra o relatório de diagnóstico da API."
+  },
+  "analysisErrorResourceMismatch": {
+    "message": "O Thundy não conseguiu associar o resultado ao item selecionado. Reabra a mensagem e selecione a ligação ou o anexo."
+  },
+  "scanBlockedConsent": {
+    "message": "As verificações externas aguardam o consentimento."
+  },
+  "scanBlockedManual": {
+    "message": "As verificações externas automáticas estão desativadas."
+  },
+  "scanBlockedSender": {
+    "message": "Este remetente não está autorizado para verificações externas automáticas."
+  },
+  "scanBlockedUnknown": {
+    "message": "A verificação não começou e a causa é desconhecida. Escolha Verificar agora para rever os requisitos."
+  },
+  "scanManualHelp": {
+    "message": "O modo é Só manual. Escolha Verificar agora para verificar esta mensagem uma vez."
+  },
+  "scanSenderHelp": {
+    "message": "Escolha Verificar agora para verificar esta mensagem uma vez. Para futuras verificações automáticas, adicione o endereço às regras de remetentes e guarde."
+  },
+  "scanOpenSenders": {
+    "message": "Abrir regras de remetentes"
+  },
+  "scanLinkReportsDisabled": {
+    "message": "A recuperação automática de relatórios de ligações pendentes está desativada. Escolha Verificar agora ou ative-a em Proteção e guarde."
+  },
+  "scanNoAttachment": {
+    "message": "Não há anexos disponíveis para uma pesquisa por hash."
+  },
+  "scanNoLink": {
+    "message": "A mensagem não contém ligações compatíveis com esta verificação."
+  },
+  "scanNoPublicIp": {
+    "message": "A mensagem não contém um endereço IP público para verificar a reputação."
+  },
+  "scanProviderDisabled": {
+    "message": "O serviço está desativado. Ative-o nas definições do fornecedor, guarde e repita a verificação."
+  },
+  "scanInvalidKey": {
+    "message": "O fornecedor rejeitou a chave API. Verifique a chave e as permissões, guarde-a e teste a ligação."
+  },
+  "scanContextUnavailable": {
+    "message": "O Thundy não conseguiu carregar os dados de verificação. Reabra a mensagem no Thunderbird e tente novamente."
+  },
+  "scanRuntimeUnavailable": {
+    "message": "A extensão não respondeu. Reabra a mensagem. Se o erro se repetir, reinicie o Thunderbird."
+  },
+  "scanSettingsUnavailable": {
+    "message": "O Thundy não conseguiu abrir as definições. Abra Extras e temas no Thunderbird e aceda às definições do Thundy AV."
+  },
+  "scanFailure_message_read": {
+    "message": "O Thundy não conseguiu ler a mensagem. Reabra-a no Thunderbird. Se estiver no servidor, aguarde pelo fim do carregamento."
+  },
+  "scanFailure_storage": {
+    "message": "O Thundy não conseguiu aceder ao armazenamento local. Reinicie o Thunderbird e repita a verificação. Se a falha persistir, verifique o espaço em disco."
+  },
+  "scanNoResult": {
+    "message": "Falta a referência do relatório guardado. Selecione a ligação ou o anexo e inicie uma verificação individual se necessário."
+  },
+  "scanLinkReviewBusy": {
+    "message": "Há demasiadas verificações de ligações abertas. Aguarde antes de escolher novamente Verificar ligação completa."
+  },
+  "linkReviewReturn": {
+    "message": "Voltar à mensagem"
+  },
+  "linkReviewCheckExisting": {
+    "message": "Verificar resultados existentes"
+  },
+  "linkReviewDuplicateWarning": {
+    "message": "O prestador pode já ter aceitado o pedido anterior. Um novo envio pode criar uma análise duplicada."
+  },
+  "linkReviewUnassigned": {
+    "message": "O prestador aceitou o pedido, mas o Thundy não conseguiu associar o relatório a esta ligação."
+  },
+  "scanTransferInterrupted": {
+    "message": "O Thundy não recebeu confirmação do envio. Consulte os resultados existentes antes de voltar a enviar a ligação ou o anexo."
   }
 }

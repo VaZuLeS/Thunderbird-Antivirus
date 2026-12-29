@@ -1,7 +1,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 function adapter(){const c=vm.createContext({URL,Date});vm.runInContext(fs.readFileSync('provider_results.js','utf8')+'\n'+fs.readFileSync('analysis_status.js','utf8')+'\nglobalThis.a=ThundyProviderResults;globalThis.model=ThundyAnalysis;',c);return c;}
 test('Hybrid Analysis retains malicious evidence despite clean, whitelist and pending components',()=>{
- const {a}=adapter();for(const data of [{verdict:'clean',scanners:[{status:'malicious'}]},{whitelisted:true,scanners_v2:{one:{positives:2,total:35}}},{verdict:'malicious',finished:false,scanners:[{status:'in-progress'}]}]){
+ const {a}=adapter();for(const data of [{whitelisted:true,scanners_v2:{one:{positives:2,total:35}}},{verdict:'malicious',finished:false,scanners:[{status:'in-progress'}]}]){
   const r=a.evaluate('hybridanalysis',data);assert.equal(r.verdict,'malicious');assert.ok(r.signals.some(s=>s.verdict==='malicious'));
  }
  const r=a.evaluate('hybridanalysis',{verdict:'clean',scanners:[{status:'malicious'},{status:'in-progress'}]});assert.equal(r.completion,'pending');assert.equal(r.state,'incomplete');assert.deepEqual([...r.conflicts],['mixed_verdicts']);
@@ -100,7 +100,7 @@ test('Hybrid scanner dictionaries and lists produce identical conservative asses
   const array=a.evaluate('hybridanalysis',{...input,scanners_v2:scanners});
   const dictionary=a.evaluate('hybridanalysis',{...input,scanners_v2:Object.fromEntries(scanners.map((row,i)=>[i,row]))});
   assert.deepEqual(JSON.parse(JSON.stringify(array)),JSON.parse(JSON.stringify(dictionary)));
-  if(scanners.some(s=>s?.status==='malicious'))assert.equal(array.verdict,'malicious');
+  if(scanners.some(s=>s?.status==='malicious'))assert.equal(array.verdict,scanners[0].positives>1?'malicious':'suspicious');
  }
 });
 
@@ -113,4 +113,47 @@ test('urlscan completion controls status and retry eligibility independently of 
  }
  assert.equal(a.urlscanPending({uuid:'fixture',status:'ERROR',terminal:true}),false);
  assert.equal(a.urlscanPending({uuid:'fixture',status:'ERROR'}),true);
+});
+
+test('Hybrid scanner failures keep useful observations provisional', () => {
+    const {a}=adapter();
+    const report={verdict:'no specific threat',multiscan_result:0,scanners_v2:{
+        clean_dns:{status:'error',progress:100},vipre:{status:'no-result',progress:100},
+        criminal_ip:{status:'clean',progress:100},other:{status:'error'}
+    }};
+    const result=a.evaluate('hybridanalysis',report);
+    assert.equal(result.verdict,'none');
+    assert.equal(result.state,'incomplete');
+    assert.equal(result.completion,'unknown');
+    assert.deepEqual({...a.scannerIssues(report)},{clean_dns:'ERROR',vipre:'NO-RESULT'});
+    assert.equal(a.evaluate('hybridanalysis',{...report,finished:false}).completion,'pending');
+    assert.equal(a.evaluate('hybridanalysis',{...report,verdict:'malicious'}).verdict,'malicious');
+});
+
+test('urlscan uses the engine count instead of its score to identify an isolated hit',()=>{
+ const {a}=adapter();
+ for(const [maliciousTotal,score,expected] of [[1,90,'suspicious'],[2,0,'malicious'],[0,97,'malicious'],[undefined,1,'malicious']]){
+  const assessment=a.evaluate('urlscan',{verdicts:{overall:{malicious:false,score:0},engines:{malicious:true,maliciousTotal,score}}});
+  const saved=a.stored('urlscan',{assessment});
+  assert.equal(saved.verdict,expected);
+  assert.equal(!!saved.isolated,maliciousTotal===1);
+  assert.equal(saved.signals.find(s=>s.code==='engines').value,maliciousTotal);
+ }
+});
+
+test('one contradictory hit remains visible but contributes only one warning per URL',()=>{
+ const {a}=adapter();
+ const report={finished:true,verdict:'clean',scanners_v2:{one:{positives:1,total:70}}};
+ const assessment=a.evaluate('hybridanalysis',report);
+ assert.equal(assessment.verdict,'suspicious');
+ assert.equal(a.stored('hybridanalysis',{assessment,report}).isolated,true);
+ const item={report,assessment,urlscan:{status:'CLEAN',assessment:a.evaluate('urlscan',{verdicts:{overall:{malicious:false,score:0}}})}};
+ const [ha]=a.linkSummary(item);
+ assert.equal(ha.original,'none');
+ assert.equal(ha.contribution,35);
+ assert.equal(ha.signals[0].total,70);
+ item.urlscan.assessment=a.evaluate('urlscan',{verdicts:{overall:{malicious:true,score:100}}});
+ assert.deepEqual(Array.from(a.linkSummary(item),r=>r.contribution),[0,80]);
+ assert.equal(a.evaluate('urlscan',{verdicts:{overall:{malicious:false},engines:{maliciousTotal:1}}}).verdict,'suspicious');
+ assert.equal(a.linkSummary({report:{finished:false,verdict:'clean'}})[0].verdict,'unknown');
 });

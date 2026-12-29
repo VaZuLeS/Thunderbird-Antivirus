@@ -1,4 +1,57 @@
 {
+  "autoUrlTitle": {
+    "message": "Send links automatisk"
+  },
+  "autoUrlHelp": {
+    "message": "Jeg tillader hele URL’er ved manuel og automatisk scanning på højeste niveau. Tjenesterne kan åbne og gemme dem. Filteret kan overse personlige data."
+  },
+  "linkSensitive": {
+    "message": "Følsomt link · kræver godkendelse"
+  },
+  "linkOriginal": {
+    "message": "Tjenestens vurdering"
+  },
+  "linkChecked": {
+    "message": "links kontrolleret"
+  },
+  "linkIsolated": {
+    "message": "Enkelt fund trods ren vurdering"
+  },
+  "linkUnconfirmed": {
+    "message": "Afsendelse ikke bekræftet"
+  },
+  "linkSkipped": {
+    "message": "Ikke kontrolleret"
+  },
+  "reasonIsolatedLink": {
+    "message": "Thundy vurderer $URL$ som mistænkelig efter ét fund hos $PROVIDER$.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "provider": {
+        "content": "$2"
+      }
+    }
+  },
+  "hybridAbuseReported": {
+    "message": "Hybrid Analysis afviser genindsendelse efter en anmeldelse om misbrug."
+  },
+  "journalPartial": {
+    "message": "Foreløbig vurdering · Manglende resultater"
+  },
+  "journalPaused": {
+    "message": "Arkivet er fyldt. Lagring sat på pause. Analysen fortsætter."
+  },
+  "journalGap": {
+    "message": "Historik ufuldstændig eller utilgængelig"
+  },
+  "journalLimit": {
+    "message": "Arkivgrænse"
+  },
+  "journalDelete": {
+    "message": "Slet kontrol"
+  },
   "authNoTrustedResult": { "message": "Intet betroet resultat" },
   "linkAuditUnlimitedEntries": { "message": "Ubegrænset antal poster" },
   "linkAuditUnlimitedDays": { "message": "Ubegrænset opbevaringstid" },
@@ -19,7 +72,7 @@
   "linkAuditLimit": { "message": "Maks. antal poster" },
   "linkAuditDays": { "message": "Opbevaring i dage" },
   "protectionManagedColors": { "message": "Din organisation vælger farverne for risikoniveauerne." },
-  "linkOpenedAutomatically": { "message": "Åbnet automatisk" },
+  "linkOpenedAutomatically": { "message": "Åbning anmodet automatisk" },
   "providerSwitchHelp": {
     "message": "Slå de enkelte tjenester til eller fra, og gem indstillingerne. Gemte nøgler og fund bevares, når en tjeneste sættes på pause."
   },
@@ -813,16 +866,16 @@
     "message": "Privatlivets niveau:"
   },
   "ui_145": {
-    "message": "Strengt (default: hashes og domæner kun, ingen upload)"
+    "message": "Streng — hashværdier, domæner og offentlige IP-adresser"
   },
   "ui_146": {
-    "message": "Balanceret (oplad ukendte filer, ingen komplet URLs)"
+    "message": "Afbalanceret — tillader også individuelt godkendte vedhæftninger"
   },
   "ui_147": {
-    "message": "Maksimal analyse (oplad ukendte filer og udfylde URLs)"
+    "message": "Maksimal — tillader også individuelt godkendte fulde links"
   },
   "ui_148": {
-    "message": "Begrænser de data, der sendes til analyseleverandører. Det gælder kun, når ekstern analyse er aktiveret."
+    "message": "Niveauet gælder for alle analysetjenester, når ekstern analyse er slået til. Hvert fuldt link eller hver vedhæftet fil kræver særskilt godkendelse."
   },
   "ui_149": {
     "message": "IP omdømme (check modtagne overskrifter):"
@@ -867,7 +920,7 @@
     "message": "Hent ventende linkrapporter automatisk"
   },
   "ui_163": {
-    "message": "Linkchecks kræver samtykke, en scanautorisation og den relevante privatlivsgrad."
+    "message": "Opdaterer eksisterende linkrapporter, hvis scanningstilstand, tilladelser og privatlivsniveau tillader det."
   },
   "ui_164": {
     "message": "Tjek linkene, før du åbner dem"
@@ -2389,7 +2442,7 @@
     "message": "Tjek fejl; prøv igen"
   },
   "scanState_blocked": {
-    "message": "Ingen ekstern kontrol er startet; se kravene nedenfor"
+    "message": "Den eksterne kontrol er ikke startet"
   },
   "analysisReason_manual": {
     "message": "Manuel mode"
@@ -3220,7 +3273,7 @@
     "message": "Tilføjelsesbeskyttelse"
   },
   "attachmentProtectionScope": {
-    "message": "Denne regel gælder, når du sparer med Thundy. Thunderbird’s egne tilbehørskommandater forbliver tilgængelige."
+    "message": "Beskyttelsen af vedhæftede filer gælder for Thundys åbne- og gemmehandlinger."
   },
   "attachmentPolicyMode": {
     "message": "Når grænsen er nået"
@@ -3590,5 +3643,170 @@
   },
   "detectionCategory_scam": {
     "message": "Svindel"
+  },
+  "settingsAdministration": {
+    "message": "Administration"
+  },
+  "settingsAdvancedLinks": {
+    "message": "Avanceret linkbeskyttelse"
+  },
+  "settingsAdvancedAttachments": {
+    "message": "Avanceret beskyttelse af vedhæftninger"
+  },
+  "settingsSaveProtection": {
+    "message": "Gem beskyttelsesindstillinger"
+  },
+  "scanNeedConsent": {
+    "message": "Giv og gem samtykke til eksterne kontroller under Privatliv. Gå tilbage til meddelelsen og gentag kontrollen."
+  },
+  "scanNeedHostPermission": {
+    "message": "Thunderbird har ikke givet Thundy adgang. Giv adgang i tjenestens indstillinger og gentag kontrollen."
+  },
+  "scanNeedPrivacyTier": {
+    "message": "Privatlivsniveauet blokerer anmodningen. Kontrollér privatlivsindstillingerne."
+  },
+  "scanFullNeedsMaximum": {
+    "message": "Afsendelse af et fuldt link kræver maksimalt niveau og særskilt bekræftelse."
+  },
+  "scanFileNeedsBalanced": {
+    "message": "Afsendelse af en fil kræver afbalanceret eller maksimalt niveau og særskilt bekræftelse."
+  },
+  "scanNeedKey": {
+    "message": "Indtast og gem API-nøglen i tjenestens indstillinger, og test forbindelsen."
+  },
+  "scanTransferExpired": {
+    "message": "Åbn linkkontrollen igen og bekræft overførslen."
+  },
+  "scanGrantConsent": {
+    "message": "Giv samtykke"
+  },
+  "scanConfigureProvider": {
+    "message": "Konfigurer tjenesten"
+  },
+  "scanOpenPrivacy": {
+    "message": "Åbn privatlivsindstillinger"
+  },
+  "scanOpenProtection": {
+    "message": "Åbn beskyttelsesindstillinger"
+  },
+  "scanSelectLink": {
+    "message": "Vælg link"
+  },
+  "scanSelectAttachment": {
+    "message": "Vælg vedhæftning"
+  },
+  "scanSelectLinkHelp": {
+    "message": "Vælg Kontrollér fuldt link ved linket, og bekræft for at sende hele URL’en."
+  },
+  "scanLinkDomain": {
+    "message": "Kontrollér domæne"
+  },
+  "scanLinkComplete": {
+    "message": "Kontrollér fuldt link"
+  },
+  "scanChooseService": {
+    "message": "Vælg en analysetjeneste."
+  },
+  "scanDomainHit": {
+    "message": "URLhaus har registreret en trussel for dette domæne."
+  },
+  "scanDomainNoHit": {
+    "message": "URLhaus fandt ingen poster for dette domæne."
+  },
+  "providerConsentNotice": {
+    "message": "Mailanalyse kræver samtykke. Forbindelsestesten sender API-nøglen og faste testdata."
+  },
+  "analysisErrorNoDetail": {
+    "message": "Der blev ikke registreret en bestemt årsag til fejlen."
+  },
+  "analysisErrorFetchUnknown": {
+    "message": "Anmodningen mislykkedes, før der blev registreret et brugbart svar."
+  },
+  "analysisErrorProvider": {
+    "message": "Tjenesten meldte en serverfejl. Prøv igen senere."
+  },
+  "analysisErrorHttp": {
+    "message": "Tjenesten afviste anmodningen."
+  },
+  "analysisErrorInvalidResponse": {
+    "message": "Svaret indeholdt ikke det forventede resultat. Åbn API-fejlrapporten, hvis fejlen gentager sig."
+  },
+  "analysisErrorResourceMismatch": {
+    "message": "Thundy kunne ikke knytte resultatet til det valgte element. Åbn meddelelsen igen, og vælg det relevante link eller den relevante vedhæftning."
+  },
+  "scanBlockedConsent": {
+    "message": "Eksterne kontroller afventer samtykke."
+  },
+  "scanBlockedManual": {
+    "message": "Automatiske eksterne kontroller er slået fra."
+  },
+  "scanBlockedSender": {
+    "message": "Afsenderen er ikke godkendt til automatiske eksterne kontroller."
+  },
+  "scanBlockedUnknown": {
+    "message": "Kontrollen startede ikke, og årsagen er ukendt. Vælg Kontrollér nu for at se kravene."
+  },
+  "scanManualHelp": {
+    "message": "Tilstanden er Kun manuelt. Vælg Kontrollér nu for at kontrollere meddelelsen én gang."
+  },
+  "scanSenderHelp": {
+    "message": "Vælg Kontrollér nu for en enkelt kontrol. Tilføj adressen under afsenderregler og gem for at tillade fremtidige automatiske kontroller."
+  },
+  "scanOpenSenders": {
+    "message": "Åbn afsenderregler"
+  },
+  "scanLinkReportsDisabled": {
+    "message": "Automatisk hentning af afventende linkrapporter er slået fra. Vælg Kontrollér nu, eller slå hentning til under Beskyttelse og gem."
+  },
+  "scanNoAttachment": {
+    "message": "Der er ingen vedhæftning, som kan kontrolleres med et hashopslag."
+  },
+  "scanNoLink": {
+    "message": "Meddelelsen indeholder ikke et link, denne kontrol kan behandle."
+  },
+  "scanNoPublicIp": {
+    "message": "Meddelelsen indeholder ingen offentlig IP-adresse til omdømmekontrol."
+  },
+  "scanProviderDisabled": {
+    "message": "Tjenesten er slået fra. Slå den til i tjenestens indstillinger, gem og gentag kontrollen."
+  },
+  "scanInvalidKey": {
+    "message": "Tjenesten afviste API-nøglen. Kontrollér nøglen og tilladelserne, gem og test forbindelsen."
+  },
+  "scanContextUnavailable": {
+    "message": "Thundy kunne ikke indlæse kontroldata. Åbn meddelelsen igen i Thunderbird og gentag kontrollen."
+  },
+  "scanRuntimeUnavailable": {
+    "message": "Udvidelsen svarede ikke. Åbn meddelelsen igen. Genstart Thunderbird, hvis fejlen gentager sig."
+  },
+  "scanSettingsUnavailable": {
+    "message": "Thundy kunne ikke åbne indstillingerne. Åbn Tilføjelser og temaer i Thunderbird og find indstillingerne for Thundy AV."
+  },
+  "scanFailure_message_read": {
+    "message": "Thundy kunne ikke læse meddelelsen. Åbn den igen. Vent på indlæsning, hvis den ligger på serveren."
+  },
+  "scanFailure_storage": {
+    "message": "Thundy kunne ikke få adgang til lokal lagring. Genstart Thunderbird og gentag kontrollen. Kontrollér ledig diskplads, hvis fejlen gentager sig."
+  },
+  "scanNoResult": {
+    "message": "Henvisningen til den gemte rapport mangler. Vælg linket eller vedhæftningen, og start om nødvendigt en enkelt kontrol."
+  },
+  "scanLinkReviewBusy": {
+    "message": "For mange linkkontroller er åbne. Vent, før du vælger Kontrollér fuldt link igen."
+  },
+  "linkReviewReturn": {
+    "message": "Tilbage til meddelelsen"
+  },
+  "linkReviewCheckExisting": {
+    "message": "Kontrollér eksisterende resultater"
+  },
+  "linkReviewDuplicateWarning": {
+    "message": "Udbyderen kan allerede have accepteret den forrige anmodning. En ny afsendelse kan oprette en dublet."
+  },
+  "linkReviewUnassigned": {
+    "message": "Udbyderen accepterede anmodningen, men Thundy kunne ikke knytte rapporten til dette link."
+  },
+  "scanTransferInterrupted": {
+    "message": "Thundy modtog ingen bekræftelse på overførslen. Se eksisterende resultater, før du sender linket eller vedhæftningen igen."
   }
 }

@@ -1,4 +1,57 @@
 {
+  "autoUrlTitle": {
+    "message": "Automatycznie wysyłaj linki"
+  },
+  "autoUrlHelp": {
+    "message": "Zezwalam na pełne adresy podczas ręcznego i automatycznego skanowania na maksymalnym poziomie. Usługi mogą je otwierać i zapisywać. Filtr może pominąć dane osobowe."
+  },
+  "linkSensitive": {
+    "message": "Poufny link · wymaga zgody"
+  },
+  "linkOriginal": {
+    "message": "Ocena usługi"
+  },
+  "linkChecked": {
+    "message": "sprawdzonych linków"
+  },
+  "linkIsolated": {
+    "message": "Pojedyncze wykrycie mimo dobrej oceny"
+  },
+  "linkUnconfirmed": {
+    "message": "Wysyłka niepotwierdzona"
+  },
+  "linkSkipped": {
+    "message": "Nie sprawdzono"
+  },
+  "reasonIsolatedLink": {
+    "message": "Thundy uznaje $URL$ za podejrzany z powodu jednego wykrycia w $PROVIDER$.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "provider": {
+        "content": "$2"
+      }
+    }
+  },
+  "hybridAbuseReported": {
+    "message": "Hybrid Analysis odmawia ponownego przesłania z powodu zgłoszenia nadużycia."
+  },
+  "journalPartial": {
+    "message": "Ocena wstępna · Brak części wyników"
+  },
+  "journalPaused": {
+    "message": "Archiwum pełne. Zapis wstrzymany. Analiza trwa."
+  },
+  "journalGap": {
+    "message": "Historia niepełna lub niedostępna"
+  },
+  "journalLimit": {
+    "message": "Limit archiwum"
+  },
+  "journalDelete": {
+    "message": "Usuń analizę"
+  },
   "authNoTrustedResult": { "message": "Brak wyniku z zaufanego źródła" },
   "linkAuditUnlimitedEntries": { "message": "Nieograniczona liczba wpisów" },
   "linkAuditUnlimitedDays": { "message": "Nieograniczony okres przechowywania" },
@@ -19,7 +72,7 @@
   "linkAuditLimit": { "message": "Maksymalna liczba wpisów" },
   "linkAuditDays": { "message": "Liczba dni przechowywania" },
   "protectionManagedColors": { "message": "Twoja organizacja ustala kolory poziomów ryzyka." },
-  "linkOpenedAutomatically": { "message": "Otwarto automatycznie" },
+  "linkOpenedAutomatically": { "message": "Automatycznie zażądano otwarcia" },
   "providerSwitchHelp": {
     "message": "Włącz lub wyłącz poszczególne usługi i zapisz ustawienia. Wstrzymanie usługi zachowuje zapisane klucze i wyniki."
   },
@@ -813,16 +866,16 @@
     "message": "Poziom prywatności:"
   },
   "ui_145": {
-    "message": "Ścisły (tylko skróty i domeny, bez przesyłania plików)"
+    "message": "Ścisły — skróty, domeny i publiczne adresy IP"
   },
   "ui_146": {
-    "message": "Zrównoważony (nieznane pliki, bez pełnych adresów URL)"
+    "message": "Zrównoważony — pozwala też przesyłać pojedynczo zatwierdzone załączniki"
   },
   "ui_147": {
-    "message": "Maksymalna analiza (nieznane pliki i pełne adresy URL)"
+    "message": "Maksymalny — pozwala też przesyłać pojedynczo zatwierdzone pełne łącza"
   },
   "ui_148": {
-    "message": "Ogranicza dane wysyłane do dostawców. Dotyczy tylko włączonej analizy zewnętrznej."
+    "message": "Ten poziom dotyczy wszystkich dostawców po włączeniu analizy zewnętrznej. Przesłanie pełnego łącza lub załącznika zawsze wymaga osobnego zatwierdzenia."
   },
   "ui_149": {
     "message": "Reputacja IP (nagłówki Received):"
@@ -867,7 +920,7 @@
     "message": "Automatycznie odświeżaj oczekujące raporty o odnośnikach"
   },
   "ui_163": {
-    "message": "Sprawdzanie linków wymaga zgody, autoryzacji i odpowiedniego poziomu."
+    "message": "Odświeża istniejące raporty o łączach, jeśli zezwalają na to tryb skanowania, uprawnienia i poziom prywatności."
   },
   "ui_164": {
     "message": "Sprawdzaj linki przed otwarciem"
@@ -2389,7 +2442,7 @@
     "message": "Kontrola nie powiodła się; spróbuj ponownie"
   },
   "scanState_blocked": {
-    "message": "Nie rozpoczęto kontroli zewnętrznej; wymagania poniżej"
+    "message": "Nie rozpoczęto kontroli zewnętrznej"
   },
   "analysisReason_manual": {
     "message": "Tryb ręczny"
@@ -3220,7 +3273,7 @@
     "message": "Ochrona załączników"
   },
   "attachmentProtectionScope": {
-    "message": "Reguła dotyczy zapisywania z Thundy. Własne polecenia Thunderbirda pozostają dostępne."
+    "message": "Ochrona załączników dotyczy poleceń otwierania i zapisywania w Thundy."
   },
   "attachmentPolicyMode": {
     "message": "Po osiągnięciu progu"
@@ -3590,5 +3643,170 @@
   },
   "detectionCategory_scam": {
     "message": "Oszustwo"
+  },
+  "settingsAdministration": {
+    "message": "Administracja"
+  },
+  "settingsAdvancedLinks": {
+    "message": "Zaawansowana ochrona łączy"
+  },
+  "settingsAdvancedAttachments": {
+    "message": "Zaawansowana ochrona załączników"
+  },
+  "settingsSaveProtection": {
+    "message": "Zapisz ustawienia ochrony"
+  },
+  "scanNeedConsent": {
+    "message": "W sekcji Prywatność włącz i zapisz zgodę na kontrole zewnętrzne. Wróć do wiadomości i ponów kontrolę."
+  },
+  "scanNeedHostPermission": {
+    "message": "Thunderbird nie przyznał Thundy dostępu do tej usługi. Przyznaj dostęp w ustawieniach dostawcy i ponów kontrolę."
+  },
+  "scanNeedPrivacyTier": {
+    "message": "Poziom prywatności blokuje to żądanie. Sprawdź ustawienia prywatności."
+  },
+  "scanFullNeedsMaximum": {
+    "message": "Przesłanie pełnego łącza wymaga poziomu maksymalnego i osobnego potwierdzenia."
+  },
+  "scanFileNeedsBalanced": {
+    "message": "Przesłanie pliku wymaga poziomu zrównoważonego lub maksymalnego oraz osobnego potwierdzenia."
+  },
+  "scanNeedKey": {
+    "message": "Wpisz i zapisz klucz API w ustawieniach dostawcy, a następnie przetestuj połączenie."
+  },
+  "scanTransferExpired": {
+    "message": "Otwórz ponownie kontrolę łącza i potwierdź przesłanie."
+  },
+  "scanGrantConsent": {
+    "message": "Wyraź zgodę"
+  },
+  "scanConfigureProvider": {
+    "message": "Skonfiguruj dostawcę"
+  },
+  "scanOpenPrivacy": {
+    "message": "Otwórz ustawienia prywatności"
+  },
+  "scanOpenProtection": {
+    "message": "Otwórz ustawienia ochrony"
+  },
+  "scanSelectLink": {
+    "message": "Wybierz łącze"
+  },
+  "scanSelectAttachment": {
+    "message": "Wybierz załącznik"
+  },
+  "scanSelectLinkHelp": {
+    "message": "Aby wysłać pełny URL, wybierz obok łącza Sprawdź pełne łącze i potwierdź."
+  },
+  "scanLinkDomain": {
+    "message": "Sprawdź domenę"
+  },
+  "scanLinkComplete": {
+    "message": "Sprawdź pełne łącze"
+  },
+  "scanChooseService": {
+    "message": "Wybierz dostawcę analizy."
+  },
+  "scanDomainHit": {
+    "message": "URLhaus zgłasza zagrożenie dla tej domeny."
+  },
+  "scanDomainNoHit": {
+    "message": "URLhaus nie znalazł wpisów dla tej domeny."
+  },
+  "providerConsentNotice": {
+    "message": "Analiza poczty wymaga zgody. Test połączenia wysyła klucz API i ustalone dane testowe."
+  },
+  "analysisErrorNoDetail": {
+    "message": "Nie zapisano konkretnej przyczyny niepowodzenia."
+  },
+  "analysisErrorFetchUnknown": {
+    "message": "Żądanie nie powiodło się przed zapisaniem użytecznej odpowiedzi."
+  },
+  "analysisErrorProvider": {
+    "message": "Dostawca zgłosił błąd serwera. Spróbuj ponownie później."
+  },
+  "analysisErrorHttp": {
+    "message": "Dostawca odrzucił żądanie."
+  },
+  "analysisErrorInvalidResponse": {
+    "message": "Odpowiedź nie zawierała oczekiwanego wyniku. Jeśli błąd się powtarza, otwórz raport diagnostyczny API."
+  },
+  "analysisErrorResourceMismatch": {
+    "message": "Thundy nie mógł powiązać wyniku z wybranym elementem. Otwórz ponownie wiadomość i wybierz właściwe łącze lub załącznik."
+  },
+  "scanBlockedConsent": {
+    "message": "Kontrole zewnętrzne czekają na zgodę."
+  },
+  "scanBlockedManual": {
+    "message": "Automatyczne kontrole zewnętrzne są wyłączone."
+  },
+  "scanBlockedSender": {
+    "message": "Nadawca nie jest zatwierdzony do automatycznych kontroli zewnętrznych."
+  },
+  "scanBlockedUnknown": {
+    "message": "Kontrola się nie rozpoczęła, a przyczyna jest nieznana. Użyj Sprawdź teraz, aby sprawdzić wymagania."
+  },
+  "scanManualHelp": {
+    "message": "Tryb to Tylko ręcznie. Użyj Sprawdź teraz, aby jednorazowo sprawdzić wiadomość."
+  },
+  "scanSenderHelp": {
+    "message": "Użyj Sprawdź teraz, aby jednorazowo sprawdzić wiadomość. Aby włączyć kontrole automatyczne, dodaj adres w regułach nadawców i zapisz."
+  },
+  "scanOpenSenders": {
+    "message": "Otwórz reguły nadawców"
+  },
+  "scanLinkReportsDisabled": {
+    "message": "Automatyczne pobieranie oczekujących raportów jest wyłączone. Użyj Sprawdź teraz lub włącz pobieranie w ustawieniach ochrony i zapisz."
+  },
+  "scanNoAttachment": {
+    "message": "Brak załącznika dostępnego do wyszukania według skrótu."
+  },
+  "scanNoLink": {
+    "message": "Wiadomość nie zawiera łącza obsługiwanego przez tę kontrolę."
+  },
+  "scanNoPublicIp": {
+    "message": "Wiadomość nie zawiera publicznego adresu IP do sprawdzenia reputacji."
+  },
+  "scanProviderDisabled": {
+    "message": "Usługa jest wyłączona. Włącz ją w ustawieniach dostawcy, zapisz i ponów kontrolę."
+  },
+  "scanInvalidKey": {
+    "message": "Dostawca odrzucił klucz API. Sprawdź klucz i jego uprawnienia, zapisz i przetestuj połączenie."
+  },
+  "scanContextUnavailable": {
+    "message": "Thundy nie mógł wczytać danych kontroli. Otwórz ponownie wiadomość w Thunderbirdzie i ponów kontrolę."
+  },
+  "scanRuntimeUnavailable": {
+    "message": "Rozszerzenie nie odpowiedziało. Otwórz ponownie wiadomość. Jeśli błąd się powtórzy, uruchom ponownie Thunderbirda."
+  },
+  "scanSettingsUnavailable": {
+    "message": "Thundy nie mógł otworzyć ustawień. W Thunderbirdzie otwórz Dodatki i motywy, a następnie ustawienia Thundy AV."
+  },
+  "scanFailure_message_read": {
+    "message": "Thundy nie mógł odczytać wiadomości. Otwórz ją ponownie. Jeśli jest na serwerze, poczekaj na jej wczytanie."
+  },
+  "scanFailure_storage": {
+    "message": "Thundy nie mógł uzyskać dostępu do lokalnego magazynu. Uruchom ponownie Thunderbirda i ponów kontrolę. Jeśli błąd się powtórzy, sprawdź wolne miejsce."
+  },
+  "scanNoResult": {
+    "message": "Brakuje odwołania do zapisanego raportu. Wybierz łącze lub załącznik i w razie potrzeby wykonaj osobną kontrolę."
+  },
+  "scanLinkReviewBusy": {
+    "message": "Otwarto zbyt wiele kontroli łączy. Poczekaj przed ponownym użyciem Sprawdź pełne łącze."
+  },
+  "linkReviewReturn": {
+    "message": "Wróć do wiadomości"
+  },
+  "linkReviewCheckExisting": {
+    "message": "Sprawdź istniejące wyniki"
+  },
+  "linkReviewDuplicateWarning": {
+    "message": "Dostawca mógł już przyjąć poprzednie zgłoszenie. Ponowne wysłanie może spowodować podwójne skanowanie."
+  },
+  "linkReviewUnassigned": {
+    "message": "Dostawca przyjął zgłoszenie, ale Thundy nie mógł powiązać raportu z tym odnośnikiem."
+  },
+  "scanTransferInterrupted": {
+    "message": "Thundy nie otrzymał potwierdzenia przesłania. Sprawdź wyniki przed ponownym przesłaniem łącza lub załącznika."
   }
 }

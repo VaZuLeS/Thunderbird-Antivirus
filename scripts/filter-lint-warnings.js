@@ -21,6 +21,7 @@ const KNOWN_THUNDERBIRD_FALSE_POSITIVES = [
   // https://webextension-api.thunderbird.net/en/mv3/messageDisplayAction.html#settitle-details
   'messageDisplayAction.setTitle',
   'messages.getFull',
+  'messages.getRaw',
   // Thunderbird messages.get(messageId) retrieves the authoritative MessageHeader.
   'messages.get',
   'messages.listAttachments',

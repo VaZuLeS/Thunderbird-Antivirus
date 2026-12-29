@@ -1,25 +1,120 @@
 {
-  "authNoTrustedResult": { "message": "Kein Ergebnis aus vertrauenswürdiger Quelle" },
-  "linkAuditUnlimitedEntries": { "message": "Eintragszahl unbegrenzt" },
-  "linkAuditUnlimitedDays": { "message": "Aufbewahrungsdauer unbegrenzt" },
-  "linkPreviousFinding": { "message": "Früherer Befund" },
-  "protectionSeverity_low": { "message": "Geringes Risiko" },
-  "protectionSeverity_unknown": { "message": "Risiko unbekannt" },
-  "protectionSeverity_caution": { "message": "Erhöhtes Risiko" },
-  "protectionSeverity_high": { "message": "Hohes Risiko" },
-  "protectionSeverity_critical": { "message": "Kritisches Risiko" },
-  "linkScanSummary": { "message": "Ergebnisse der URL-Scans" },
-  "linkScansPending": { "message": "URL-Scans laufen noch." },
-  "linkNoScanResults": { "message": "Es liegen keine Ergebnisse aus URL-Scans vor." },
-  "protectionCategoryUnavailable": { "message": "Der Anbieter hat keine Bedrohungskategorie angegeben." },
-  "linkWaitForResults": { "message": "Auf laufende URL-Scans warten" },
-  "linkAutoOpenBelow": { "message": "Unter dieser Punktzahl direkt öffnen" },
-  "linkOpeningOptionsHelp": { "message": "Feld leer lassen, damit der Linkdialog immer erscheint." },
-  "linkAuditRetentionTitle": { "message": "Aufbewahrung des Linkprotokolls" },
-  "linkAuditLimit": { "message": "Maximale Einträge" },
-  "linkAuditDays": { "message": "Aufbewahrung in Tagen" },
-  "protectionManagedColors": { "message": "Die Organisation legt die Schweregradfarben fest." },
-  "linkOpenedAutomatically": { "message": "Automatisch geöffnet" },
+  "autoUrlTitle": {
+    "message": "Neue Links automatisch übermitteln"
+  },
+  "autoUrlHelp": {
+    "message": "Ich erlaube den ausgewählten Diensten bei automatischen und manuellen E-Mail-Scans die Prüfung vollständiger URLs. Erfordert externe Analyse und Stufe „Maximal“. Dienste können Links aufrufen und speichern. Persönliche Daten und Zugangscodes können trotz Filter übertragen werden. Erkannte sensible Links benötigen eine Einzelfreigabe."
+  },
+  "linkSensitive": {
+    "message": "Sensibler Link · Einzelfreigabe erforderlich"
+  },
+  "linkOriginal": {
+    "message": "Anbieterurteil"
+  },
+  "linkChecked": {
+    "message": "Links geprüft"
+  },
+  "linkIsolated": {
+    "message": "Einzelner Treffer trotz unauffälligem Gesamturteil"
+  },
+  "linkUnconfirmed": {
+    "message": "Übermittlung unbestätigt · vor erneutem Versand prüfen"
+  },
+  "linkSkipped": {
+    "message": "Nicht geprüft"
+  },
+  "reasonIsolatedLink": {
+    "message": "Thundy bewertet den Link „$URL$“ wegen eines Einzeltreffers bei $PROVIDER$ als verdächtig.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "provider": {
+        "content": "$2"
+      }
+    }
+  },
+  "hybridAbuseReported": {
+    "message": "Hybrid Analysis lehnt die erneute Einreichung wegen einer früheren Missbrauchsmeldung ab. Das ist kein Analyseurteil."
+  },
+  "journalPartial": {
+    "message": "Vorläufige Gesamtbewertung · Ergebnisse fehlen"
+  },
+  "journalPaused": {
+    "message": "Archiv voll. Speicherung pausiert. Die Prüfung läuft weiter. Bitte Speicher freigeben oder das Limit erhöhen."
+  },
+  "journalGap": {
+    "message": "Verlauf unvollständig oder nicht verfügbar"
+  },
+  "journalLimit": {
+    "message": "Archivlimit"
+  },
+  "journalDelete": {
+    "message": "Prüflauf löschen"
+  },
+  "authNoTrustedResult": {
+    "message": "Kein Ergebnis aus vertrauenswürdiger Quelle"
+  },
+  "linkAuditUnlimitedEntries": {
+    "message": "Eintragszahl unbegrenzt"
+  },
+  "linkAuditUnlimitedDays": {
+    "message": "Aufbewahrungsdauer unbegrenzt"
+  },
+  "linkPreviousFinding": {
+    "message": "Früherer Befund"
+  },
+  "protectionSeverity_low": {
+    "message": "Geringes Risiko"
+  },
+  "protectionSeverity_unknown": {
+    "message": "Risiko unbekannt"
+  },
+  "protectionSeverity_caution": {
+    "message": "Erhöhtes Risiko"
+  },
+  "protectionSeverity_high": {
+    "message": "Hohes Risiko"
+  },
+  "protectionSeverity_critical": {
+    "message": "Kritisches Risiko"
+  },
+  "linkScanSummary": {
+    "message": "Ergebnisse der URL-Scans"
+  },
+  "linkScansPending": {
+    "message": "URL-Scans laufen noch."
+  },
+  "linkNoScanResults": {
+    "message": "Es liegen keine Ergebnisse aus URL-Scans vor."
+  },
+  "protectionCategoryUnavailable": {
+    "message": "Der Anbieter hat keine Bedrohungskategorie angegeben."
+  },
+  "linkWaitForResults": {
+    "message": "Auf laufende URL-Scans warten"
+  },
+  "linkAutoOpenBelow": {
+    "message": "Unter dieser Punktzahl direkt öffnen"
+  },
+  "linkOpeningOptionsHelp": {
+    "message": "Feld leer lassen, damit der Linkdialog immer erscheint."
+  },
+  "linkAuditRetentionTitle": {
+    "message": "Aufbewahrung des Linkprotokolls"
+  },
+  "linkAuditLimit": {
+    "message": "Maximale Einträge"
+  },
+  "linkAuditDays": {
+    "message": "Aufbewahrung in Tagen"
+  },
+  "protectionManagedColors": {
+    "message": "Die Organisation legt die Schweregradfarben fest."
+  },
+  "linkOpenedAutomatically": {
+    "message": "Öffnung automatisch angefordert"
+  },
   "providerSwitchHelp": {
     "message": "Dienste einzeln ein- oder ausschalten und die Einstellungen speichern. Gespeicherte Schlüssel und Befunde bleiben beim Pausieren erhalten."
   },
@@ -816,16 +911,16 @@
     "message": "Datenschutz-Stufe (Privacy Tier):"
   },
   "ui_145": {
-    "message": "Strikt (Standard: nur Hashes senden, kein Upload)"
+    "message": "Strikt – Hashes, Domains und öffentliche IP-Adressen"
   },
   "ui_146": {
-    "message": "Ausgewogen (Unbekannte Dateien hochladen, keine URLs)"
+    "message": "Ausgewogen – zusätzlich einzeln freigegebene Anhang-Uploads"
   },
   "ui_147": {
-    "message": "Maximale Analyse (unbekannte Dateien und vollständige URLs übertragen)"
+    "message": "Maximal – zusätzlich freigegebene vollständige Links"
   },
   "ui_148": {
-    "message": "Bestimmt, wie viele Daten an Hybrid Analysis gesendet werden. Wirkt nur, wenn „Externe Analyse erlauben“ aktiviert ist."
+    "message": "Die Stufe gilt bei aktiver externer Analyse für alle Anbieter. Anhänge und erkannte sensible Links benötigen eine Einzelfreigabe. Für andere Links ist eine automatische Freigabe je Dienst möglich."
   },
   "ui_149": {
     "message": "IP-Reputation (Received-Header prüfen):"
@@ -870,13 +965,13 @@
     "message": "Ausstehende Linkberichte automatisch abrufen"
   },
   "ui_163": {
-    "message": "Wenn deaktiviert, werden Links erst im Moment des Klickens gescannt (Time-of-Click Protection)."
+    "message": "Aktualisiert vorhandene Linkberichte, wenn Scanmodus, Berechtigungen und Datenschutzstufe es erlauben."
   },
   "ui_164": {
     "message": "Links vor dem Öffnen prüfen"
   },
   "ui_165": {
-    "message": "Hält das Öffnen an und zeigt das Prüfergebnis. Nicht geprüfte Links und Fehler werden gekennzeichnet. Vollständige URL-Analyse erfordert die Stufe Maximal. Vollständige Links und Anhänge erfordern eine Einzelfreigabe."
+    "message": "Hält das Öffnen an und zeigt das Prüfergebnis. Nicht geprüfte Links und Fehler werden gekennzeichnet. Vollständige URL-Analyse erfordert die Stufe Maximal. Anhänge und erkannte sensible Links benötigen eine Einzelfreigabe. Für andere Links ist eine automatische Freigabe je Dienst möglich."
   },
   "ui_166": {
     "message": "Bitte nicht vergessen zu speichern."
@@ -942,7 +1037,7 @@
     "message": "Trage nur empfangende Mailserver ein, die du administrierst oder ausdrücklich kennst. Ohne Konfiguration bleiben Headerberichte ungeprüft."
   },
   "consentHelp": {
-    "message": "Ohne Zustimmung wird nichts extern übertragen. Nach Zustimmung werden nur ausdrücklich freigegebene Nachrichten oder Absender gescannt. Strikt erlaubt Hashes, Domains und öffentliche IPs; Ausgewogen zusätzlich unbekannte Dateien; Maximal zusätzlich vollständige URLs. Deaktiviere diese Option, um weitere Übermittlungen zu stoppen und wartende Anfragen abzubrechen. Bereits übertragene Daten lassen sich nicht zurückholen. Vollständige Links und Anhänge erfordern eine Einzelfreigabe."
+    "message": "Ohne Zustimmung wird nichts extern übertragen. Nach Zustimmung werden nur ausdrücklich freigegebene Nachrichten oder Absender gescannt. Strikt erlaubt Hashes, Domains und öffentliche IPs; Ausgewogen zusätzlich unbekannte Dateien; Maximal zusätzlich vollständige URLs. Deaktiviere diese Option, um weitere Übermittlungen zu stoppen und wartende Anfragen abzubrechen. Bereits übertragene Daten lassen sich nicht zurückholen. Anhänge und erkannte sensible Links benötigen eine Einzelfreigabe. Für andere Links ist eine automatische Freigabe je Dienst möglich."
   },
   "visualImpersonation": {
     "message": "Visuelle Erkennung: Die Seite gibt sich als $BRANDS$ aus (Phishing-Verdacht).",
@@ -1002,13 +1097,13 @@
     }
   },
   "gatewayRequestTimeout": {
-    "message": "Die Anbieteranfrage wurde abgebrochen oder hat das Zeitlimit überschritten."
+    "message": "Die Anfrage an den Anbieter hat das Zeitlimit überschritten. Versuche es erneut."
   },
   "gatewayInvalidJson": {
-    "message": "Der Anbieter hat eine nicht lesbare Antwort geliefert."
+    "message": "Der Anbieter hat eine nicht lesbare Antwort geliefert. Versuche es später erneut."
   },
   "gatewayNetworkError": {
-    "message": "Der Anbieter konnte nicht erreicht werden."
+    "message": "Thundy konnte den Anbieter nicht erreichen. Prüfe die Internetverbindung und versuche es erneut."
   },
   "noMessageFound": {
     "message": "Keine angezeigte Nachricht gefunden."
@@ -1386,7 +1481,7 @@
     "message": "Schutz"
   },
   "settingsProviders": {
-    "message": "Analysedienste"
+    "message": "Externe Dienste"
   },
   "settingsSenders": {
     "message": "Absenderregeln"
@@ -1867,7 +1962,7 @@
     "message": "Keine externe Prüfung dieser Ressource dokumentiert"
   },
   "analysisContextChanged": {
-    "message": "Der Nachrichtenkontext hat sich geändert. Schließe und öffne das Popup vor einer erneuten Übermittlung."
+    "message": "Die ausgewählte Nachricht hat sich geändert oder ist nicht mehr verfügbar. Öffne die Nachricht erneut und wiederhole die Aktion."
   },
   "analysisLocalIncomplete": {
     "message": "Die lokale Prüfung ist unvollständig: Ein Teil des Nachrichteninhalts ist nicht verfügbar."
@@ -2368,7 +2463,7 @@
     "message": "Bearbeitete Prüfschritte"
   },
   "scanMigrationNotice": {
-    "message": "Automatischen Scanmodus in den Einstellungen wählen. Bis dahin gelten die bisherigen Absender- und manuellen Regeln."
+    "message": "Öffne Einstellungen → Schutz, wähle unter Automatische externe Prüfungen einen Modus und klicke auf Speichern."
   },
   "scanState_idle": {
     "message": "In dieser Ansicht ist kein Prüfauftrag aktiv."
@@ -2389,10 +2484,10 @@
     "message": "Prüfung unvollständig; Ergebnisse fehlen teilweise"
   },
   "scanState_failed": {
-    "message": "Prüfung fehlgeschlagen; erneut versuchen"
+    "message": "Prüfung fehlgeschlagen"
   },
   "scanState_blocked": {
-    "message": "Keine externe Prüfung gestartet; Voraussetzungen siehe unten"
+    "message": "Externe Prüfung wurde nicht gestartet"
   },
   "analysisReason_manual": {
     "message": "Manueller Modus"
@@ -2431,7 +2526,7 @@
     "message": "Nur manuell"
   },
   "scanModeHelp": {
-    "message": "Automatische Prüfungen senden nur Hashes, Domains und öffentliche IP-Adressen. Vollständige Links und Anhänge erfordern eine Einzelfreigabe. Ungeöffnete Nachrichten bleiben lokal."
+    "message": "Automatische Prüfungen senden standardmäßig nur Hashes, Domains und öffentliche IP-Adressen. Anhänge und erkannte sensible Links benötigen eine Einzelfreigabe. Für andere Links ist eine automatische Freigabe je Dienst möglich. Ungeöffnete Nachrichten bleiben lokal."
   },
   "assessmentCompletion": {
     "message": "Verarbeitungsstand"
@@ -2590,7 +2685,7 @@
     "message": "Anzeigeoptionen gespeichert."
   },
   "urlscanDnsError": {
-    "message": "Der Anbieter konnte die Ziel-Domain nicht auflösen."
+    "message": "Der Anbieter konnte die Ziel-Domain nicht auflösen. Prüfe die Schreibweise des Links in der Nachricht, bevor du die Prüfung wiederholst."
   },
   "urlscanInvalidRequest": {
     "message": "Der Anbieter hat ungültige Übermittlungsparameter abgelehnt."
@@ -2620,10 +2715,10 @@
     "message": "Ausgewählte Links"
   },
   "scanCoverage_read_failed": {
-    "message": "Ein Anhang konnte nicht gelesen oder gehasht werden."
+    "message": "Thundy konnte mindestens einen Anhang nicht lesen oder keinen Hash dafür erstellen. Warte, bis Thunderbird die Nachricht vollständig geladen hat, und prüfe erneut."
   },
   "scanCoverage_size_limit": {
-    "message": "Ein Anhang überschreitet die Prüfgrenze von 25 MiB."
+    "message": "Mindestens ein Anhang überschreitet die Prüfgrenze von 25 MiB. Thundy überspringt diese Anhänge."
   },
   "scanCoverage_resource_limit": {
     "message": "Die Ressourcengrenze der Prüfung wurde erreicht."
@@ -2635,13 +2730,13 @@
     "message": "Die Quellenhistorie ist voll. Diese Prüfung wurde nicht gestartet; vorhandene Daten bleiben erhalten."
   },
   "scanFailure_cancelled": {
-    "message": "Die Prüfung wurde abgebrochen. Daraus folgt kein abgeschlossenes Ergebnis."
+    "message": "Die Prüfung wurde abgebrochen. Öffne die Nachricht und starte die Prüfung erneut, wenn du ein vollständiges Ergebnis brauchst."
   },
   "scanFailure_timeout": {
-    "message": "Die Prüfzeit wurde überschritten. Ergebnisse bleiben unvollständig."
+    "message": "Thundy hat das Zeitlimit für den Prüfauftrag erreicht. Wähle „Ergebnisse aktualisieren“, wenn ein Anbieter noch verarbeitet, oder „Erneut prüfen“, um einen neuen Auftrag zu starten."
   },
   "scanFailure_scan_failed": {
-    "message": "Die Prüfung konnte nicht abgeschlossen werden. Vorhandene Daten bleiben erhalten."
+    "message": "Thundy konnte den Prüfauftrag nicht abschließen und hat keine genauere Ursache erhalten. Klicke auf „Erneut prüfen“. Wenn der Fehler erneut auftritt, öffne den API-Debugbericht."
   },
   "localProtectionProfileExport": {
     "message": "Schutzoptionen exportieren"
@@ -3223,7 +3318,7 @@
     "message": "Dateianhänge"
   },
   "attachmentProtectionScope": {
-    "message": "Diese Regel gilt beim Speichern mit Thundy. Thunderbirds eigene Anhangaktionen bleiben verfügbar."
+    "message": "Der Anhangschutz gilt für Thundys eigene Öffnen- und Speichern-Aktionen."
   },
   "attachmentPolicyMode": {
     "message": "Bei erreichtem Grenzwert"
@@ -3511,7 +3606,7 @@
     "message": "Das Quellenarchiv ist voll. Die aktuelle Quellenansicht ist nur für diese Sitzung verfügbar."
   },
   "analysisReason_transfer_approval": {
-    "message": "Vollständige Links und Anhänge erfordern eine Einzelfreigabe."
+    "message": "Anhänge und erkannte sensible Links benötigen eine Einzelfreigabe. Für andere Links ist eine automatische Freigabe je Dienst möglich."
   },
   "analysisCompactDetails": {
     "message": "Prüfdetails"
@@ -3593,5 +3688,170 @@
   },
   "analysisDetectionGrouping": {
     "message": "Erkennungen gruppieren"
+  },
+  "settingsAdministration": {
+    "message": "Administration"
+  },
+  "settingsAdvancedLinks": {
+    "message": "Erweiterter Linkschutz"
+  },
+  "settingsAdvancedAttachments": {
+    "message": "Erweiterter Anhangschutz"
+  },
+  "settingsSaveProtection": {
+    "message": "Schutzeinstellungen speichern"
+  },
+  "scanNeedConsent": {
+    "message": "Aktiviere und speichere unter „Datenschutz“ die Zustimmung zu externen Prüfungen. Kehre dann zur Nachricht zurück und wiederhole die gewünschte Prüfaktion."
+  },
+  "scanNeedHostPermission": {
+    "message": "Thunderbird hat Thundy den Zugriff auf diesen Dienst noch nicht erlaubt. Öffne die Anbieter-Einstellungen, erlaube den Zugriff und wiederhole die Prüfung."
+  },
+  "scanNeedPrivacyTier": {
+    "message": "Die gewählte Datenschutzstufe blockiert diese Anfrage. Prüfe die Datenschutzeinstellungen."
+  },
+  "scanFullNeedsMaximum": {
+    "message": "Für vollständige Links brauchst du die Datenschutzstufe „Maximal“ und eine Freigabe."
+  },
+  "scanFileNeedsBalanced": {
+    "message": "Für Anhänge brauchst du mindestens die Datenschutzstufe Ausgewogen und eine Einzelfreigabe."
+  },
+  "scanNeedKey": {
+    "message": "Hinterlege den API-Schlüssel in den Anbieter-Einstellungen, speichere ihn und teste die Verbindung."
+  },
+  "scanTransferExpired": {
+    "message": "Öffne die Linkprüfung erneut und bestätige die Übermittlung."
+  },
+  "scanGrantConsent": {
+    "message": "Zustimmung erteilen"
+  },
+  "scanConfigureProvider": {
+    "message": "Anbieter einrichten"
+  },
+  "scanOpenPrivacy": {
+    "message": "Datenschutz öffnen"
+  },
+  "scanOpenProtection": {
+    "message": "Schutz öffnen"
+  },
+  "scanSelectLink": {
+    "message": "Link auswählen"
+  },
+  "scanSelectAttachment": {
+    "message": "Anhang auswählen"
+  },
+  "scanSelectLinkHelp": {
+    "message": "Wähle am betroffenen Link „Vollständigen Link prüfen“ und bestätige die Übermittlung."
+  },
+  "scanLinkDomain": {
+    "message": "Domain prüfen"
+  },
+  "scanLinkComplete": {
+    "message": "Vollständigen Link prüfen"
+  },
+  "scanChooseService": {
+    "message": "Wähle einen Analysedienst."
+  },
+  "scanDomainHit": {
+    "message": "URLhaus meldet einen Treffer für diese Domain."
+  },
+  "scanDomainNoHit": {
+    "message": "URLhaus hat keinen Treffer für diese Domain gemeldet."
+  },
+  "providerConsentNotice": {
+    "message": "Für die externe Prüfung von E-Mails ist eine gesonderte Zustimmung nötig. Der Verbindungstest sendet den API-Schlüssel und feste Testdaten."
+  },
+  "analysisErrorNoDetail": {
+    "message": "Für diesen fehlgeschlagenen Prüfversuch wurde kein konkreter Fehlergrund gespeichert."
+  },
+  "analysisErrorFetchUnknown": {
+    "message": "Für die fehlgeschlagene Anfrage liegt keine auswertbare Antwort vor."
+  },
+  "analysisErrorProvider": {
+    "message": "Der Dienst hat einen Serverfehler gemeldet. Versuche es später erneut."
+  },
+  "analysisErrorHttp": {
+    "message": "Der Dienst hat die Anfrage abgelehnt."
+  },
+  "analysisErrorInvalidResponse": {
+    "message": "Die Antwort des Anbieters enthielt das erwartete Ergebnis nicht. Öffne bei erneutem Auftreten den API-Debugbericht."
+  },
+  "analysisErrorResourceMismatch": {
+    "message": "Das Ergebnis ließ sich der ausgewählten Ressource nicht zuordnen. Öffne die Nachricht erneut und wähle den betroffenen Link oder Anhang."
+  },
+  "scanBlockedConsent": {
+    "message": "Externe Prüfung wartet auf deine Zustimmung."
+  },
+  "scanBlockedManual": {
+    "message": "Automatische externe Prüfung ist ausgeschaltet."
+  },
+  "scanBlockedSender": {
+    "message": "Der Absender ist für automatische externe Prüfungen nicht freigegeben."
+  },
+  "scanBlockedUnknown": {
+    "message": "Thundy hat keinen Grund für den ausgebliebenen Start erhalten. Klicke auf „Jetzt prüfen“, um die Voraussetzungen erneut zu prüfen."
+  },
+  "scanManualHelp": {
+    "message": "Der Prüfmodus ist „Nur manuell“. Klicke auf „Jetzt prüfen“, um diese Nachricht einmal zu prüfen."
+  },
+  "scanSenderHelp": {
+    "message": "Klicke auf „Jetzt prüfen“, um diese Nachricht einmal zu prüfen. Für künftige automatische Prüfungen trage die Absenderadresse unter „Absenderregeln“ ein und speichere."
+  },
+  "scanOpenSenders": {
+    "message": "Absenderregeln öffnen"
+  },
+  "scanLinkReportsDisabled": {
+    "message": "Thundy ruft ausstehende Linkberichte derzeit nicht automatisch ab. Klicke auf „Jetzt prüfen“ oder aktiviere unter „Schutz“ die Option „Ausstehende Linkberichte automatisch abrufen“ und speichere."
+  },
+  "scanNoAttachment": {
+    "message": "Für den Hash-Abgleich steht kein prüfbarer Anhang bereit."
+  },
+  "scanNoLink": {
+    "message": "Die Nachricht enthält keinen Link, den diese Prüfung verarbeiten kann."
+  },
+  "scanNoPublicIp": {
+    "message": "Die Nachricht enthält keine öffentliche IP-Adresse für die IP-Reputationsprüfung."
+  },
+  "scanProviderDisabled": {
+    "message": "Dieser Dienst ist deaktiviert. Aktiviere ihn in den Anbieter-Einstellungen und speichere. Prüfe danach erneut."
+  },
+  "scanInvalidKey": {
+    "message": "Der Anbieter hat den API-Schlüssel abgelehnt. Prüfe den Schlüssel und seine Berechtigungen in den Anbieter-Einstellungen. Speichere den Schlüssel und teste die Verbindung."
+  },
+  "scanContextUnavailable": {
+    "message": "Thundy konnte die Prüfdaten dieser Nachricht nicht laden. Öffne die Nachricht erneut in Thunderbird und starte die Prüfung nochmals."
+  },
+  "scanRuntimeUnavailable": {
+    "message": "Die Thundy-Oberfläche hat keine Antwort vom Add-on erhalten. Öffne die Nachricht erneut. Wenn der Fehler erneut auftritt, starte Thunderbird neu."
+  },
+  "scanSettingsUnavailable": {
+    "message": "Thundy konnte die Einstellungen nicht öffnen. Öffne in Thunderbird „Add-ons und Themes“, wähle Thundy AV und öffne dort die Einstellungen."
+  },
+  "scanFailure_message_read": {
+    "message": "Thundy konnte den Inhalt der Nachricht nicht aus Thunderbird lesen. Öffne die Nachricht erneut. Wenn sie auf dem Mailserver liegt, warte, bis Thunderbird sie vollständig geladen hat."
+  },
+  "scanFailure_storage": {
+    "message": "Thundy konnte nicht auf den lokalen Prüfspeicher zugreifen. Starte Thunderbird neu und wiederhole die Prüfung. Prüfe bei erneutem Fehler den freien Speicherplatz."
+  },
+  "scanNoResult": {
+    "message": "Für diese Ressource fehlt eine gespeicherte Berichtsreferenz. Wähle den betroffenen Link oder Anhang und starte bei Bedarf eine Einzelprüfung."
+  },
+  "scanLinkReviewBusy": {
+    "message": "Alle Fenster für die Linkprüfung sind belegt. Warte kurz, bevor du „Vollständigen Link prüfen“ erneut auswählst."
+  },
+  "linkReviewReturn": {
+    "message": "Zurück zur Nachricht"
+  },
+  "linkReviewCheckExisting": {
+    "message": "Vorhandene Ergebnisse prüfen"
+  },
+  "linkReviewDuplicateWarning": {
+    "message": "Der Anbieter könnte den vorherigen Auftrag bereits angenommen haben. Eine erneute Übermittlung kann eine doppelte Prüfung auslösen."
+  },
+  "linkReviewUnassigned": {
+    "message": "Der Anbieter hat den Auftrag angenommen. Thundy konnte den Bericht diesem Link nicht zuordnen."
+  },
+  "scanTransferInterrupted": {
+    "message": "Thundy hat keine Bestätigung der Übermittlung erhalten. Prüfe die vorhandenen Ergebnisse, bevor du den Link oder Anhang erneut sendest."
   }
 }

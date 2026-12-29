@@ -78,7 +78,8 @@ test('compact inline keeps warnings and score visible while preserving focused c
  for(const lang of ['en','de','fr','es','it','pl']){
   const catalog=JSON.parse(fs.readFileSync('_locales/'+lang+'/messages.json')),dom=new JSDOM('<html><body></body></html>');let requests=[];
   const c=setup({document:dom.window.document,browser:{runtime:{sendMessage:async req=>{requests.push(req);return {success:true};}}}});vm.runInContext(source+'\nglobalThis.analysis=ThundyAnalysis;',c);
-  const labels=c.analysis.labels(key=>catalog[key]?.message||'MISSING:'+key),data={messageId:42,contextToken:'bound',inlineProviderIds:['hybridanalysis'],local:{state:'checked',score:0},scanJob:{state:'failed',reason:'source_capacity',manualAllowed:false},sourcePersistenceFailed:true,sourcePersistenceReason:'storage_failed',rows:[],hybridReports:{'attachment:1':{schemaVersion:1,sections:[],resourceToken:token}}};
+  const fallback=JSON.parse(fs.readFileSync('_locales/en/messages.json','utf8'));
+  const labels=c.analysis.labels(key=>catalog[key]?.message||fallback[key]?.message||'MISSING:'+key),data={messageId:42,contextToken:'bound',inlineProviderIds:['hybridanalysis'],local:{state:'checked',score:0},scanJob:{state:'failed',reason:'source_capacity',manualAllowed:false},sourcePersistenceFailed:true,sourcePersistenceReason:'storage_failed',rows:[],hybridReports:{'attachment:1':{schemaVersion:1,sections:[],resourceToken:token}}};
   const render=()=>c.analysis.render(data,labels,'',{surface:'message'}),host=render(),root=host.shadowRoot;
   assert.ok(root.querySelector('.finding-card .local-score').textContent.includes('0 / 100'));
   assert.equal(root.querySelector('[data-key=inline-inspection]').open,false);

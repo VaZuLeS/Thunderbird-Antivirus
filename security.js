@@ -190,9 +190,12 @@ const ThundySecurity = (() => {
         // Stopping transfers is always available, but cannot smuggle other edits.
         if (!(Object.keys(values).length===1 && values.externalAnalysisConsent===false)) await authorized(sender,token);
         else if (!sender?.id || sender.id!==browser.runtime.id) throw error('ADMIN_PAGE_REQUIRED');
-        const allowed = new Set(['apikey','virustotalApikey','urlhausApikey','urlscanApikey','disabledProviders','privacyTier','alwaysManual','scanMode','autoScanLinks','timeOfClickProtection','ipReputationEnabled','ipReputationProvider','ipReputationApiKey','externalAnalysisConsent','scanningEnabledSenders','trustedAuthServers','customWhitelist','customBlacklist','onboardingState','thundyAppearance','thundyAccent','thundyDensity','analysisDefaultView','analysisShowHybridDetails','enterpriseProfile','enterpriseConfiguration','enterpriseProfileSelection']);
+        const allowed = new Set(['apikey','virustotalApikey','urlhausApikey','urlscanApikey','disabledProviders','privacyTier','alwaysManual','scanMode','submitUrlscan','submitHybrid','autoScanLinks','timeOfClickProtection','ipReputationEnabled','ipReputationProvider','ipReputationApiKey','externalAnalysisConsent','scanningEnabledSenders','trustedAuthServers','customWhitelist','customBlacklist','onboardingState','thundyAppearance','thundyAccent','thundyDensity','analysisDefaultView','analysisShowHybridDetails','enterpriseProfile','enterpriseConfiguration','enterpriseProfileSelection']);
         if (Object.keys(values).some(k=>!allowed.has(k))) throw error('SETTINGS_INVALID');
         if ('timeOfClickProtection' in values && (await effective()).managed.links) throw error('POLICY_MANAGED');
+        for (const key of ['submitUrlscan','submitHybrid']) {
+            if (key in values && typeof values[key] !== 'boolean') throw error('SETTINGS_INVALID');
+        }
         if('scanMode' in values && !['allDisplayed','approvedSenders','manual'].includes(values.scanMode))throw error('SETTINGS_INVALID');
         if('analysisDefaultView' in values && !['simple','expert'].includes(values.analysisDefaultView))throw error('SETTINGS_INVALID');
         if('analysisShowHybridDetails' in values && typeof values.analysisShowHybridDetails!=='boolean')throw error('SETTINGS_INVALID');

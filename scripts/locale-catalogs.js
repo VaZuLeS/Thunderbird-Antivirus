@@ -19,7 +19,4 @@ const plannedLocales = Object.freeze({
 
 const catalogFile = code => `_locales/${code.replaceAll('-', '_')}/messages.json`;
 const catalogFiles = Object.keys(locales).map(catalogFile);
-// For existing catalogs, list exact keys awaiting translation after a source addition.
-const pendingTranslations = Object.freeze({});
-
-module.exports = { locales, plannedLocales, pendingTranslations, catalogFile, catalogFiles };
+module.exports = { locales, plannedLocales, catalogFile, catalogFiles };

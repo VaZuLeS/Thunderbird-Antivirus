@@ -1,4 +1,57 @@
 {
+  "autoUrlTitle": {
+    "message": "Samodejno pošiljaj povezave"
+  },
+  "autoUrlHelp": {
+    "message": "Dovolim polne naslove pri ročnih in samodejnih pregledih na najvišji ravni. Storitve jih lahko odprejo in shranijo. Filter lahko spregleda osebne podatke."
+  },
+  "linkSensitive": {
+    "message": "Občutljiva povezava · potrebna odobritev"
+  },
+  "linkOriginal": {
+    "message": "Ocena storitve"
+  },
+  "linkChecked": {
+    "message": "pregledanih povezav"
+  },
+  "linkIsolated": {
+    "message": "Posamezna zaznava kljub čistemu rezultatu"
+  },
+  "linkUnconfirmed": {
+    "message": "Pošiljanje ni potrjeno"
+  },
+  "linkSkipped": {
+    "message": "Ni pregledano"
+  },
+  "reasonIsolatedLink": {
+    "message": "Thundy meni, da je $URL$ sumljiv zaradi ene zaznave pri $PROVIDER$.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "provider": {
+        "content": "$2"
+      }
+    }
+  },
+  "hybridAbuseReported": {
+    "message": "Hybrid Analysis zavrača ponovno pošiljanje zaradi prijave zlorabe."
+  },
+  "journalPartial": {
+    "message": "Začasna ocena · Manjkajo rezultati"
+  },
+  "journalPaused": {
+    "message": "Arhiv je poln. Shranjevanje je ustavljeno. Analiza se nadaljuje."
+  },
+  "journalGap": {
+    "message": "Zgodovina je nepopolna ali ni na voljo"
+  },
+  "journalLimit": {
+    "message": "Omejitev arhiva"
+  },
+  "journalDelete": {
+    "message": "Izbriši pregled"
+  },
   "authNoTrustedResult": { "message": "Ni rezultata iz zaupanja vrednega vira" },
   "linkAuditUnlimitedEntries": { "message": "Neomejeno število zapisov" },
   "linkAuditUnlimitedDays": { "message": "Neomejen čas hrambe" },
@@ -19,7 +72,7 @@
   "linkAuditLimit": { "message": "Največje število vnosov" },
   "linkAuditDays": { "message": "Število dni hrambe" },
   "protectionManagedColors": { "message": "Barve stopenj tveganja določa vaša organizacija." },
-  "linkOpenedAutomatically": { "message": "Odprto samodejno" },
+  "linkOpenedAutomatically": { "message": "Odpiranje je bilo zahtevano samodejno" },
   "providerSwitchHelp": {
     "message": "Vklopite ali izklopite posamezne storitve in shranite nastavitve. Ko storitev začasno ustavite, se shranjeni ključi in ugotovitve ohranijo."
   },
@@ -813,16 +866,16 @@
     "message": "Razred za privatnost:"
   },
   "ui_145": {
-    "message": "Striktno (predvideno: samo hash in domene, brez prenosa)"
+    "message": "Stroga — zgoščene vrednosti, domene in javni naslovi IP"
   },
   "ui_146": {
-    "message": "Zmanjšano (naloži neznane datoteke, brez celotnega URLs)"
+    "message": "Uravnotežena — dovoljuje tudi posamezno odobrene priloge"
   },
   "ui_147": {
-    "message": "Največja analiza (naložite neznane datoteke in dokončajte URLs)"
+    "message": "Najvišja — dovoljuje tudi posamezno odobrene celotne povezave"
   },
   "ui_148": {
-    "message": "Omejitev podatkov, ki jih pošiljajo ponudniki analiz, velja le, če je vklopljena zunanja analiza."
+    "message": "Ob vklopljeni zunanji analizi raven velja za vse ponudnike. Vsaka celotna povezava ali priloga zahteva ločeno odobritev."
   },
   "ui_149": {
     "message": "IP ugled (preverite prejetih naslovov):"
@@ -867,7 +920,7 @@
     "message": "Samodejno osveži čakajoča poročila o povezavah"
   },
   "ui_163": {
-    "message": "Povezave za preglede zahteva soglasje, odobritve za skeniranje in ustrezen nivo za varstvo podatkov."
+    "message": "Osveži obstoječa poročila o povezavah, če to dovoljujejo način pregleda, dovoljenja in raven zasebnosti."
   },
   "ui_164": {
     "message": "Preverite povezave, preden jih odprete"
@@ -2389,7 +2442,7 @@
     "message": "Preverite neuspeh; poskusite še"
   },
   "scanState_blocked": {
-    "message": "Začelo se ni zunanje preglede; glejte zahteve spodaj"
+    "message": "Zunanji pregled se ni začel"
   },
   "analysisReason_manual": {
     "message": "Manualni način"
@@ -3220,7 +3273,7 @@
     "message": "zaščita pri priporu"
   },
   "attachmentProtectionScope": {
-    "message": "Ta pravilo velja, ko shranite z Thundy. Thunderbird’s lastne ukaze priloge ostanejo na razpolago."
+    "message": "Zaščita prilog velja za odpiranje in shranjevanje s Thundyjem."
   },
   "attachmentPolicyMode": {
     "message": "Ko se doseže prag"
@@ -3590,5 +3643,170 @@
   },
   "detectionCategory_scam": {
     "message": "Prevara"
+  },
+  "settingsAdministration": {
+    "message": "Skrbništvo"
+  },
+  "settingsAdvancedLinks": {
+    "message": "Napredna zaščita povezav"
+  },
+  "settingsAdvancedAttachments": {
+    "message": "Napredna zaščita prilog"
+  },
+  "settingsSaveProtection": {
+    "message": "Shrani nastavitve zaščite"
+  },
+  "scanNeedConsent": {
+    "message": "V razdelku Zasebnost odobrite zunanje preglede in shranite. Vrnite se v sporočilo in ponovite pregled."
+  },
+  "scanNeedHostPermission": {
+    "message": "Thunderbird programu Thundy ni dovolil dostopa do storitve. Dovolite ga v nastavitvah ponudnika in ponovite pregled."
+  },
+  "scanNeedPrivacyTier": {
+    "message": "Raven zasebnosti blokira zahtevo. Preverite nastavitve zasebnosti."
+  },
+  "scanFullNeedsMaximum": {
+    "message": "Pošiljanje celotne povezave zahteva najvišjo raven in ločeno potrditev."
+  },
+  "scanFileNeedsBalanced": {
+    "message": "Pošiljanje datoteke zahteva uravnoteženo ali najvišjo raven in ločeno potrditev."
+  },
+  "scanNeedKey": {
+    "message": "Vnesite in shranite ključ API v nastavitvah ponudnika ter preizkusite povezavo."
+  },
+  "scanTransferExpired": {
+    "message": "Znova odprite pregled povezave in potrdite pošiljanje."
+  },
+  "scanGrantConsent": {
+    "message": "Podaj soglasje"
+  },
+  "scanConfigureProvider": {
+    "message": "Nastavi ponudnika"
+  },
+  "scanOpenPrivacy": {
+    "message": "Odpri nastavitve zasebnosti"
+  },
+  "scanOpenProtection": {
+    "message": "Odpri nastavitve zaščite"
+  },
+  "scanSelectLink": {
+    "message": "Izberi povezavo"
+  },
+  "scanSelectAttachment": {
+    "message": "Izberi prilogo"
+  },
+  "scanSelectLinkHelp": {
+    "message": "Za pošiljanje celotnega URL-ja ob povezavi izberite Preveri celotno povezavo in potrdite."
+  },
+  "scanLinkDomain": {
+    "message": "Preveri domeno"
+  },
+  "scanLinkComplete": {
+    "message": "Preveri celotno povezavo"
+  },
+  "scanChooseService": {
+    "message": "Izberite ponudnika analize."
+  },
+  "scanDomainHit": {
+    "message": "URLhaus za to domeno navaja grožnjo."
+  },
+  "scanDomainNoHit": {
+    "message": "URLhaus ni našel vnosov za to domeno."
+  },
+  "providerConsentNotice": {
+    "message": "Analiza pošte zahteva soglasje. Preizkus povezave pošlje ključ API in vnaprej določene preskusne podatke."
+  },
+  "analysisErrorNoDetail": {
+    "message": "Vzrok napake ni bil zabeležen."
+  },
+  "analysisErrorFetchUnknown": {
+    "message": "Zahteva je spodletela pred zapisom uporabnega odgovora."
+  },
+  "analysisErrorProvider": {
+    "message": "Ponudnik je sporočil napako strežnika. Poskusite znova pozneje."
+  },
+  "analysisErrorHttp": {
+    "message": "Ponudnik je zavrnil zahtevo."
+  },
+  "analysisErrorInvalidResponse": {
+    "message": "Odgovor ni vseboval pričakovanega rezultata. Če se napaka ponovi, odprite diagnostično poročilo API."
+  },
+  "analysisErrorResourceMismatch": {
+    "message": "Thundy rezultata ni mogel povezati z izbranim predmetom. Znova odprite sporočilo in izberite ustrezno povezavo ali prilogo."
+  },
+  "scanBlockedConsent": {
+    "message": "Zunanji pregledi čakajo na vaše soglasje."
+  },
+  "scanBlockedManual": {
+    "message": "Samodejni zunanji pregledi so izključeni."
+  },
+  "scanBlockedSender": {
+    "message": "Pošiljatelj ni odobren za samodejne zunanje preglede."
+  },
+  "scanBlockedUnknown": {
+    "message": "Pregled se iz neznanega razloga ni začel. Izberite Preveri zdaj za preverjanje zahtev."
+  },
+  "scanManualHelp": {
+    "message": "Način je Samo ročno. Izberite Preveri zdaj za enkraten pregled sporočila."
+  },
+  "scanSenderHelp": {
+    "message": "Izberite Preveri zdaj za enkraten pregled. Za prihodnje samodejne preglede dodajte naslov v pravila pošiljateljev in shranite."
+  },
+  "scanOpenSenders": {
+    "message": "Odpri pravila pošiljateljev"
+  },
+  "scanLinkReportsDisabled": {
+    "message": "Samodejno pridobivanje čakajočih poročil je izključeno. Izberite Preveri zdaj ali omogočite pridobivanje v razdelku Zaščita in shranite."
+  },
+  "scanNoAttachment": {
+    "message": "Na voljo ni priloge za preverjanje zgoščene vrednosti."
+  },
+  "scanNoLink": {
+    "message": "Sporočilo nima povezave, ki jo lahko obravnava ta pregled."
+  },
+  "scanNoPublicIp": {
+    "message": "Sporočilo nima javnega naslova IP za preverjanje ugleda."
+  },
+  "scanProviderDisabled": {
+    "message": "Storitev je izključena. Vklopite jo v nastavitvah ponudnika, shranite in ponovite pregled."
+  },
+  "scanInvalidKey": {
+    "message": "Ponudnik je zavrnil ključ API. Preverite ključ in dovoljenja, shranite ter preizkusite povezavo."
+  },
+  "scanContextUnavailable": {
+    "message": "Thundy ni mogel naložiti podatkov za pregled. V Thunderbirdu znova odprite sporočilo in ponovite pregled."
+  },
+  "scanRuntimeUnavailable": {
+    "message": "Razširitev se ni odzvala. Znova odprite sporočilo. Če se napaka ponovi, znova zaženite Thunderbird."
+  },
+  "scanSettingsUnavailable": {
+    "message": "Thundy ni mogel odpreti nastavitev. V Thunderbirdu odprite Dodatki in teme, nato nastavitve Thundy AV."
+  },
+  "scanFailure_message_read": {
+    "message": "Thundy ni mogel prebrati sporočila. Znova ga odprite. Če je na strežniku, počakajte na nalaganje."
+  },
+  "scanFailure_storage": {
+    "message": "Thundy ni mogel dostopati do lokalne shrambe. Znova zaženite Thunderbird in ponovite pregled. Ob ponovitvi napake preverite prostor na disku."
+  },
+  "scanNoResult": {
+    "message": "Sklic na shranjeno poročilo manjka. Izberite povezavo ali prilogo in po potrebi zaženite posamičen pregled."
+  },
+  "scanLinkReviewBusy": {
+    "message": "Odprtih je preveč pregledov povezav. Počakajte pred ponovno izbiro Preveri celotno povezavo."
+  },
+  "linkReviewReturn": {
+    "message": "Nazaj na sporočilo"
+  },
+  "linkReviewCheckExisting": {
+    "message": "Preveri obstoječe rezultate"
+  },
+  "linkReviewDuplicateWarning": {
+    "message": "Ponudnik je morda že sprejel prejšnjo zahtevo. Ponovno pošiljanje lahko povzroči dvojno preverjanje."
+  },
+  "linkReviewUnassigned": {
+    "message": "Ponudnik je zahtevo sprejel, vendar Thundy poročila ni mogel povezati s to povezavo."
+  },
+  "scanTransferInterrupted": {
+    "message": "Thundy ni prejel potrditve prenosa. Pred ponovnim pošiljanjem povezave ali priloge preverite obstoječe rezultate."
   }
 }

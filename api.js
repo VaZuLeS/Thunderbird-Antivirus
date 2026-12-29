@@ -673,6 +673,7 @@ function renderUrlscanResult(urlscan, card) {
     pStatus.className = `ml-4 ${statusClass}`.trim();
     pStatus.textContent = uiText("urlscanStatus", "Status: $1", [status]);
     card.appendChild(pStatus);
+    appendProviderEvidence(urlscan,card);
 
     if (isError) {
         const pDetails = document.createElement('p');
@@ -715,6 +716,23 @@ function renderUrlscanResult(urlscan, card) {
     }
 }
 
+function appendProviderEvidence(result, card) {
+    if (typeof ThundyProviderResults === 'undefined') return;
+    const assessment = ThundyProviderResults.project(result.assessment);
+    const facts = ThundyProviderResults.projectDetections(result.detections).map(item=>item.value);
+    for (const signal of assessment.signals || []) {
+        const value = Number.isFinite(signal.value) ? ' ' + signal.value + (Number.isFinite(signal.total) ? '/' + signal.total : '') : '';
+        facts.push(uiText(`assessmentSignal_${signal.code}`) + value + ' · ' + uiText(`analysisVerdict_${signal.verdict}`));
+    }
+    if (assessment.completion) facts.unshift(uiText(`assessmentCompletion_${assessment.completion}`));
+    if (Number.isFinite(result.observedAt)) facts.unshift(new Date(result.observedAt).toLocaleString());
+    if (!facts.length) return;
+    const evidence = document.createElement('p');
+    evidence.className = 'ml-4';
+    evidence.textContent = [...new Set(facts)].join(' · ');
+    card.appendChild(evidence);
+}
+
 function renderHybridLinkVerdict(hybridVerdict, card) {
     if (!hybridVerdict || typeof hybridVerdict !== 'object' || Array.isArray(hybridVerdict) || typeof hybridVerdict.status !== 'string') return;
     const status = hybridVerdict.status.trim().toUpperCase();
@@ -724,6 +742,7 @@ function renderHybridLinkVerdict(hybridVerdict, card) {
     pVerdict.className = `ml-2 hybrid-link-verdict ${statusClass}`.trim();
     pVerdict.textContent = uiText('hybridLinkVerdictStatus', 'Hybrid Analysis: $1', [status]);
     card.appendChild(pVerdict);
+    appendProviderEvidence(hybridVerdict,card);
 }
 
 function renderThreatIntelSummary(threatIntel, targetContainer) {
@@ -992,12 +1011,27 @@ function hasExternalAnalysisConsent() {
 
 const HYBRID_QUICK_SCAN_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
-async function fetch_hybrid_report(hybrid_sha, resource = null, quickScanId = null) {
+async function fetch_hybrid_report(hybrid_sha, resource = null, quickScanId = null, journalRun = globalThis.crypto?.randomUUID?.()) {
     if (!hybridAnalysisEnabled) throw new Error(uiText('analysisReason_provider_disabled', 'Provider disabled'));
     const rawId = typeof quickScanId === 'string' ? quickScanId : '';
     const qsId = HYBRID_QUICK_SCAN_ID.test(rawId) && !['MANUAL_CHECK', 'PENDING_UPLOAD', 'N/A'].includes(rawId) ? rawId : null;
     const cacheKey = qsId ? JSON.stringify([hybrid_sha, qsId]) : hybrid_sha;
-    const reportContext = popupAnalysisContext ? {diagnosticContext:popupAnalysisContext,scopeOverride:'report', event:event => { if (event.phase === 'finish' && event.state !== 'failed' && Number.isFinite(event.observedAt)) ThundyAnalysis.cacheTime('hybridanalysis','report',cacheKey,event.observedAt); return popupAnalysisContext.event({...event,resource}); }} : null;
+    const reportContext = popupAnalysisContext ? {
+        diagnosticContext:popupAnalysisContext, scopeOverride:'report',
+        validateResponse(data) {
+            if (!/^[a-f0-9]{64}$/i.test(hybrid_sha)) return;
+            const reports = Array.isArray(data) ? data : [data];
+            if (reports.some(r=>r?.sha256 != null && String(r.sha256).toLowerCase() !== hybrid_sha.toLowerCase())) {
+                throw Object.assign(Error('RESOURCE_MISMATCH'),{code:'RESOURCE_MISMATCH'});
+            }
+        },
+        event(event) {
+            if (event.phase === 'finish' && event.state !== 'failed' && Number.isFinite(event.observedAt)) {
+                ThundyAnalysis.cacheTime('hybridanalysis','report',cacheKey,event.observedAt);
+            }
+            return popupAnalysisContext.event({...event,resource,journalRun});
+        }
+    } : null;
     if (!hasExternalAnalysisConsent()) {
         if(typeof ThundyApiDiagnostics!=='undefined')await ThundyApiDiagnostics.note(popupAnalysisContext,'hybridanalysis','precondition',{state:'blocked',reason:'disabled'});
         throw new Error('external-analysis-disabled');
@@ -1041,6 +1075,7 @@ async function fetch_hybrid_report(hybrid_sha, resource = null, quickScanId = nu
             // overview endpoint. Its scanner state lives under /quick-scan/{id}.
             if (result.response.status === 404 && qsId) {
                 const quick = await request('https://hybrid-analysis.com/api/v2/quick-scan/' + encodeURIComponent(qsId));
+                result = quick;
                 if (quick.response.status === 200 && quick.json_data && typeof quick.json_data === 'object' && !Array.isArray(quick.json_data)) {
                     result = { response: quick.response, json_data: { ...quick.json_data, sha256: quick.json_data.sha256 || hybrid_sha }, source: 'quick-scan' };
                 }
@@ -1364,11 +1399,11 @@ function scheduleHybridReportPoll(params, targetContainer, replaceNode) {
     }, HYBRID_REPORT_POLL_DELAY_MS);
 }
 
-async function get_hybrid_report_by_sha256({ hybrid_sha, attachmentName, messageId, partName, headerMessageId, virustotal_stats = null, urlscan = null, jobId = null, submissionId = null, quickScanId = null, reportScope = popupReportScope, _attempt = 1 }, targetContainer, replaceNode = null) {
+async function get_hybrid_report_by_sha256({ hybrid_sha, attachmentName, messageId, partName, headerMessageId, virustotal_stats = null, urlscan = null, jobId = null, submissionId = null, quickScanId = null, reportScope = popupReportScope, journalRun = globalThis.crypto?.randomUUID?.(), _attempt = 1 }, targetContainer, replaceNode = null) {
     const generation = hybridReportGeneration;
     if (hybridReportDisposed) return;
     try {
-        const { response, json_data } = await fetch_hybrid_report(hybrid_sha, partName ? 'attachment:' + partName : popupLinkResources.get(attachmentName) || null, quickScanId || submissionId || jobId);
+        const { response, json_data } = await fetch_hybrid_report(hybrid_sha, partName ? 'attachment:' + partName : popupLinkResources.get(attachmentName) || null, quickScanId || submissionId || jobId, journalRun);
         if (hybridReportDisposed || generation !== hybridReportGeneration) return;
 
         if (response.status === 200) {
@@ -1388,12 +1423,12 @@ async function get_hybrid_report_by_sha256({ hybrid_sha, attachmentName, message
                 }
             }
             if (json_data && isHybridReportInProgress(json_data) && _attempt < HYBRID_REPORT_POLL_MAX_ATTEMPTS) {
-                scheduleHybridReportPoll({ hybrid_sha, attachmentName, messageId, partName, headerMessageId, virustotal_stats, urlscan, jobId, submissionId, quickScanId, reportScope, _attempt: _attempt + 1 }, targetContainer, reportNode);
+                scheduleHybridReportPoll({ hybrid_sha, attachmentName, messageId, partName, headerMessageId, virustotal_stats, urlscan, jobId, submissionId, quickScanId, reportScope, journalRun, _attempt: _attempt + 1 }, targetContainer, reportNode);
             }
-        } else if (response.status === 404 && (jobId || submissionId) && _attempt < HYBRID_REPORT_POLL_MAX_ATTEMPTS) {
+        } else if (response.status === 404 && (quickScanId || jobId || submissionId) && _attempt < HYBRID_REPORT_POLL_MAX_ATTEMPTS) {
             const pendingReport = { state: 'IN_PROGRESS', sha256: hybrid_sha, job_id: jobId, submission_id: submissionId };
             const reportNode = render_hybrid_report_ui({ hybrid_sha, attachmentName, messageId, partName, headerMessageId, virustotal_stats, urlscan, json_data: pendingReport, jobId, submissionId, attempt: _attempt }, targetContainer, replaceNode);
-            scheduleHybridReportPoll({ hybrid_sha, attachmentName, messageId, partName, headerMessageId, virustotal_stats, urlscan, jobId, submissionId, quickScanId, reportScope, _attempt: _attempt + 1 }, targetContainer, reportNode);
+            scheduleHybridReportPoll({ hybrid_sha, attachmentName, messageId, partName, headerMessageId, virustotal_stats, urlscan, jobId, submissionId, quickScanId, reportScope, journalRun, _attempt: _attempt + 1 }, targetContainer, reportNode);
         } else {
             handle_hybrid_report_error(response, attachmentName, targetContainer, json_data);
         }

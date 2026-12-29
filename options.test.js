@@ -25,6 +25,8 @@ describe('options.js', () => {
                     <input id="customBlacklist" value="">
                     <input type="checkbox" id="alwaysManual">
                     <input type="checkbox" id="autoScanLinks">
+                    <input type="checkbox" id="submitUrlscan">
+                    <input type="checkbox" id="submitHybrid">
                     <input type="checkbox" id="timeOfClickProtection">
                     <input type="checkbox" id="externalAnalysisConsent">
                     <select id="ipReputationProvider"><option value="none">none</option><option value="abuseipdb">abuseipdb</option><option value="virustotal">virustotal</option></select>
@@ -119,6 +121,8 @@ describe('options.js', () => {
         assert.strictEqual(context.document.getElementById('customBlacklist').value, 'bad.com');
         assert.strictEqual(context.document.getElementById('alwaysManual').checked, true);
         assert.strictEqual(context.document.getElementById('autoScanLinks').checked, true);
+        assert.strictEqual(context.document.getElementById('submitUrlscan').checked, false);
+        assert.strictEqual(context.document.getElementById('submitHybrid').checked, false);
         assert.strictEqual(context.document.getElementById('timeOfClickProtection').checked, false);
         assert.strictEqual(context.document.getElementById('externalAnalysisConsent').checked, true);
         assert.strictEqual(context.document.getElementById('ipReputationProvider').value, 'abuseipdb');
@@ -166,6 +170,7 @@ describe('options.js', () => {
         context.document.getElementById('customBlacklist').value = 'verybad.com';
         context.document.getElementById('alwaysManual').checked = false;
         context.document.getElementById('autoScanLinks').checked = false;
+        context.document.getElementById('submitHybrid').checked = true;
         context.document.getElementById('timeOfClickProtection').checked = true;
         context.document.getElementById('externalAnalysisConsent').checked = true;
         context.document.getElementById('ipReputationProvider').value = 'virustotal';
@@ -192,6 +197,8 @@ describe('options.js', () => {
         assert.strictEqual(savedData.customBlacklist[0], 'verybad.com');
         assert.strictEqual(savedData.alwaysManual, false);
         assert.strictEqual(savedData.autoScanLinks, false);
+        assert.strictEqual(savedData.submitHybrid, true);
+        assert.strictEqual(savedData.submitUrlscan, false);
         assert.strictEqual(savedData.timeOfClickProtection, true);
         assert.strictEqual(Object.hasOwn(savedData,'externalAnalysisConsent'), false);
         assert.strictEqual(savedData.ipReputationProvider, 'virustotal');
@@ -583,7 +590,7 @@ describe('ProviderKeyTester and test buttons', () => {
         }
     });
 
-    it('tests urlscan: 200 is valid, 401 is invalid_key, 429 is rate_limited', async () => {
+    it('tests urlscan: authenticated 200 is valid, 401 is invalid_key, 429 is rate_limited', async () => {
         const mockPermissions = { contains: async () => true };
         const tester = loadTester();
         const oldFetch = globalThis.fetch;
@@ -592,7 +599,7 @@ describe('ProviderKeyTester and test buttons', () => {
             globalThis.fetch = async (url, opts) => {
                 assert.ok(url.includes('urlscan.io'));
                 assert.strictEqual(opts.headers['API-Key'], 'urlscan-key');
-                return { status: 200 };
+                return { status: 200, json: async () => ({results:[]}), headers: new Headers({'X-Rate-Limit-Scope':'user'}) };
             };
             const res200 = await tester.testKey('urlscan', 'urlscan-key', mockPermissions);
             assert.strictEqual(res200.status, 'valid');
