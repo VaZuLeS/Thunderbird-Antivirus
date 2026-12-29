@@ -79,3 +79,12 @@ test('the actual report CLI fails closed for malformed and misleading files and 
   const absent=spawnSync(process.execPath,[path.join(__dirname,'filter-lint-warnings.js'),path.join(dir,'absent.json')],{encoding:'utf8'});assert.equal(absent.status,1);
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+test('web-ext HTML lint dependencies support nested selectors and text nodes', () => {
+  const {createRequire} = require('node:module');
+  const fromWebExt = createRequire(require.resolve('web-ext'));
+  const fromLinter = createRequire(fromWebExt.resolve('addons-linter'));
+  const $ = fromLinter('cheerio').load('<main>text<!--comment--><div><a href="#ok">OK</a></div><div>skip</div></main>');
+  assert.equal($('main > div:has(a[href]) a:first-child').text(), 'OK');
+  assert.equal($('main > div:not(:has(a))').text(), 'skip');
+});
