@@ -17,6 +17,7 @@ npm run check:ui -- --lang pl
 
 # Einen Nutzerweg gezielt prüfen; unbekannte Ansichten werden abgewiesen
 npm run check:ui -- --view message
+npm run check:ui -- --view link_review.html --lang de
 
 # Bereits vorhandenes Chromium verwenden; Version wird im Bericht erfasst
 npm run check:ui -- --matrix smoke --browser /usr/bin/chromium
@@ -25,6 +26,8 @@ npm run check:ui -- --matrix smoke --browser /usr/bin/chromium
 `playwright` und `@axe-core/playwright` sind exakt gepinnte Entwicklungsabhängigkeiten. Der Playwright-Browserdownload findet nur bei der Einrichtung statt. Für den Prüflauf selbst werden die Seiten ausschließlich auf einer zufällig vergebenen Loopback-Adresse bereitgestellt. Unbekannte Argumente, Sprachen und Ansichten führen zum Abbruch. `--view` akzeptiert eine vorhandene Ansicht, beispielsweise `message`, `audit.html` oder `popup.html`; auch dann muss mindestens ein Prüffall ausgeführt werden. `--out <Verzeichnis>` bestimmt den Ausgabeordner; jeder Lauf erhält darin ein eigenes Unterverzeichnis.
 
 `npm run check` bleibt das Browser-unabhängige Gesamtgate. Die CI führt daneben `check:ui` mit dem zum gepinnten Playwright gehörenden Chromium aus, getrennt für EN, DE, FR, ES, IT und PL. Ein Fehler in einer Sprache bricht die anderen Sprachprüfungen nicht ab. Generiertes Design-CSS und Referenz werden ebenfalls ausdrücklich in der CI geprüft.
+
+Die gezielte Prüfung des Linkprüfungs-Tabs deckt zwei Wege ab. Bei unbestätigter Übermittlung prüft die Oberfläche vorhandene Ergebnisse vor einer erneuten Freigabe. Bei wiedergefundenem Auftrag führt sie ohne erneuten Versand zurück zur Nachricht. Beide Wege prüfen den Tastaturfokus. Der Einzellauf verwendet ausschließlich Add-on-Testdaten. Der Hintergrundtest schließt den Prüftab nach einem unbestätigten Versuch und öffnet ihn für dieselbe Nachricht und dieselbe URL erneut. Der Prüfstatus bleibt dabei im laufenden Nachrichtenkontext erhalten.
 
 ## Umfang
 
@@ -60,7 +63,14 @@ axe prüft die sichtbare Ausgangsansicht jeder Add-on-/Adminansicht und den geö
 
 Die Prüfung nach Darstellungswechseln kontrolliert Funktion und Layout. Der anfängliche automatische axe-Scan ist kein Scan sämtlicher kombinierbarer Akzent-/Dichte-/Themezustände; die Token-Kontraste werden zusätzlich durch die bestehenden Design-Unit-Tests geprüft. Das ist keine WCAG-Zertifizierung und kein Nachweis einer realen Screenreader-Nutzung.
 
-Reale Thunderbird-/OS- und Screenreader-Abnahme, 200-%-Zoom im Client, native High-Contrast-/Theme-Änderungen, Nachrichten-Linkdialoge in echtem Thunderbird sowie produktives SSO/RBAC bleiben offen. [UX05/UX06 und die produktiven Voraussetzungen](ENTERPRISE_NAECHSTE_SCHRITTE.md) werden dadurch nicht als abgeschlossen markiert.
+Die native Abnahme 1.26.4 dokumentiert Öffnungsdialoge in Thunderbird 140 ESR und 160 mit Tastatur, 200 Prozent, Gecko-Kontrastfarben und Theme-Wechsel. Windows-Kontrastdesign und Sprachausgabe werden separat geprüft. [Native Abnahme 1.26.4](live_test_1_26_4.md) · [Voraussetzungen für den Unternehmenseinsatz](ENTERPRISE_NAECHSTE_SCHRITTE.md)
+
+### Windows-Kontrastdesign und Sprachausgabe prüfen
+
+1. Öffnen Sie in einem separaten Thunderbird-Testprofil die [Beispielmail](thundy-test.eml) und stellen Sie die Nachrichtenansicht auf 200 Prozent. Aktivieren Sie unter **Barrierefreiheit** ein Windows-Kontrastdesign und die Sprachausgabe.
+2. Gehen Sie mit Tab zum Testlink und drücken Sie Enter. Prüfen Sie, ob die Sprachausgabe den Dialognamen, die Zieladresse und die Warnung verständlich ansagt. Öffnen Sie für das Prüfprotokoll den Sprachverlauf mit **Sprachausgabetaste + Alt + X**. Als Sprachausgabetaste dienen standardmäßig Einfg und Feststelltaste. Wechseln Sie im Dialog mit Tab und Umschalt+Tab zwischen den Aktionen und prüfen Sie, ob der Fokus klar zu sehen ist. [Tastaturbefehle der Windows-Sprachausgabe](https://support.microsoft.com/de-de/accessibility/windows/narrator/appendix-b-narrator-keyboard-commands-and-touch-gestures) · [Taste der Sprachausgabe](https://support.microsoft.com/de-de/accessibility/windows/narrator/chapter-2-narrator-basics)
+3. Drücken Sie Escape oder wählen Sie **Abbrechen**. Prüfen Sie, ob die Sprachausgabe den ursprünglichen Testlink ansagt und der sichtbare Fokus zu ihm zurückkehrt.
+4. Prüfen Sie mit einem Testaufbau, der die Browserübergabe gezielt fehlschlagen lässt, die angesagte Fehlermeldung. **Abbrechen** und der erneute Öffnungsversuch müssen per Tastatur erreichbar sein. Erfassen Sie Windows-Version, Thunderbird-Version, XPI-Prüfsumme, Kontrastdesign und die gehörten oder transkribierten Meldungen.
 
 ## Nachweise und Fehler
 

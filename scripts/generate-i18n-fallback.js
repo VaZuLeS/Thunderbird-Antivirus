@@ -9,8 +9,10 @@ const catalog = JSON.parse(fs.readFileSync(path.join(root, '_locales/en/messages
 const start = source.indexOf('    const languages = ');
 const end = source.indexOf('\n    // End generated catalog data.', start);
 if (start < 0 || end < 0) throw new Error('Cannot locate the English fallback');
+// Keep one line per key for readable diffs without shipping nested indentation.
+const entries = Object.entries(catalog).map(([key,value]) => JSON.stringify(key) + ':' + JSON.stringify(value));
 const updated = source.slice(0, start) + '    const languages = Object.freeze(' + JSON.stringify(locales) + ');\n' +
-    '    const fallback = ' + JSON.stringify(catalog, null, 2) + ';' + source.slice(end);
+    '    const fallback = ' + '{\n' + entries.join(',\n') + '\n    }' + ';' + source.slice(end);
 if (process.argv.includes('--check')) {
     if (source !== updated) { console.error('English fallback is stale; run node scripts/generate-i18n-fallback.js'); process.exitCode = 1; }
 } else fs.writeFileSync(file, updated);

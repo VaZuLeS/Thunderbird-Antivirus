@@ -52,6 +52,7 @@ function fixture() {
             verify:async value=>{if(value!=='correct password')throw Error('PASSWORD_INVALID');}
         },
         hash,record:async ()=>state.record,revision:()=>state.revision,pending:()=>state.pending,
+        contentProof:async ()=>state.contentProof ?? null,
         openReport:async (request, resource)=>{reportRequests.push({request,digest:resource.digest});return {success:true};},
         reportAttempt:async event => { incidents.push(event); }
     };
@@ -262,6 +263,28 @@ test('a bound archived warning survives slot replacement until a new completed s
     assert.equal(update.changed,true);assert.equal(update.details.source,'current');
     assert.equal(update.details.mode,'allow');assert.equal(f.downloads.length,0);
     assert.equal((await f.command('save')).saved,true);
+});
+
+test('a protected action uses archived VirusTotal evidence only with a fresh matching message proof', async () => {
+    const f = fixture();
+    const proof = 'raw-v1:100:' + digest('message');
+    const observed = '2026-11-18T15:00:00Z';
+    const historical = {partName:'1.2',hybrid_sha256:digest('abc'),messageContentProof:proof,
+        virustotalObservedAt:observed,virustotal_stats:{malicious:1,suspicious:0}};
+    f.state.application = {attachmentPolicy:{...basePolicy,managed:true,mode:'warn',action:'warn'}};
+    f.state.record.analysisReportArchive = {entries:[{kind:'attachment',resource:historical}]};
+    f.state.contentProof = proof;
+    await f.gate.start(target);
+    const status = (await f.command('status')).details;
+    assert.equal(status.mode,'block');
+    assert.equal(status.source,'archive');
+    assert.equal(status.observedAt,Date.parse(observed));
+    assert.equal(status.findings[0].source,'archive');
+    f.state.contentProof = null;
+    const changed = await f.command('refresh');
+    assert.equal(changed.changed,true);
+    assert.equal(changed.details.malicious,false);
+    assert.equal(f.downloads.length,0);
 });
 
 test('a blocked attachment can refresh its saved finding without initiating a save', async () => {

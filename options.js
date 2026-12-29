@@ -312,7 +312,7 @@ document.addEventListener('DOMContentLoaded', async function() {
     // Abrufen der gespeicherten Einstellung
     browser.storage.local.get([
         'apikey', 'urlhausApikey', 'urlscanApikey', 'virustotalApikey',
-        'alwaysManual', 'scanMode', 'autoScanLinks', 'timeOfClickProtection',
+        'alwaysManual', 'scanMode', 'autoScanLinks', 'timeOfClickProtection', 'submitUrlscan', 'submitHybrid',
         'privacyTier', 'customWhitelist', 'customBlacklist',
         'externalAnalysisConsent', 'ipReputationProvider', 'ipReputationApiKey', 'trustedAuthServers', 'scanningEnabledSenders',
         'disabledProviders', 'ipReputationEnabled'
@@ -329,6 +329,10 @@ document.addEventListener('DOMContentLoaded', async function() {
       document.getElementById('customWhitelist').value = (result.customWhitelist || []).join(', ');
       document.getElementById('customBlacklist').value = (result.customBlacklist || []).join(', ');
       document.getElementById('alwaysManual').checked = result.scanMode ? result.scanMode === 'manual' : result.alwaysManual || false;
+      for (const id of ['submitUrlscan','submitHybrid']) {
+          const input = document.getElementById(id);
+          if (input) input.checked = result[id] === true;
+      }
       const modeSelect = document.getElementById('scanMode');
       if (modeSelect) { modeSelect.value = result.scanMode || ''; modeSelect.addEventListener('change', () => { document.getElementById('alwaysManual').checked = modeSelect.value === 'manual'; updatePrivacyTierStatus(); }); }
       document.getElementById('autoScanLinks').checked = result.autoScanLinks || false;
@@ -336,11 +340,15 @@ document.addEventListener('DOMContentLoaded', async function() {
       document.getElementById('timeOfClickProtection').checked = result.timeOfClickProtection !== undefined ? result.timeOfClickProtection : true;
       // Zustimmung zur externen Analyse ist standardmäßig NICHT erteilt
       const consentBox = document.getElementById('externalAnalysisConsent');
+      const consentNotice = document.getElementById('providerConsentNotice');
+      const updateProviderConsent = () => { if (consentNotice) consentNotice.hidden = savedExternalConsent; };
       savedExternalConsent = consentBox.checked = result.externalAnalysisConsent === true;
+      updateProviderConsent();
       browser.storage.onChanged?.addListener?.((changes, area) => {
           if (area !== 'local' || !changes.externalAnalysisConsent) return;
           const previouslySaved = savedExternalConsent;
           savedExternalConsent = changes.externalAnalysisConsent.newValue === true;
+          updateProviderConsent();
           if (consentBox.checked === previouslySaved) consentBox.checked = savedExternalConsent;
           for (const refresh of refreshProviderGrants) void refresh();
       });
@@ -410,25 +418,27 @@ document.addEventListener('DOMContentLoaded', async function() {
           const permissionStatus = document.createElement('small');
           permissionStatus.setAttribute('role','status');
           statusSpan.after(grant,permissionStatus);
-          let grantRevision = 0;
+          let grantRevision = 0, deniedOrigin = null;
           const refreshGrant = async () => {
               const revision = ++grantRevision;
               const provider = selectedProvider();
               const origin = typeof ThundyProviders !== 'undefined' ? ThundyProviders.registry[provider]?.origin : null;
-              const eligible = !!origin && savedExternalConsent && !!readKey() && providerIsEnabled(provider,ipReputation);
+              const eligible = !!origin && !!readKey() && providerIsEnabled(provider,ipReputation);
               const granted = eligible && await browser.permissions.contains({origins:[origin]}).catch(() => false);
               if (revision !== grantRevision) return;
               grant.hidden = !eligible || granted;
-              permissionStatus.textContent = grant.hidden ? '' : uiText('testApiKeyPermissionDenied','Permission to connect to the service is missing.');
+              permissionStatus.textContent = grant.hidden ? '' : deniedOrigin === origin ?
+                  uiText('testApiKeyPermissionDenied','Permission to connect to the service was denied.') :
+                  uiText('scanNeedHostPermission','Grant Thunderbird permission for this service.');
           };
           refreshProviderGrants.push(refreshGrant);
           grant.addEventListener('click', async () => {
               const provider = selectedProvider();
               const origin = ThundyProviders.registry[provider]?.origin;
-              if (!origin || !savedExternalConsent || !providerIsEnabled(provider,ipReputation)) return;
+              if (!origin || !providerIsEnabled(provider,ipReputation)) return;
               grant.disabled = true;
-              try { await browser.permissions.request({origins:[origin]}); }
-              catch (_) { /* permission status is read again below */ }
+              try { deniedOrigin = await browser.permissions.request({origins:[origin]}) ? null : origin; }
+              catch (_) { deniedOrigin = origin; }
               finally {
                   grant.disabled = false;
                   for (const refresh of refreshProviderGrants) await refresh();
@@ -476,7 +486,10 @@ document.addEventListener('DOMContentLoaded', async function() {
               statusSpan.textContent = uiText('testApiKeyTesting', 'Testing connection…');
 
               try {
-                  if (!window.confirm(uiText('providerTestDisclosure', 'This sends your key and fixed test data to the provider, without message content. Continue?'))) { button.disabled=false;return; }
+                  if (!window.confirm(uiText('providerTestDisclosure', 'This sends your key and fixed test data to the provider, without message content. Continue?'))) {
+                      clearStatus();
+                      return;
+                  }
                   const result = await ProviderKeyTester.testKey(provider, rawKey, browser.permissions, ipReputation);
                   void refreshGrant();
                   if (provider !== selectedProvider() || rawKey !== readKey() || !providerIsEnabled(provider, ipReputation)) return;
@@ -499,11 +512,16 @@ document.addEventListener('DOMContentLoaded', async function() {
                       statusSpan.textContent = uiText('testApiKeyEmpty', 'Please enter an API key first.');
                   } else {
                       statusSpan.className = 'key-test-status text-danger';
-                      statusSpan.textContent = uiText('testApiKeyError', 'Connection test failed.');
+                      const labels = {server_error:'analysisErrorProvider',invalid_response:'analysisErrorInvalidResponse',
+                          invalid_json:'gatewayInvalidJson',network_error:'gatewayNetworkError',
+                          timeout:'gatewayRequestTimeout',cancelled:'scanFailure_cancelled',admin_locked:'securityLocked'};
+                      const http = Number.isInteger(result.httpStatus) && result.httpStatus >= 100 && result.httpStatus < 600
+                          ? ' (HTTP '+result.httpStatus+')' : '';
+                      statusSpan.textContent = uiText(labels[result.reason] || 'analysisErrorNoDetail', 'Connection test failed.') + http;
                   }
               } catch (err) {
                   statusSpan.className = 'key-test-status text-danger';
-                  statusSpan.textContent = uiText('testApiKeyError', 'Connection test failed.') + (err && err.message ? ' (' + err.message + ')' : '');
+                  statusSpan.textContent = uiText(err?.code === 'ADMIN_LOCKED' ? 'securityLocked' : 'analysisErrorNoDetail', 'Connection test failed.');
               } finally {
                   button.disabled = false;
                   button.removeAttribute('aria-busy');
@@ -598,6 +616,8 @@ document.addEventListener('DOMContentLoaded', async function() {
         alwaysManual: alwaysManualSetting,
         ...(['allDisplayed','approvedSenders','manual'].includes(document.getElementById('scanMode')?.value) ? {scanMode: document.getElementById('scanMode').value} : {}),
         autoScanLinks: autoScanLinksSetting,
+        submitUrlscan: externalAnalysisConsentSetting && document.getElementById('submitUrlscan')?.checked === true,
+        submitHybrid: externalAnalysisConsentSetting && document.getElementById('submitHybrid')?.checked === true,
         timeOfClickProtection: timeOfClickProtectionSetting,
         disabledProviders,
         ipReputationEnabled,
@@ -655,6 +675,41 @@ document.addEventListener('DOMContentLoaded', async function() {
     });
   });
 
+  const journalSettings = document.getElementById('journalSettings');
+  async function updateJournal(values = {}) {
+    if (!journalSettings || typeof ThundySettings === 'undefined') return;
+    const status = document.getElementById('journalStatus');
+    const select = document.getElementById('journalRuns');
+    const remove = document.getElementById('journalDelete');
+    const limit = document.getElementById('journalLimit');
+    try {
+      const result = await ThundySettings.send({action:'journalManage',...values});
+      select.replaceChildren();
+      limit.value = result.limit;
+      for (const run of result.runs) {
+        const option = document.createElement('option');
+        option.value = run.id;
+        option.textContent = new Date(run.at).toLocaleString()+' · '+run.id.slice(0,8)+' · '+Math.ceil(run.bytes/1024)+' KiB';
+        select.append(option);
+      }
+      remove.disabled = !select.value;
+      status.textContent = (result.bytes/1048576).toFixed(2)+' / '+result.limit+' MiB · '+result.runs.length+' '+uiText('diagRuns')+(result.paused?' · '+uiText('journalPaused'):'');
+    } catch (_) {
+      status.textContent = uiText('journalGap');
+    }
+  }
+  if (journalSettings) {
+    document.getElementById('journalRefresh').onclick = () => updateJournal();
+    document.getElementById('journalSave').onclick = () => {
+      const limit = document.getElementById('journalLimit');
+      if (limit.reportValidity()) void updateJournal({limit:limit.valueAsNumber});
+    };
+    document.getElementById('journalDelete').onclick = () => {
+      const select = document.getElementById('journalRuns');
+      if (select.value && confirm(uiText('journalDelete')+'? '+select.selectedOptions[0].textContent)) void updateJournal({remove:select.value});
+    };
+    void updateJournal();
+  }
   const clearCacheElement = document.getElementById('clearCache');
   if (clearCacheElement) clearCacheElement.addEventListener('click', async function() {
     if (!confirm(uiText("ui_080", "Möchten Sie den Cache wirklich leeren? Dies entfernt alle lokal gespeicherten Analyse-Ergebnisse."))) {
@@ -677,6 +732,7 @@ document.addEventListener('DOMContentLoaded', async function() {
         if (typeof db.close === 'function') db.close();
 
         if (cleared) {
+            void updateJournal();
             statusSpan.textContent = uiText("ui_082", "Cache erfolgreich geleert.");
         } else {
             statusSpan.textContent = uiText("ui_083", "Datenbank existiert noch nicht oder ist bereits leer.");

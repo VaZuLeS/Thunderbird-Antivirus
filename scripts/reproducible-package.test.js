@@ -5,6 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 const { buildPackage } = require('./build-and-verify-package.js');
+const { MAX_UNCOMPRESSED_BYTES } = require('./verify-package.js');
 const script = path.join(__dirname, 'reproducible-package.py');
 function fixture(fn) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'thundy-repro-test-'));
@@ -58,7 +59,7 @@ test('signed metadata, duplicate names, unsafe paths, symlinks and excessive pay
     [['manifest.json','one'],['manifest.json','two']], [['../escape','data']],
     [['/absolute','data']], [['folder\\escape','data']], [['a/./b','data']],
     Array.from({length:1025},(_,i)=>['file-'+i,'']),
-    [['manifest.json','x'.repeat(3900*1024+1)]]
+    [['manifest.json','x'.repeat(MAX_UNCOMPRESSED_BYTES+1)]]
   ]) {
     const input=path.join(root,'input.zip'),output=path.join(root,'output.zip');zip(input,entries);
     const r=normalize(input,output);assert.notEqual(r.status,0,entries[0][0]);assert.equal(fs.existsSync(output),false);
@@ -83,6 +84,44 @@ test('canonicalization never overwrites existing outputs or its own input and re
   fs.unlinkSync(output);fs.writeFileSync(input,'not a ZIP');
   assert.notEqual(normalize(input,output).status,0);assert.equal(fs.existsSync(output),false);
 }));
+
+test('ATN comparison accepts identical runtime bytes with or without recognized signature metadata', () => fixture(root => {
+  const manifest = JSON.stringify({version:'1.26.4',browser_specific_settings:{gecko:{id:'fixture@example.invalid'}}});
+  const entries = [['manifest.json',manifest], ['background.js','fixture payload']];
+  const candidate = path.join(root,'candidate.xpi');
+  const download = path.join(root,'catalog.xpi');
+  zip(candidate,entries);
+  const compare = (file = download) => spawnSync('python3',[script,'--compare-atn',candidate,file],{encoding:'utf8'});
+  const unsignedBytes = () => zip(download,entries.slice().reverse(),1);
+  unsignedBytes();
+  const unsigned = compare();
+  assert.equal(unsigned.status,0,unsigned.stderr);
+  const checked = JSON.parse(unsigned.stdout);
+  assert.equal(checked.payloadMatched,true);
+  assert.equal(checked.addonId,'fixture@example.invalid');
+  assert.equal(checked.version,'1.26.4');
+  assert.deepEqual(checked.signatureMetadata,[]);
+  assert.notEqual(checked.candidateSha256,checked.downloadSha256);
+
+  zip(download,[...entries,['META-INF/mozilla.rsa','synthetic metadata'],['META-INF/manifest.mf','synthetic manifest']]);
+  const before = fs.readFileSync(download);
+  const withMetadata = compare();
+  assert.equal(withMetadata.status,0,withMetadata.stderr);
+  assert.deepEqual(JSON.parse(withMetadata.stdout).signatureMetadata,['meta-inf/manifest.mf','meta-inf/mozilla.rsa']);
+  assert.deepEqual(fs.readFileSync(download),before);
+
+  for (const changed of [
+    [['manifest.json',manifest],['background.js','different payload']],
+    [...entries,['extra.js','unsubmitted file']],
+    [...entries,['META-INF/unexpected.js','not signature metadata']],
+    [...entries,['META-INF/mozilla.rsa','first'],['meta-inf/MOZILLA.RSA','second']],
+  ]) {
+    zip(download,changed);
+    assert.notEqual(compare().status,0);
+  }
+  assert.notEqual(compare(candidate).status,0);
+}));
+
 test('missing or failing pinned local tools leave no stale candidate and never fall back to a downloader', () => fixture(root => {
   fs.mkdirSync(path.join(root,'build'));fs.writeFileSync(path.join(root,'build','old.zip'),'stale');
   assert.throws(()=>buildPackage(root),/Pinned local web-ext is missing/);

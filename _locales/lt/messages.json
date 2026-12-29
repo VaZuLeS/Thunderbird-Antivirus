@@ -1,4 +1,57 @@
 {
+  "autoUrlTitle": {
+    "message": "Automatiškai siųsti nuorodas"
+  },
+  "autoUrlHelp": {
+    "message": "Leidžiu siųsti visus adresus tikrinant rankiniu būdu ir automatiškai aukščiausiu lygiu. Paslaugos gali juos atverti ir saugoti. Filtras gali praleisti asmens duomenis."
+  },
+  "linkSensitive": {
+    "message": "Jautri nuoroda · reikia patvirtinti"
+  },
+  "linkOriginal": {
+    "message": "Paslaugos vertinimas"
+  },
+  "linkChecked": {
+    "message": "patikrinta nuorodų"
+  },
+  "linkIsolated": {
+    "message": "Vienas aptikimas nepaisant švaraus rezultato"
+  },
+  "linkUnconfirmed": {
+    "message": "Siuntimas nepatvirtintas"
+  },
+  "linkSkipped": {
+    "message": "Nepatikrinta"
+  },
+  "reasonIsolatedLink": {
+    "message": "Thundy laiko $URL$ įtartina dėl vieno aptikimo paslaugoje $PROVIDER$.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "provider": {
+        "content": "$2"
+      }
+    }
+  },
+  "hybridAbuseReported": {
+    "message": "Hybrid Analysis atmeta pakartotinį pateikimą dėl pranešimo apie piktnaudžiavimą."
+  },
+  "journalPartial": {
+    "message": "Preliminarus vertinimas · Trūksta rezultatų"
+  },
+  "journalPaused": {
+    "message": "Archyvas pilnas. Įrašymas pristabdytas. Analizė tęsiama."
+  },
+  "journalGap": {
+    "message": "Istorija neišsami arba nepasiekiama"
+  },
+  "journalLimit": {
+    "message": "Archyvo riba"
+  },
+  "journalDelete": {
+    "message": "Ištrinti patikrą"
+  },
   "authNoTrustedResult": { "message": "Nėra rezultato iš patikimo šaltinio" },
   "linkAuditUnlimitedEntries": { "message": "Neribotas įrašų skaičius" },
   "linkAuditUnlimitedDays": { "message": "Neribota saugojimo trukmė" },
@@ -19,7 +72,7 @@
   "linkAuditLimit": { "message": "Didžiausias įrašų skaičius" },
   "linkAuditDays": { "message": "Saugojimo dienos" },
   "protectionManagedColors": { "message": "Rizikos lygių spalvas nustato jūsų organizacija." },
-  "linkOpenedAutomatically": { "message": "Atverta automatiškai" },
+  "linkOpenedAutomatically": { "message": "Atidaryti paprašyta automatiškai" },
   "providerSwitchHelp": {
     "message": "Įjunkite arba išjunkite paslaugas atskirai ir išsaugokite nuostatas. Pristabdžius paslaugą išsaugoti raktai ir radiniai išlieka."
   },
@@ -813,16 +866,16 @@
     "message": "Privatumo lygis:"
   },
   "ui_145": {
-    "message": "Griežta (default: hashai ir domenas tik, nėra įkėlimo)"
+    "message": "Griežtas — maišos, domenai ir viešieji IP adresai"
   },
   "ui_146": {
-    "message": "Atlyginimas (perkelti nežinomus failus, ne visą URLs)"
+    "message": "Subalansuotas — taip pat leidžia atskirai patvirtintus priedus"
   },
   "ui_147": {
-    "message": "Maksimalus analizė (pakeisti nežinomus failus ir užbaigti URLs)"
+    "message": "Didžiausias — taip pat leidžia atskirai patvirtintas visas nuorodas"
   },
   "ui_148": {
-    "message": "Apribojamas analizės teikėjams siunčiami data. taikoma tik tada, kai įjungtas išorinis analizė."
+    "message": "Įjungus išorinę analizę lygis taikomas visiems analizės teikėjams. Kiekvienai visai nuorodai ar priedui reikia atskiro patvirtinimo."
   },
   "ui_149": {
     "message": "IP reputacija (patikrink gautas vadovas):"
@@ -867,7 +920,7 @@
     "message": "Automatiškai atnaujinti laukiančias nuorodų ataskaitas"
   },
   "ui_163": {
-    "message": "Link kontrolės reikalauja leidimo, skenavimo leidimo ir atitinkamo privatumo lygio."
+    "message": "Atnaujina esamas nuorodų ataskaitas, jei tai leidžia tikrinimo režimas, leidimai ir privatumo lygis."
   },
   "ui_164": {
     "message": "Peržiūrėkite nuorodas prieš juos atidarydami"
@@ -2389,7 +2442,7 @@
     "message": "Patikrink nesėkmę; pabandykite dar kartą"
   },
   "scanState_blocked": {
-    "message": "Išorinio tikrinimo pradžia; žr. reikalavimus žemiau"
+    "message": "Išorinė patikra nepradėta"
   },
   "analysisReason_manual": {
     "message": "Manualų režimas"
@@ -3220,7 +3273,7 @@
     "message": "Apsauga nuo prijungimo"
   },
   "attachmentProtectionScope": {
-    "message": "Ši nuostata taikoma, kai sutaupoma su Thundy. Thunderbird 's pačių priedų komandos lieka prieinamos."
+    "message": "Priedų apsauga taikoma „Thundy“ atidarymo ir įrašymo veiksmams."
   },
   "attachmentPolicyMode": {
     "message": "Kai pasiekiamas ribas"
@@ -3590,5 +3643,170 @@
   },
   "detectionCategory_scam": {
     "message": "Sukčiavimas"
+  },
+  "settingsAdministration": {
+    "message": "Administravimas"
+  },
+  "settingsAdvancedLinks": {
+    "message": "Išplėstinė nuorodų apsauga"
+  },
+  "settingsAdvancedAttachments": {
+    "message": "Išplėstinė priedų apsauga"
+  },
+  "settingsSaveProtection": {
+    "message": "Įrašyti apsaugos nuostatas"
+  },
+  "scanNeedConsent": {
+    "message": "Privatumo nuostatose duokite ir įrašykite sutikimą atlikti išorines patikras. Grįžkite į laišką ir pakartokite patikrą."
+  },
+  "scanNeedHostPermission": {
+    "message": "„Thunderbird“ nesuteikė „Thundy“ prieigos prie paslaugos. Suteikite ją paslaugos nuostatose ir pakartokite patikrą."
+  },
+  "scanNeedPrivacyTier": {
+    "message": "Privatumo lygis blokuoja šią užklausą. Patikrinkite privatumo nuostatas."
+  },
+  "scanFullNeedsMaximum": {
+    "message": "Siunčiant visą nuorodą reikia didžiausio lygio ir atskiro patvirtinimo."
+  },
+  "scanFileNeedsBalanced": {
+    "message": "Siunčiant failą reikia subalansuoto arba didžiausio lygio ir atskiro patvirtinimo."
+  },
+  "scanNeedKey": {
+    "message": "Įveskite ir įrašykite API raktą paslaugos nuostatose, tada patikrinkite ryšį."
+  },
+  "scanTransferExpired": {
+    "message": "Iš naujo atverkite nuorodos patikrą ir patvirtinkite siuntimą."
+  },
+  "scanGrantConsent": {
+    "message": "Duoti sutikimą"
+  },
+  "scanConfigureProvider": {
+    "message": "Nustatyti paslaugą"
+  },
+  "scanOpenPrivacy": {
+    "message": "Atverti privatumo nuostatas"
+  },
+  "scanOpenProtection": {
+    "message": "Atverti apsaugos nuostatas"
+  },
+  "scanSelectLink": {
+    "message": "Pasirinkti nuorodą"
+  },
+  "scanSelectAttachment": {
+    "message": "Pasirinkti priedą"
+  },
+  "scanSelectLinkHelp": {
+    "message": "Norėdami siųsti visą URL, greta nuorodos pasirinkite Tikrinti visą nuorodą ir patvirtinkite."
+  },
+  "scanLinkDomain": {
+    "message": "Tikrinti domeną"
+  },
+  "scanLinkComplete": {
+    "message": "Tikrinti visą nuorodą"
+  },
+  "scanChooseService": {
+    "message": "Pasirinkite analizės paslaugą."
+  },
+  "scanDomainHit": {
+    "message": "„URLhaus“ nurodo šio domeno grėsmę."
+  },
+  "scanDomainNoHit": {
+    "message": "„URLhaus“ nerado šio domeno įrašų."
+  },
+  "providerConsentNotice": {
+    "message": "Laiškų analizei reikia sutikimo. Ryšio patikra siunčia API raktą ir iš anksto nustatytus bandomuosius duomenis."
+  },
+  "analysisErrorNoDetail": {
+    "message": "Konkreti nesėkmės priežastis neužfiksuota."
+  },
+  "analysisErrorFetchUnknown": {
+    "message": "Užklausa nepavyko prieš įrašant tinkamą atsakymą."
+  },
+  "analysisErrorProvider": {
+    "message": "Teikėjas pranešė apie serverio klaidą. Bandykite vėliau."
+  },
+  "analysisErrorHttp": {
+    "message": "Teikėjas atmetė užklausą."
+  },
+  "analysisErrorInvalidResponse": {
+    "message": "Atsakyme nebuvo numatyto rezultato. Jei klaida pasikartoja, atverkite API diagnostikos ataskaitą."
+  },
+  "analysisErrorResourceMismatch": {
+    "message": "„Thundy“ negalėjo susieti rezultato su pasirinktu elementu. Iš naujo atverkite laišką ir pasirinkite reikiamą nuorodą ar priedą."
+  },
+  "scanBlockedConsent": {
+    "message": "Išorinės patikros laukia jūsų sutikimo."
+  },
+  "scanBlockedManual": {
+    "message": "Automatinės išorinės patikros išjungtos."
+  },
+  "scanBlockedSender": {
+    "message": "Siuntėjas nepatvirtintas automatinėms išorinėms patikroms."
+  },
+  "scanBlockedUnknown": {
+    "message": "Patikra nepradėta dėl nežinomos priežasties. Pasirinkite Tikrinti dabar ir peržiūrėkite reikalavimus."
+  },
+  "scanManualHelp": {
+    "message": "Įjungtas režimas Tik rankiniu būdu. Norėdami patikrinti laišką vieną kartą, pasirinkite Tikrinti dabar."
+  },
+  "scanSenderHelp": {
+    "message": "Vienkartinei patikrai pasirinkite Tikrinti dabar. Būsimoms automatinėms patikroms pridėkite adresą prie siuntėjų taisyklių ir įrašykite."
+  },
+  "scanOpenSenders": {
+    "message": "Atverti siuntėjų taisykles"
+  },
+  "scanLinkReportsDisabled": {
+    "message": "Automatinis laukiančių nuorodų ataskaitų gavimas išjungtas. Pasirinkite Tikrinti dabar arba įjunkite gavimą apsaugos nuostatose ir įrašykite."
+  },
+  "scanNoAttachment": {
+    "message": "Nėra tinkamo priedo paieškai pagal maišą."
+  },
+  "scanNoLink": {
+    "message": "Laiške nėra nuorodos, kurią būtų galima taip patikrinti."
+  },
+  "scanNoPublicIp": {
+    "message": "Laiške nėra viešo IP adreso reputacijai patikrinti."
+  },
+  "scanProviderDisabled": {
+    "message": "Paslauga išjungta. Įjunkite ją paslaugos nuostatose, įrašykite ir pakartokite patikrą."
+  },
+  "scanInvalidKey": {
+    "message": "Teikėjas atmetė API raktą. Patikrinkite raktą ir jo teises, įrašykite ir patikrinkite ryšį."
+  },
+  "scanContextUnavailable": {
+    "message": "„Thundy“ negalėjo įkelti patikros duomenų. Iš naujo atverkite laišką „Thunderbird“ ir pakartokite patikrą."
+  },
+  "scanRuntimeUnavailable": {
+    "message": "Papildinys neatsakė. Iš naujo atverkite laišką. Jei klaida pasikartoja, paleiskite „Thunderbird“ iš naujo."
+  },
+  "scanSettingsUnavailable": {
+    "message": "„Thundy“ negalėjo atverti nuostatų. „Thunderbird“ atverkite Papildiniai ir temos, tada „Thundy AV“ nuostatas."
+  },
+  "scanFailure_message_read": {
+    "message": "„Thundy“ negalėjo perskaityti laiško. Iš naujo jį atverkite. Jei laiškas serveryje, palaukite, kol jis bus įkeltas."
+  },
+  "scanFailure_storage": {
+    "message": "„Thundy“ negalėjo pasiekti vietinės saugyklos. Paleiskite „Thunderbird“ iš naujo ir pakartokite patikrą. Klaidos atveju patikrinkite, ar yra vietos diske."
+  },
+  "scanNoResult": {
+    "message": "Trūksta išsaugotos ataskaitos nuorodos. Pasirinkite nuorodą ar priedą ir, jei reikia, pradėkite atskirą patikrą."
+  },
+  "scanLinkReviewBusy": {
+    "message": "Atidaryta per daug nuorodų patikrų. Prieš vėl pasirinkdami Tikrinti visą nuorodą palaukite."
+  },
+  "linkReviewReturn": {
+    "message": "Grįžti į laišką"
+  },
+  "linkReviewCheckExisting": {
+    "message": "Patikrinti esamus rezultatus"
+  },
+  "linkReviewDuplicateWarning": {
+    "message": "Teikėjas galėjo priimti ankstesnę užklausą. Pakartotinai išsiuntus užklausą gali būti sukurta dar viena patikra."
+  },
+  "linkReviewUnassigned": {
+    "message": "Teikėjas priėmė užklausą, tačiau „Thundy“ nepavyko susieti ataskaitos su šia nuoroda."
+  },
+  "scanTransferInterrupted": {
+    "message": "„Thundy“ negavo siuntimo patvirtinimo. Prieš iš naujo siųsdami nuorodą ar priedą patikrinkite esamus rezultatus."
   }
 }

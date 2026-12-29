@@ -83,6 +83,27 @@ test('cancel during save validation and page disposal prevent late downloads; pi
  }
 });
 
+test('a new preview waits for the invalidated save to finish before enabling download', async () => {
+ const f=fixture();try {
+  f.get('Preview').click();await tick();
+  let finishSave;
+  f.setRead(()=>new Promise(resolve=>finishSave=resolve));
+  f.get('Save').click();
+  f.emit({action:'analysisStatusChanged',messageId:7});
+  f.setRead(async()=>fresh());
+  f.get('Preview').click();await tick();
+  const expected=f.get('Content').textContent;
+  assert.ok(expected);
+  assert.equal(f.get('Save').disabled,true);
+  finishSave(fresh());await tick();
+  assert.equal(f.get('Save').disabled,false);
+  assert.equal(f.downloads.length,0);
+  f.get('Save').click();await tick();
+  assert.equal(f.downloads.length,1);
+  assert.equal(await f.urls[0].text(),expected);
+ } finally { f.close(); }
+});
+
 test('source export projects error codes, sanitized error details, retryAfter and backoff diagnostics', () => {
     const f = fixture();
     try {

@@ -458,7 +458,7 @@ function evaluateAttachmentFindings(findings, score, reasons, archivedReasons = 
  */
 function evaluateLinkFindings(findings, score, reasons) {
     if (!Array.isArray(findings)) return score;
-    for (const finding of findings.slice(0, 20)) {
+    for (const finding of findings.slice(0, 100)) {
         if (!finding || typeof finding !== 'object') continue;
         const rawUrl = typeof finding.url === 'string' && finding.url.trim() ? finding.url.trim() : '?';
         const displayUrl = typeof sanitizeUrlForLog === 'function' ? sanitizeUrlForLog(rawUrl).slice(0, 200) : rawUrl.slice(0, 200);
@@ -468,7 +468,8 @@ function evaluateLinkFindings(findings, score, reasons) {
             addReason(reasons, "reasonMaliciousLinkVerdict", "Link \"$1\" wurde von $2 als bösartig eingestuft.", [displayUrl, provider]);
         } else if (finding.verdict === 'suspicious') {
             score += 35;
-            addReason(reasons, "reasonSuspiciousLinkVerdict", "Link \"$1\" wurde von $2 als verdächtig eingestuft.", [displayUrl, provider]);
+            if (finding.isolated) addReason(reasons, "reasonIsolatedLink", "Thundy bewertet den Link \"$1\" wegen eines Einzeltreffers bei $2 als verdächtig.", [displayUrl, provider]);
+            else addReason(reasons, "reasonSuspiciousLinkVerdict", "Link \"$1\" wurde von $2 als verdächtig eingestuft.", [displayUrl, provider]);
         }
         if (finding.source==='archive' && ['malicious','suspicious'].includes(finding.verdict)) {
             reasons[reasons.length-1]=uiText('checkOrigin_stored','Gespeicherter Befund')+' · '+reasons.at(-1);

@@ -6,7 +6,7 @@ const { JSDOM } = require('jsdom');
 const runtime = fs.readFileSync('runtime.js', 'utf8');
 const gateway = fs.readFileSync('api_gateway.js', 'utf8');
 function setup(settings = {}, trackSources = false) {
-    const requests = [], injections = [], listeners = [], settingsListeners = [];
+    const requests = [], injections = [], listeners = [], settingsListeners = [], tabRemovedListeners = [];
     const config = { externalAnalysisConsent: false, privacyTier: 'strict', ...settings };
     const message = { id: 7, headerMessageId: 'mail-7', author: 'Alice <alice@example.com>', subject: 'Hello' };
     const full = { headers: {}, parts: [{ contentType: 'text/plain', body: 'Visit https://example.com/' }] };
@@ -20,13 +20,14 @@ function setup(settings = {}, trackSources = false) {
             messages: { get: async () => message, getFull: async () => full, listAttachments: async () => [{ name: 'file.html', contentType: 'text/html', partName: '1', size: 4 }], getAttachmentFile: async () => new File(['test'], 'file.html') },
             messageDisplay: { getDisplayedMessages: async () => ({ messages: [message] }), onMessagesDisplayed: { addListener() {} } },
             windows: { openDefaultBrowser: async () => {} },
+            tabs: {onRemoved:{addListener: listener => tabRemovedListeners.push(listener)}},
             scripting: { executeScript: async script => { injections.push(script); } }, menus: { create() {}, onClicked: { addListener() {} } }, notifications: { create() {} }
         },
         fetch: async (url, options) => { requests.push({ url, options }); return { status: 200, ok: true, json: async () => ({ verdict: 'no specific threat', query_status: 'no_results', data: { attributes: { last_analysis_stats: { malicious: 0 } } } }) }; },
         openDB: async () => ({}), getFromStore: async () => null, updateStore: async () => {},
     });
     vm.runInContext(fs.readFileSync('i18n.js', 'utf8') + '\n' + runtime + '\n' + gateway + '\n' + fs.readFileSync('risk.js', 'utf8') + '\n' + fs.readFileSync('sanitize.js', 'utf8') + '\n' + [...(trackSources ? ['provider_results.js','analysis_status.js'] : ['provider_results.js']), 'scan_policy.js', 'providers.js', 'message_ui.js', 'vendor/tldts.js', 'link_audit.js', 'background.js'].map(file => fs.readFileSync(file, 'utf8')).join('\n') + '\n globalThis.configure = async () => { await loadSettings(); }; globalThis.forceTier = value => { privacyTier = value; };', context);
-    return { context, config, requests, injections, listeners, settingsListeners, message, full };
+    return { context, config, requests, injections, listeners, settingsListeners, tabRemovedListeners, message, full };
 }
 
 test('opening an unauthorized sender never sends data across all privacy tiers', async () => {
@@ -794,11 +795,26 @@ test('disabled external analysis exposes local-only status and stored findings w
  const c=await s.context.getMessageAnalysisContext(s.message);const snapshot=await c.snapshot();assert.equal(s.requests.length,0);assert.equal(snapshot.rows.length,0);assert.equal(snapshot.sourceHistory.rows[0].source,'stored');assert.equal(snapshot.sourceHistory.rows[0].verdict,'malicious');assert.equal(snapshot.availability.hybridanalysis,'unconfigured');
 });
 
+test('inline downloads follow the current attachment inventory beyond the analysis limit', async () => {
+ const s = setup({},true);
+ await s.context.configure();
+ const attachments = Array.from({length:105},(_,index)=>({partName:`1.${index + 2}`,name:'same.txt'}));
+ const context = await s.context.getMessageAnalysisContext(s.message,1,{attachments});
+ const initial = await context.snapshot();
+ assert.equal(Object.keys(initial.inlineAttachmentLabels).length,105);
+ assert.equal(initial.inlineAttachmentLabels['attachment:1.106'],'same.txt');
+ assert.equal(initial.resourceLabels['attachment:1.106'],undefined);
+ const refreshed = await s.context.getMessageAnalysisContext(s.message,1,{attachments:[]});
+ assert.equal(refreshed,context);
+ assert.deepEqual(Object.keys((await refreshed.snapshot()).inlineAttachmentLabels),[]);
+});
+
 test('inline provider IDs follow stored credentials and update an already bound message', async () => {
  const s = setup({
   apikey:'synthetic-hybrid', urlhausApikey:'  ', urlscanApikey:'synthetic-urlscan',
   ipReputationProvider:'virustotal', ipReputationApiKey:'synthetic-ip',
-  disabledProviders:['hybridanalysis','virustotal']
+  disabledProviders:['hybridanalysis','virustotal'],
+  providerConnectionTests:{urlscan:{status:'valid', observedAt:123, httpStatus:200}}
  }, true);
  vm.runInContext(fs.readFileSync('provider_registry.js','utf8'),s.context);
  await s.context.configure();
@@ -825,6 +841,12 @@ test('inline provider IDs follow stored credentials and update an already bound 
  };
  let snapshot = await context.snapshot();
  assert.deepEqual(Array.from(snapshot.inlineProviderIds),['urlscan','virustotal']);
+ assert.equal(snapshot.providerAccess.urlscan.testStatus,null);
+ assert.equal(snapshot.providerAccess.urlscan.testedAt,null);
+ s.config.providerConnectionTests.urlscan.authenticatedRead=true;
+ const verified = await context.snapshot();
+ assert.equal(verified.providerAccess.urlscan.testStatus,'valid');
+ assert.equal(verified.providerAccess.urlscan.testedAt,123);
  assert.equal(snapshot.inlineReasons.hiddenVerdict,'malicious');
  assert.doesNotMatch(snapshot.inlineReasons.reasons.join(' '),/Hybrid Analysis/);
  assert.match(snapshot.local.reasons.join(' '),/Hybrid Analysis/);
@@ -1836,4 +1858,242 @@ test('a delayed OS acknowledgement leaves PENDING, prevents replay and resolves 
  assert.equal(s.config.linkAuditLog[0].openAttempts,1);
  assert.equal(s.config.linkAuditLog[0].approvalDecision,'granted');
  assert.equal(s.config.linkAuditLog[0].policyRevision,4);
+});
+
+test('single-link operations bind requests to the selected link, message and review tab', async () => {
+    const s = setup({externalAnalysisConsent:true, privacyTier:'max', scanMode:'manual',
+        urlhausApikey:'uh', urlscanApikey:'us'}, true);
+    await s.context.configure();
+    const records = sourceRecords(s);
+    const first = 'https://one.invalid/first?secret=first';
+    const second = 'https://two.invalid/second?secret=second';
+    s.full.parts[0].body = first+' '+second;
+    const send = providerTransferRPC(s);
+    let active = 1, reviewId, reviewTabs = 0, closedTab, failure;
+    s.context.browser.tabs.query = async () => [{id:active}];
+    s.context.browser.tabs.create = async ({url}) => {
+        reviewTabs++;
+        reviewId = url.split('#')[1];
+        active = 2;
+        return {id:2};
+    };
+    s.context.browser.tabs.update = async (id, properties) => {
+        if (properties.active) active = id;
+    };
+    s.context.browser.tabs.remove = async id => {
+        closedTab = id;
+        s.tabRemovedListeners.forEach(listener => listener(id));
+    };
+    s.context.fetch = async (url,options) => {
+        s.requests.push({url,options});
+        if (failure === 'network') throw new TypeError('Synthetic disconnect');
+        if (failure === 'rejected') return new Response(JSON.stringify({message:'Invalid key'}), {status:401});
+        const data = url.includes('/v1/host/') ? {query_status:'no_results'} : {uuid:'synthetic-urlscan-job'};
+        return new Response(JSON.stringify(data), {status:200});
+    };
+    const displayed = {id:'test',tab:{id:1}};
+    const reviewPage = {id:'test',url:'link_review.html',tab:{id:2},documentId:'review-document'};
+    const snapshot = await send({action:'getMessageAnalysis',messageId:7},displayed);
+    const labels = snapshot.linkInventoryLabels;
+    const ref = host => Object.keys(labels).find(key=>labels[key].includes(host));
+    assert.deepEqual(Object.values(labels), ['https://one.invalid/first','https://two.invalid/second']);
+    assert.equal(snapshot.resourceLabels['attachment:1'],'file.html (1)');
+    const link = resourceRef => ({resourceRef,messageId:7,contextToken:snapshot.contextToken});
+
+    const domain = await send({action:'checkLinkDomain',...link(ref('one.invalid'))},displayed);
+    assert.equal(domain.verdict,'none');
+    assert.equal(s.requests[0].options.body,'host=one.invalid');
+    assert.equal((await send({action:'checkLinkDomain',...link('link:999999')},displayed)).code,'MESSAGE_CONTEXT_CHANGED');
+
+    assert.equal((await send({action:'openLinkReview',...link(ref('two.invalid'))},displayed)).success,true);
+    assert.equal(reviewTabs,1);
+    assert.equal((await send({action:'linkReviewOptions',reviewId},{...reviewPage,tab:{id:3}})).code,'MESSAGE_CONTEXT_CHANGED');
+    const prep = () => send({action:'prepareProviderTransfer',provider:'urlscan',reviewId},reviewPage);
+    const submit = id => send({action:'submitProviderTransfer',id},reviewPage);
+    const cancel = await prep();
+    assert.equal(cancel.target,second);
+    await send({action:'cancelProviderTransfer',id:cancel.id},reviewPage);
+    assert.equal((await submit(cancel.id)).code,'TRANSFER_APPROVAL_REQUIRED');
+
+    const revoked = await prep();
+    s.context.browser.permissions.contains=async()=>false;
+    assert.equal((await submit(revoked.id)).code,'HOST_PERMISSION_MISSING');
+    s.context.browser.permissions.contains=async()=>true;
+    const changed = await prep();
+    s.context.browser.messageDisplay.getDisplayedMessages=async()=>({messages:[{...s.message,id:8}]});
+    assert.equal((await submit(changed.id)).code,'MESSAGE_CONTEXT_CHANGED');
+    s.context.browser.messageDisplay.getDisplayedMessages=async()=>({messages:[s.message]});
+    assert.equal(s.requests.length,1);
+
+    failure = 'rejected';
+    const denied = await submit((await prep()).id);
+    assert.equal(denied.code,'invalid_key');
+    assert.equal((await prep()).possibleDuplicate,undefined);
+
+    failure = 'network';
+    const interrupted = await submit((await prep()).id);
+    assert.equal(interrupted.submission.state,'unconfirmed');
+    assert.equal((await prep()).code,'LINK_SUBMISSION_CHECK_REQUIRED');
+    const interruptedReviewId = reviewId;
+    assert.equal((await send({action:'returnFromLinkReview',reviewId},reviewPage)).success,true);
+    assert.equal((await send({action:'openLinkReview',...link(ref('two.invalid'))},displayed)).success,true);
+    assert.notEqual(reviewId,interruptedReviewId);
+    const reopened = await send({action:'linkReviewOptions',reviewId},reviewPage);
+    assert.equal(reopened.submission.state,'unconfirmed');
+    assert.equal(reopened.submission.checked,false);
+    assert.equal((await prep()).code,'LINK_SUBMISSION_CHECK_REQUIRED');
+    const recheck = () => send({action:'recheckLinkSubmission',reviewId},reviewPage);
+    assert.equal((await recheck()).submission.checked,true);
+    assert.equal(s.requests.length,3,'rechecking existing results must not transmit');
+    const retry = await prep();
+    assert.equal(retry.possibleDuplicate,true);
+
+    failure = null;
+    const attempts = await Promise.all([submit(retry.id),submit(retry.id)]);
+    assert.equal(attempts.filter(result=>result.status==='success').length,1,JSON.stringify(attempts));
+    assert.equal(s.requests.length,4);
+    assert.deepEqual(JSON.parse(s.requests[3].options.body), {url:second,visibility:'unlisted'});
+    assert.equal(records.get(s.message.headerMessageId).links.find(link=>link.url===second).urlscan.uuid,'synthetic-urlscan-job');
+    assert.equal((await recheck()).submission.state,'accepted');
+    assert.equal((await prep()).code,'LINK_SUBMISSION_CHECK_REQUIRED');
+    assert.equal((await send({action:'returnFromLinkReview',reviewId},reviewPage)).success,true);
+    assert.equal(active,1);
+    assert.equal(closedTab,2);
+
+    assert.equal((await send({action:'openLinkReview',...link(ref('one.invalid'))},displayed)).success,true);
+    failure = 'network';
+    assert.equal((await submit((await prep()).id)).submission.state,'unconfirmed');
+    assert.equal((await recheck()).submission.checked,true);
+    const lateRetry = await prep();
+    await s.context.persistUrlscanLinkResult(s.message,first,{status:'SUBMITTED',uuid:'recovered-job'},true);
+    const recovered = await submit(lateRetry.id);
+    assert.equal(recovered.submission?.state,'accepted',JSON.stringify(recovered));
+    assert.equal(s.requests.length,5,'an assigned late result prevents the second POST');
+});
+
+async function openLinkReviewFixture(initial = null) {
+    const state = setup({externalAnalysisConsent:true, privacyTier:'max', scanMode:'manual',
+        apikey:'fixture-hybrid-key', urlscanApikey:'fixture-urlscan-key'}, true);
+    await state.context.configure();
+    const records = sourceRecords(state, initial);
+    const send = providerTransferRPC(state);
+    const target = 'https://example.com/';
+    let active = 1, reviewId;
+    state.context.browser.tabs.query = async () => [{id:active}];
+    state.context.browser.tabs.create = async ({url}) => {
+        reviewId = url.split('#')[1];
+        active = 2;
+        return {id:2};
+    };
+    const message = {id:'test',tab:{id:1}};
+    const page = {id:'test',url:'link_review.html',tab:{id:2},documentId:'review-document'};
+    const snapshot = await send({action:'getMessageAnalysis',messageId:state.message.id},message);
+    const resourceRef = Object.keys({...snapshot.resourceLabels,...snapshot.linkInventoryLabels})
+        .find(ref => ref.startsWith('link:'));
+    const opened = await send({action:'openLinkReview',messageId:state.message.id,resourceRef,contextToken:snapshot.contextToken},message);
+    assert.equal(opened.success,true,JSON.stringify(opened));
+    return {
+        ...state,target,
+        record:() => records.get(state.message.headerMessageId),
+        status:() => send({action:'linkReviewOptions',reviewId},page),
+        check:() => send({action:'recheckLinkSubmission',reviewId},page),
+        prepare:(provider='urlscan') => send({action:'prepareProviderTransfer',provider,reviewId},page),
+        submit:id => send({action:'submitProviderTransfer',id},page),
+        cancel:id => send({action:'cancelProviderTransfer',id},page),
+    };
+}
+
+test('a process exit during a link POST retains the duplicate warning before another authorization', async () => {
+    const first = await openLinkReviewFixture({messageHeader:'mail-7',
+        links:[{url:'https://example.com/',urlscan:{uuid:'existing-receipt'}}]});
+    let markStarted, reply;
+    const started = new Promise(resolve => { markStarted = resolve; });
+    first.context.fetch = async (url, options) => {
+        first.requests.push({url,options});
+        markStarted();
+        return new Promise(resolve => { reply = resolve; });
+    };
+    const opening = first.submit((await first.prepare()).id);
+    await Promise.race([started, opening.then(result => assert.fail(JSON.stringify(result)))]);
+    try {
+        const held = first.record().pendingLinkReviewTransfers;
+        assert.equal(Object.keys(held).length,1,'local marker has committed before POST');
+        assert.ok(Number.isFinite(first.record().updatedAt),'the marker survives normal cache pruning');
+        assert.match(Object.keys(held)[0],/^[a-f0-9]{64}$/);
+        assert.doesNotMatch(JSON.stringify(held),/https:|fixture-urlscan-key/);
+        assert.equal((await first.status()).submission.state,'sending');
+        const restarted = await openLinkReviewFixture(structuredClone(first.record()));
+        assert.equal((await restarted.status()).submission.state,'unconfirmed');
+        assert.equal((await restarted.prepare()).code,'LINK_SUBMISSION_CHECK_REQUIRED');
+        const rechecked = await restarted.check();
+        assert.equal(rechecked.submission.state,'unconfirmed','the existing receipt is from a previous scope');
+        assert.equal(rechecked.submission.checked,true);
+        assert.equal(restarted.requests.length,0);
+        assert.equal((await restarted.prepare('hybridanalysis')).code,'LINK_SUBMISSION_CHECK_REQUIRED');
+        const retry = await restarted.prepare();
+        assert.equal(retry.possibleDuplicate,true);
+        await restarted.cancel(retry.id);
+        assert.equal(restarted.requests.length,0);
+        restarted.context.fetch = async (url,options) => {
+            restarted.requests.push({url,options});
+            return new Response('{}',{status:401});
+        };
+        assert.equal((await restarted.submit((await restarted.prepare()).id)).submission.state,'unconfirmed');
+        assert.deepEqual(structuredClone(restarted.record().pendingLinkReviewTransfers),structuredClone(held));
+        restarted.context.fetch = async (url,options) => {
+            restarted.requests.push({url,options});
+            return new Response(JSON.stringify({uuid:'confirmed-after-restart'}),{status:200});
+        };
+        assert.equal((await restarted.submit((await restarted.prepare()).id)).status,'success');
+        assert.equal(restarted.record().pendingLinkReviewTransfers,undefined);
+        assert.equal((await restarted.status()).submission.state,'accepted');
+        assert.equal(restarted.requests.length,2);
+    } finally {
+        reply(new Response(JSON.stringify({uuid:'first-context-receipt'}),{status:200}));
+        await opening;
+    }
+});
+
+test('a provider receipt remains unassigned if the link record becomes ambiguous after dispatch', async () => {
+    for (const provider of ['urlscan','hybridanalysis']) {
+        const fixture = await openLinkReviewFixture();
+        fixture.context.fetch = async (url,options) => {
+            fixture.requests.push({url,options});
+            fixture.record().links.push({url:fixture.target,state:'UNKNOWN'});
+            const receipt = provider === 'urlscan' ? {uuid:'unassigned-result'} : {id:'unassigned-result'};
+            return new Response(JSON.stringify(receipt),{status:200});
+        };
+        const sent = await fixture.submit((await fixture.prepare(provider)).id);
+        assert.equal(sent.status,'error',provider);
+        assert.equal(sent.uploadSent,true,provider);
+        assert.equal(sent.submission?.state,'unassigned',provider);
+        assert.ok(fixture.record().links.every(link=>!link.urlscan?.uuid && !link.hybrid_quick_scan_id));
+        const restarted = await openLinkReviewFixture(structuredClone(fixture.record()));
+        assert.equal((await restarted.status()).submission.state,'unassigned');
+        assert.equal((await restarted.check()).submission.state,'unassigned');
+        assert.equal((await restarted.prepare(provider)).code,'LINK_SUBMISSION_CHECK_REQUIRED');
+        assert.equal(restarted.requests.length,0);
+    }
+});
+
+test('revoking link analysis while committing the attempt prevents the POST', async () => {
+    const fixture = await openLinkReviewFixture();
+    const originalUpdate = fixture.context.updateStore;
+    let revoked = false;
+    fixture.context.updateStore = async (...args) => {
+        const saved = await originalUpdate(...args);
+        if (!revoked && fixture.record()?.pendingLinkReviewTransfers) {
+            revoked = true;
+            fixture.config.externalAnalysisConsent = false;
+            for (const listener of fixture.settingsListeners) {
+                listener({externalAnalysisConsent:{oldValue:true,newValue:false}},'local');
+            }
+        }
+        return saved;
+    };
+    const outcome = await fixture.submit((await fixture.prepare()).id);
+    assert.equal(outcome.code,'EXTERNAL_ANALYSIS_DISABLED');
+    assert.equal(revoked,true);
+    assert.equal(fixture.requests.length,0);
+    assert.equal(fixture.record().pendingLinkReviewTransfers,undefined);
 });

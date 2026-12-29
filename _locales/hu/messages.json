@@ -1,4 +1,57 @@
 {
+  "autoUrlTitle": {
+    "message": "Hivatkozások automatikus küldése"
+  },
+  "autoUrlHelp": {
+    "message": "Engedélyezem a teljes címek küldését kézi és automatikus ellenőrzéskor a legmagasabb szinten. A szolgáltatások megnyithatják és menthetik őket. A szűrő átengedhet személyes adatokat."
+  },
+  "linkSensitive": {
+    "message": "Érzékeny hivatkozás · jóváhagyás szükséges"
+  },
+  "linkOriginal": {
+    "message": "Szolgáltatói értékelés"
+  },
+  "linkChecked": {
+    "message": "ellenőrzött hivatkozás"
+  },
+  "linkIsolated": {
+    "message": "Egy találat a tiszta eredmény ellenére"
+  },
+  "linkUnconfirmed": {
+    "message": "Nem megerősített küldés"
+  },
+  "linkSkipped": {
+    "message": "Nincs ellenőrizve"
+  },
+  "reasonIsolatedLink": {
+    "message": "A Thundy gyanúsnak tartja a(z) $URL$ címet a(z) $PROVIDER$ egyetlen találata miatt.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "provider": {
+        "content": "$2"
+      }
+    }
+  },
+  "hybridAbuseReported": {
+    "message": "A Hybrid Analysis visszaélési bejelentés miatt elutasítja az újbóli beküldést."
+  },
+  "journalPartial": {
+    "message": "Előzetes értékelés · Hiányzó eredmények"
+  },
+  "journalPaused": {
+    "message": "Az archívum megtelt. A mentés szünetel. Az elemzés folytatódik."
+  },
+  "journalGap": {
+    "message": "Az előzmények hiányosak vagy nem érhetők el"
+  },
+  "journalLimit": {
+    "message": "Archívum méretkorlátja"
+  },
+  "journalDelete": {
+    "message": "Ellenőrzés törlése"
+  },
   "authNoTrustedResult": { "message": "Nincs megbízható forrásból származó eredmény" },
   "linkAuditUnlimitedEntries": { "message": "Korlátlan bejegyzésszám" },
   "linkAuditUnlimitedDays": { "message": "Korlátlan megőrzési idő" },
@@ -19,7 +72,7 @@
   "linkAuditLimit": { "message": "Bejegyzések maximális száma" },
   "linkAuditDays": { "message": "Megőrzés napokban" },
   "protectionManagedColors": { "message": "A szervezet állítja be a kockázati szintek színeit." },
-  "linkOpenedAutomatically": { "message": "Automatikusan megnyitva" },
+  "linkOpenedAutomatically": { "message": "Megnyitás automatikusan kérve" },
   "providerSwitchHelp": {
     "message": "Kapcsolja be vagy ki a szolgáltatásokat egyénileg, majd mentse a beállításokat. A szolgáltatás szüneteltetésekor a mentett kulcsok és eredmények megmaradnak."
   },
@@ -813,16 +866,16 @@
     "message": "Privát szinten:"
   },
   "ui_145": {
-    "message": "Szigorú (például: csak hashek és tartományok, nem feltöltött)"
+    "message": "Szigorú — kivonatok, tartománynevek és nyilvános IP-címek"
   },
   "ui_146": {
-    "message": "kiegyensúlyozott (felvétel ismeretlen fájlokat, nincs teljes URLs)"
+    "message": "Kiegyensúlyozott — az egyenként jóváhagyott mellékleteket is engedélyezi"
   },
   "ui_147": {
-    "message": "maximális elemzés (felvétel ismeretlen fájlokat és teljes URLs)"
+    "message": "Maximális — az egyenként jóváhagyott teljes hivatkozásokat is engedélyezi"
   },
   "ui_148": {
-    "message": "Az elemző szolgáltatóknak küldött adatokat korlátozza. csak akkor alkalmazható, ha külső elemzés van aktiválva."
+    "message": "A szint bekapcsolt külső elemzés esetén minden szolgáltatóra érvényes. Minden teljes hivatkozás és melléklet elküldéséhez külön jóváhagyás szükséges."
   },
   "ui_149": {
     "message": "IP hírnevét (ellenőrizze a címzett címeket):"
@@ -867,7 +920,7 @@
     "message": "A várakozó hivatkozásjelentések automatikus lekérése"
   },
   "ui_163": {
-    "message": "A link-ellenőrzések hozzájárulást, a szkennelési jogosultságot és a megfelelő adatvédelmi szintre törekszenek."
+    "message": "Frissíti a meglévő hivatkozásjelentéseket, ha az ellenőrzési mód, a jogosultságok és az adatvédelmi szint ezt engedi."
   },
   "ui_164": {
     "message": "Tekintse meg a linkeket, mielőtt kinyitja őket"
@@ -2389,7 +2442,7 @@
     "message": "Megpróbáld újra, próbáld újra"
   },
   "scanState_blocked": {
-    "message": "Nincs külső ellenőrizés indult; lásd az alább felsorolt követelményeket"
+    "message": "A külső ellenőrzés nem indult el"
   },
   "analysisReason_manual": {
     "message": "Manuális mód"
@@ -3220,7 +3273,7 @@
     "message": "A társulás védekezés"
   },
   "attachmentProtectionScope": {
-    "message": "Ez a szabályt akkor kell alkalmazni, ha a Thundy. A Thunderbird saját csatornázási megrendelései továbbra is rendelkezésre állnak."
+    "message": "A mellékletvédelem a Thundy megnyitási és mentési műveleteire vonatkozik."
   },
   "attachmentPolicyMode": {
     "message": "Ha a küszöb elérte a"
@@ -3590,5 +3643,170 @@
   },
   "detectionCategory_scam": {
     "message": "Csalás"
+  },
+  "settingsAdministration": {
+    "message": "Adminisztráció"
+  },
+  "settingsAdvancedLinks": {
+    "message": "Speciális hivatkozásvédelem"
+  },
+  "settingsAdvancedAttachments": {
+    "message": "Speciális mellékletvédelem"
+  },
+  "settingsSaveProtection": {
+    "message": "Védelmi beállítások mentése"
+  },
+  "scanNeedConsent": {
+    "message": "Engedélyezze és mentse a külső ellenőrzéshez adott hozzájárulást az Adatvédelem részen. Térjen vissza az üzenethez, és ismételje meg az ellenőrzést."
+  },
+  "scanNeedHostPermission": {
+    "message": "A Thunderbird nem adott hozzáférést a Thundynak ehhez a szolgáltatáshoz. Adjon hozzáférést a szolgáltató beállításaiban, majd ismételje meg az ellenőrzést."
+  },
+  "scanNeedPrivacyTier": {
+    "message": "Az adatvédelmi szint tiltja a kérést. Ellenőrizze az adatvédelmi beállításokat."
+  },
+  "scanFullNeedsMaximum": {
+    "message": "A teljes hivatkozás elküldéséhez maximális szint és külön megerősítés szükséges."
+  },
+  "scanFileNeedsBalanced": {
+    "message": "Fájl elküldéséhez kiegyensúlyozott vagy maximális szint és külön megerősítés szükséges."
+  },
+  "scanNeedKey": {
+    "message": "Adja meg és mentse az API-kulcsot a szolgáltató beállításaiban, majd tesztelje a kapcsolatot."
+  },
+  "scanTransferExpired": {
+    "message": "Nyissa meg újra a hivatkozás ellenőrzését, és erősítse meg a küldést."
+  },
+  "scanGrantConsent": {
+    "message": "Hozzájárulás megadása"
+  },
+  "scanConfigureProvider": {
+    "message": "Szolgáltató beállítása"
+  },
+  "scanOpenPrivacy": {
+    "message": "Adatvédelmi beállítások megnyitása"
+  },
+  "scanOpenProtection": {
+    "message": "Védelmi beállítások megnyitása"
+  },
+  "scanSelectLink": {
+    "message": "Hivatkozás kiválasztása"
+  },
+  "scanSelectAttachment": {
+    "message": "Melléklet kiválasztása"
+  },
+  "scanSelectLinkHelp": {
+    "message": "A teljes URL elküldéséhez válassza a Teljes hivatkozás ellenőrzése műveletet a hivatkozás mellett, majd erősítse meg."
+  },
+  "scanLinkDomain": {
+    "message": "Tartománynév ellenőrzése"
+  },
+  "scanLinkComplete": {
+    "message": "Teljes hivatkozás ellenőrzése"
+  },
+  "scanChooseService": {
+    "message": "Válasszon elemzési szolgáltatót."
+  },
+  "scanDomainHit": {
+    "message": "Az URLhaus fenyegetést tart nyilván ehhez a tartománynévhez."
+  },
+  "scanDomainNoHit": {
+    "message": "Az URLhaus nem talált bejegyzést ehhez a tartománynévhez."
+  },
+  "providerConsentNotice": {
+    "message": "Az e-mailek elemzéséhez hozzájárulás szükséges. A kapcsolatteszt elküldi az API-kulcsot és az előre meghatározott tesztadatokat."
+  },
+  "analysisErrorNoDetail": {
+    "message": "A hiba pontos okát nem rögzítették."
+  },
+  "analysisErrorFetchUnknown": {
+    "message": "A kérés sikertelen volt, mielőtt használható választ lehetett volna rögzíteni."
+  },
+  "analysisErrorProvider": {
+    "message": "A szolgáltató kiszolgálóhibát jelzett. Próbálkozzon újra később."
+  },
+  "analysisErrorHttp": {
+    "message": "A szolgáltató elutasította a kérést."
+  },
+  "analysisErrorInvalidResponse": {
+    "message": "A válasz nem tartalmazta a várt eredményt. Ha a hiba megismétlődik, nyissa meg az API diagnosztikai jelentését."
+  },
+  "analysisErrorResourceMismatch": {
+    "message": "A Thundy nem tudta az eredményt a kiválasztott elemhez rendelni. Nyissa meg újra az üzenetet, és válassza ki az érintett hivatkozást vagy mellékletet."
+  },
+  "scanBlockedConsent": {
+    "message": "A külső ellenőrzések hozzájárulásra várnak."
+  },
+  "scanBlockedManual": {
+    "message": "Az automatikus külső ellenőrzések ki vannak kapcsolva."
+  },
+  "scanBlockedSender": {
+    "message": "A feladó nincs jóváhagyva automatikus külső ellenőrzésre."
+  },
+  "scanBlockedUnknown": {
+    "message": "Az ellenőrzés ismeretlen okból nem indult el. A feltételek áttekintéséhez válassza az Ellenőrzés most műveletet."
+  },
+  "scanManualHelp": {
+    "message": "A mód Csak kézi. Az üzenet egyszeri ellenőrzéséhez válassza az Ellenőrzés most műveletet."
+  },
+  "scanSenderHelp": {
+    "message": "Az egyszeri ellenőrzéshez válassza az Ellenőrzés most műveletet. A későbbi automatikus ellenőrzéshez adja hozzá a címet a feladói szabályokhoz, és mentse."
+  },
+  "scanOpenSenders": {
+    "message": "Feladói szabályok megnyitása"
+  },
+  "scanLinkReportsDisabled": {
+    "message": "A függő hivatkozásjelentések automatikus lekérése ki van kapcsolva. Válassza az Ellenőrzés most műveletet, vagy kapcsolja be a lekérést a Védelem részen, és mentse."
+  },
+  "scanNoAttachment": {
+    "message": "Nincs kivonat alapján ellenőrizhető melléklet."
+  },
+  "scanNoLink": {
+    "message": "Az üzenet nem tartalmaz ezzel a módszerrel feldolgozható hivatkozást."
+  },
+  "scanNoPublicIp": {
+    "message": "Az üzenetben nincs nyilvános IP-cím a hírnév ellenőrzéséhez."
+  },
+  "scanProviderDisabled": {
+    "message": "A szolgáltatás ki van kapcsolva. Engedélyezze a szolgáltató beállításaiban, mentse, majd ismételje meg az ellenőrzést."
+  },
+  "scanInvalidKey": {
+    "message": "A szolgáltató elutasította az API-kulcsot. Ellenőrizze a kulcsot és a jogosultságait, mentse, majd tesztelje a kapcsolatot."
+  },
+  "scanContextUnavailable": {
+    "message": "A Thundy nem tudta betölteni az ellenőrzési adatokat. Nyissa meg újra az üzenetet a Thunderbirdben, és ismételje meg az ellenőrzést."
+  },
+  "scanRuntimeUnavailable": {
+    "message": "A kiegészítő nem válaszolt. Nyissa meg újra az üzenetet. Ismétlődő hiba esetén indítsa újra a Thunderbirdöt."
+  },
+  "scanSettingsUnavailable": {
+    "message": "A Thundy nem tudta megnyitni a beállításokat. Nyissa meg a Kiegészítők és témák oldalt a Thunderbirdben, majd a Thundy AV beállításait."
+  },
+  "scanFailure_message_read": {
+    "message": "A Thundy nem tudta beolvasni az üzenetet. Nyissa meg újra. Ha a kiszolgálón van, várja meg, amíg betöltődik."
+  },
+  "scanFailure_storage": {
+    "message": "A Thundy nem fért hozzá a helyi tárolóhoz. Indítsa újra a Thunderbirdöt, és ismételje meg az ellenőrzést. Ismétlődő hibánál ellenőrizze a szabad lemezterületet."
+  },
+  "scanNoResult": {
+    "message": "Hiányzik a mentett jelentés hivatkozása. Válassza ki a hivatkozást vagy mellékletet, és szükség esetén indítson külön ellenőrzést."
+  },
+  "scanLinkReviewBusy": {
+    "message": "Túl sok hivatkozás-ellenőrzés van nyitva. Várjon, mielőtt ismét a Teljes hivatkozás ellenőrzése műveletet választja."
+  },
+  "linkReviewReturn": {
+    "message": "Vissza az üzenethez"
+  },
+  "linkReviewCheckExisting": {
+    "message": "Meglévő eredmények ellenőrzése"
+  },
+  "linkReviewDuplicateWarning": {
+    "message": "Lehet, hogy a szolgáltató már elfogadta az előző kérést. Az ismételt küldés újabb vizsgálatot indíthat."
+  },
+  "linkReviewUnassigned": {
+    "message": "A szolgáltató elfogadta a kérést, de a Thundy nem tudta a jelentést ehhez a hivatkozáshoz rendelni."
+  },
+  "scanTransferInterrupted": {
+    "message": "A Thundy nem kapott visszaigazolást a küldésről. Újraküldés előtt ellenőrizze a meglévő eredményeket."
   }
 }

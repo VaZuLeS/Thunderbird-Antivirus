@@ -698,3 +698,27 @@
 .api-key-input-row { flex-wrap: wrap; }
 .api-key-input-row input { flex: 1 1 12rem; max-width: 100%; }
 .test-key-btn { flex: 0 1 auto; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+
+.settings-heading h1 {
+  margin: 0 0 1rem;
+  font-size: 1.65rem;
+}
+
+#appearance > summary,
+#scanning details > summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+
+#appearance:not([open]) {
+  padding-block: 0.8rem;
+}
+
+#scanning details[open] > summary {
+  margin-block-end: 0.75rem;
+}
+
+#settings-content [tabindex="-1"]:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}

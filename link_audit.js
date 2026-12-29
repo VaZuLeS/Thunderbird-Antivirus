@@ -286,7 +286,7 @@ async function handleAuditedLinkCheck(request, sender) {
             }
             let progress = 0;
             Promise.resolve().then(()=>handleCheckLinkState(request,sender,resolve,{
-                waitForResults:wait,deadline:providerDeadline,signal:controller.signal,
+                waitForResults:wait,deadline:providerDeadline,signal:controller.signal,settingsHelp:true,
                 onProgress:wait ? result => {
                     if (!controller.signal.aborted && !session.terminal) session.progress = {
                         waiting:true, version:++progress, scans:result.scans, pending:result.pending
@@ -410,9 +410,10 @@ async function readLinkInteractionStatus(request,sender) {
     if (session.reviewRead || (request.revision !== undefined && session.reviewRevision === revision)) return response();
     session.reviewRead = true;
     try {
+        const deadline = Date.now() + LINK_AUDIT_WAIT;
         const next = await withinAuditDeadline(new Promise(resolve => {
-            Promise.resolve(handleCheckLinkState(request,sender,resolve,{waitForResults:false})).catch(()=>resolve(null));
-        }),Date.now() + LINK_AUDIT_WAIT,()=>null);
+            Promise.resolve(handleCheckLinkState(request,sender,resolve,{waitForResults:false,settingsHelp:true,deadline})).catch(()=>resolve(null));
+        }),deadline,()=>null);
         if (!usable() || (await getFirstDisplayedMessage(sender.tab.id))?.id !== session.messageId) return {success:false,contextChanged:true};
         if (!next?.scans || session.opening || revision !== linkReviewRevision(session)) return response();
         const {incidentEvidence,...result} = next;
@@ -430,7 +431,7 @@ async function readLinkInteractionStatus(request,sender) {
                 result.provider = adverse.provider === 'hybridanalysis' ? 'Hybrid Analysis' : 'urlscan.io';
             }
         }
-        const scanKey = value => JSON.stringify([value.status,value.check?.outcome,value.scans]);
+        const scanKey = value => JSON.stringify([value.status,value.check?.outcome,value.scans,value.settingsActions]);
         const sameEvidence = scanKey(previous) === scanKey(result);
         const sameConfiguration = session.reviewRevision?.split('.')[1] === revision.split('.')[1];
         if (sameEvidence && sameConfiguration) {

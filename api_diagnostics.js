@@ -6,8 +6,8 @@ const ThundyApiDiagnostics = (() => {
     let epoch=0, sequence=0, dropped=0, expiryTimer=null, referenceNamespace=null;
     const central=()=>typeof ThundySecurity!=='undefined';
     const providers=(typeof ThundyProviders!=='undefined'?Object.keys(ThundyProviders.registry):['hybridanalysis','urlscan','virustotal','urlhaus','abuseipdb']);
-    const fields=new Set(('id uuid sha256 sha1 md5 submission_id job_id submission_type state status verdict finished progress positives total percent threat_score threat_level multiscan_result whitelisted whitelist scanners scanners_v2 reports anti_virus_results assessment verdicts overall urlscan engines malicious maliciousTotal suspicious score error errors code message detail description retry_after visibility query_status data attributes stats last_analysis_stats abuseConfidenceScore isWhitelisted totalReports harmless undetected timeout type count quota limit remaining reset resource url file scan_type environment_id result api search results submitted').split(' '));
-    const enums=new Set([...('MALICIOUS MALICIOUS_VISUAL SUSPICIOUS CLEAN HARMLESS WHITELISTED NO-THREAT NO_THREAT UNKNOWN NO-CLASSIFICATION ERROR FAILED FAILURE SUCCESS COMPLETE COMPLETED FINISHED DONE IN_PROGRESS IN_QUEUE IN-PROGRESS IN-QUEUE PENDING RUNNING QUEUED SUBMITTED PUBLIC PRIVATE UNLISTED PAGE_URL FILE URL ALL INVALID_KEY INVALID_API_KEY UNAUTHORIZED FORBIDDEN NOT_FOUND RATE_LIMITED VALIDATIONERROR OK NO_RESULTS').split(' '),'NO SPECIFIC THREAT','NO THREAT']);
+    const fields=new Set(('id uuid sha256 sha1 md5 submission_id job_id submission_type state status verdict finished progress positives total percent threat_score threat_level multiscan_result whitelisted whitelist scanners scanners_v2 reports anti_virus_results assessment verdicts overall urlscan engines malicious maliciousTotal suspicious score error errors code message detail description retry_after visibility query_status data attributes stats last_analysis_stats abuseConfidenceScore isWhitelisted totalReports harmless undetected timeout type count quota limit remaining reset resource url file scan_type environment_id result api search results submitted crowdstrike_ml metadefender virustotal urlscan_io scam_adviser clean_dns bfore_ai criminal_ip vipre').split(' '));
+    const enums=new Set([...('MALICIOUS MALICIOUS_VISUAL SUSPICIOUS CLEAN HARMLESS WHITELISTED NO-THREAT NO_THREAT UNKNOWN NO-CLASSIFICATION NO-RESULT NO_RESULT ERROR FAILED FAILURE SUCCESS COMPLETE COMPLETED FINISHED DONE IN_PROGRESS IN_QUEUE IN-PROGRESS IN-QUEUE PENDING RUNNING QUEUED SUBMITTED PUBLIC PRIVATE UNLISTED PAGE_URL FILE URL ALL INVALID_KEY INVALID_API_KEY UNAUTHORIZED FORBIDDEN NOT_FOUND RATE_LIMITED VALIDATIONERROR OK NO_RESULTS').split(' '),'NO SPECIFIC THREAT','NO THREAT']);
     const reasons=['success','invalid_json','timeout_or_cancelled','network_error','policy_blocked','resource_mismatch','authentication','permission','rate_limited','not_found','gone','invalid_request','server_error','unknown'];
     const errorCodes=new Set(['HOST_PERMISSION_MISSING','EXTERNAL_ANALYSIS_DISABLED','PROVIDER_DISABLED','TIER_BLOCKS_REQUEST','RESOURCE_MISMATCH','SCAN_CANCELLED','ADMIN_LOCKED','KEY_TEST_INVALID','AbortError','SyntaxError','TypeError']);
     const code=error=>errorCodes.has(error?.code)?error.code:errorCodes.has(error?.name)?error.name:errorCodes.has(error?.message)?error.message:null;
@@ -30,6 +30,7 @@ const ThundyApiDiagnostics = (() => {
         if(typeof value==='string') {
             if(value.length>128)return '[redacted string]';
             if(refFields.has(key)) {
+                if(budget.hideIds)return '[redacted string]';
                 if(!/^[A-Za-z0-9_-]{1,128}$/.test(value))return '[redacted string]';
                 if(!referenceNamespace)referenceNamespace=central()?'b':'p'+Array.from(crypto.getRandomValues(new Uint8Array(6)),byte=>byte.toString(16).padStart(2,'0')).join('');
                 if(!references.has(value)){if(references.size>=1000)return '[reference limit]';references.set(value,'ref-'+referenceNamespace+'-'+(references.size+1));}
@@ -209,5 +210,9 @@ const ThundyApiDiagnostics = (() => {
         return {};
     }
     function report() {prune();const version=browser.runtime.getManifest?.().version;return {schemaVersion:2,kind:'thundy-api-debug',epoch,providers:Object.fromEntries(Object.entries(typeof ThundyProviders!=='undefined'?ThundyProviders.registry:{}).map(([id,value])=>[id,value.name])),runs:[...runs.values()].map(({owner,sourceRef,...run})=>JSON.parse(JSON.stringify(run))),...(typeof version==='string'&&/^[0-9.]{1,20}$/.test(version)?{extensionVersion:version}:{}),createdAt:Date.now(),entries:JSON.parse(JSON.stringify(entries)),pending:[...pending.entries()].map(([id,entry])=>({id,runId:entry.runId,request:entry.request,startedAt:entry.startedAt,completion:'unconfirmed'})),dropped,limits:{maxEntries:MAX_ENTRIES,maxBytes:MAX_BYTES,maxAgeMs:MAX_AGE,memoryOnly:true,rawBodiesIncluded:false,identifiersPseudonymized:true,transportStatusIsNotAnalysisVerdict:true,liveProviderVerification:false}};}
-    return {start,finish,project,classify,code,capture,report,reset,beginRun,event,endRun,progress,note};
+    // The per-message journal must never populate the opt-in debug reference map.
+    function journal(value) {
+        return project(value,0,'',{remaining:256,hideIds:true});
+    }
+    return {clean,journal,start,finish,project,classify,code,capture,report,reset,beginRun,event,endRun,progress,note};
 })();

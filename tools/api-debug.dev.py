@@ -20,7 +20,7 @@ def check(m, base, out, report, display, wait, open_page, native_click, native_j
     try:
         result=m.page('return window.wrappedJSObject.ProviderKeyTester.testKey("hybridanalysis","CANARY_DEBUG_KEY");')
         assert result['status']=='invalid_key',result
-        m.page('''const w=window.wrappedJSObject;w.__apiDebugProbe.bg.fetch=async()=>{w.__apiDebugProbe.calls++;return new w.__apiDebugProbe.bg.Response(JSON.stringify({status:'ok',uuid:'synthetic-debug-reference',message:'CANARY_PRIVATE_MESSAGE'}),{status:200,headers:{'content-type':'application/json'}});};''')
+        m.page('''const w=window.wrappedJSObject;w.__apiDebugProbe.bg.fetch=async()=>{w.__apiDebugProbe.calls++;return new w.__apiDebugProbe.bg.Response(JSON.stringify({results:[],message:'CANARY_PRIVATE_MESSAGE'}),{status:200,headers:{'content-type':'application/json','X-Rate-Limit-Scope':'user'}});};''')
         result=m.page('return window.wrappedJSObject.ProviderKeyTester.testKey("urlscan","CANARY_DEBUG_KEY");')
         assert result['status']=='valid',result
         message_tab=m.js('return window.gTabmail.tabInfo.findIndex(t=>t.mode.name==="mailMessageTab"&&t.browser);')

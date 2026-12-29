@@ -118,8 +118,15 @@ test('real settings client renders, locks, unlocks and writes through background
  try{
   await wait(()=>doc.getElementById('securitySettingsForm'));
   assert.equal(doc.querySelector('.settings-shell').hidden,false);
-  f.stored.apikey='PRIVATE_API_CANARY';f.stored.providerConnectionTests={hybridanalysis:{status:'valid',observedAt:Date.now(),httpStatus:200}};changed[0]({apikey:{newValue:f.stored.apikey}},'local');
+  f.stored.apikey='PRIVATE_API_CANARY';
+  f.stored.providerConnectionTests={hybridanalysis:{status:'valid',observedAt:Date.now(),httpStatus:200},urlscan:{status:'valid',observedAt:Date.now(),httpStatus:200}};
+  changed[0]({apikey:{newValue:f.stored.apikey}},'local');
   await wait(()=>doc.getElementById('securityProviderOverview').textContent.includes(catalog.testApiKeyValid.message));assert.ok(!doc.body.textContent.includes('PRIVATE_API_CANARY'));
+  const urlscanSection=()=>Array.from(doc.querySelectorAll('#securityProviderOverview section')).find(section=>section.querySelector('h2').textContent==='urlscan.io');
+  assert.ok(!urlscanSection().textContent.includes(catalog.testApiKeyValid.message));
+  f.stored.providerConnectionTests.urlscan.authenticatedRead=true;
+  changed[0]({providerConnectionTests:{newValue:f.stored.providerConnectionTests}},'local');
+  await wait(()=>urlscanSection()?.textContent.includes(catalog.testApiKeyValid.message));
   const value=(key,text)=>doc.querySelector('[data-security="'+key+'"]').value=text;
   value('securityAdminPassword','administrator-123');value('securityAdminConfirm','different-secret-123');doc.getElementById('securitySettingsForm').requestSubmit();
   await wait(()=>doc.getElementById('securityRecoveryOutput').textContent===catalog.securityConfirmMismatch.message);assert.equal(f.stored.thundySecurityV1,undefined);

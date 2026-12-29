@@ -52,7 +52,7 @@ async function prepareMessage(page, c, catalog) {
       {provider:"abuseipdb",resource:"message",scope:"ip",state:"failed",verdict:"malicious",source:"stored",responses:1,failures:1},
       {provider:"urlscan",resource:"link:1",scope:"url",responses:1,state:"submitted",verdict:"unknown",source:"remote"}
     ];
-    (0,eval)("("+source+")")({messageId:42,inlineProviderIds:inlineProviderIds ?? rows.map(row=>row.provider),scanJob:{id:"synthetic-job",state:"completed",completed:2,total:2,manualAllowed:true},local:{state:"checked",score:0},rows,resourceLabels:{"attachment:1.2":"same.txt (1.2)","attachment:1.3":"same.txt (1.3)","link:0":"https://first.invalid/path","link:1":"https://second.invalid/path"}},labels,theme,{surface:"message"});
+    (0,eval)("("+source+")")({messageId:42,inlineProviderIds:inlineProviderIds ?? rows.map(row=>row.provider),scanJob:{id:"synthetic-job",state:"completed",completed:2,total:2,manualAllowed:true},local:{state:"checked",score:0},rows,attachmentActions:true,inlineAttachmentLabels:{"attachment:1.2":"same.txt","attachment:1.3":"same.txt"},resourceLabels:{"attachment:1.2":"same.txt (1.2)","attachment:1.3":"same.txt (1.3)","link:0":"https://first.invalid/path","link:1":"https://second.invalid/path"}},labels,theme,{surface:"message"});
   }, {source:context.analysis.render.toString(),labels:context.analysis.labels(key=>catalog[key]?.message||key),inlineProviderIds:c.inlineProviderIds,theme:Object.entries(design.resolve({thundyDensity:c.density}, {}, c.scheme === "dark").colors).map(([k,v])=>k+":"+v).join(";")+";"});
 
   await page.evaluate(
@@ -68,6 +68,7 @@ async function prepareMessage(page, c, catalog) {
       browser.runtime.sendMessage = async (request) => {
         uiTest.calls.push({ ...request });
         if (request.action === "getUiTheme") return null;
+        if (request.action === "startAttachmentDownload") return {success:true,dialog:true};
         if (request.action === "checkLinkState") {
           if (uiTest.deferCheck)
             await new Promise((resolve) => {
@@ -80,8 +81,10 @@ async function prepareMessage(page, c, catalog) {
             reasons: [],
             auditSaved: true,
             ...(uiTest.checkMetadata ? {check:uiTest.checkMetadata} : {}),
+            ...(uiTest.checkSettingsActions ? {settingsActions:uiTest.checkSettingsActions} : {}),
           };
         }
+        if (request.action === "openScanSettings") return {success:true};
         if (request.action === "openCheckedLink")
           return { success: uiTest.openSucceeds };
         return old(request);
@@ -135,6 +138,15 @@ async function checkMessage(page, c, tags) {
   }),true,'reverse tab navigation scrolls focused controls clear of the indicator');
   const inspection = page.locator('#thundy-analysis-status [data-key="inline-inspection"]');
   assert.equal(await inspection.evaluate(el=>el.open),false);
+  const saves = page.locator('#thundy-analysis-status .inline-attachments button');
+  assert.equal(await saves.count(),2);
+  assert.equal(await saves.first().isVisible(),true);
+  assert.ok((await saves.first().getAttribute('aria-label')).endsWith('same.txt (1.2)'));
+  assert.ok((await saves.last().getAttribute('aria-label')).endsWith('same.txt (1.3)'));
+  assert.equal(await saves.last().evaluate(button=>getComputedStyle(button).minHeight),c.density === 'compact' ? '36px' : '44px');
+  await saves.last().press('Enter');
+  assert.deepEqual(await page.evaluate(()=>uiTest.calls.filter(request=>request.action==='startAttachmentDownload')),
+    [{action:'startAttachmentDownload',messageId:42,partName:'1.3'}]);
   await inspection.locator(':scope > summary').press('Enter');
   await page.locator('#thundy-analysis-status [data-focus-key="view-switch"]').click();
   const sources = page.locator("#thundy-analysis-status .card:not(.finding-card):visible");
@@ -219,13 +231,30 @@ async function checkMessage(page, c, tags) {
   );
   await cancel.click();
   await dialog.waitFor({ state: "detached" });
-  await page.evaluate(() => (uiTest.checkStatus = "UNKNOWN"));
+  await page.evaluate(() => {
+    uiTest.checkStatus = "UNKNOWN";
+    uiTest.checkSettingsActions = [
+      {code:"EXTERNAL_ANALYSIS_DISABLED"},
+      {code:"HOST_PERMISSION_MISSING",provider:"urlscan"},
+      {code:"PROVIDER_UNCONFIGURED",provider:"hybridanalysis"}
+    ];
+  });
   await link.click({ button: "middle" });
   await proceed.waitFor();
   assert.equal(await dialog.locator(".result.unknown").count(), 1);
+  const noResults = await page.evaluate(() => browser.i18n.getMessage("linkNoScanResults"));
+  await dialog.locator(".scan-summary").getByText(noResults,{exact:true}).waitFor();
+  for (const [section,provider] of [["privacy",null],["providers","urlscan"],["providers","hybridanalysis"]]) {
+    await dialog.locator(`[data-review-focus="scan-settings:${provider || section}"]`).press("Enter");
+    const request = await page.evaluate(() => uiTest.calls.filter(c=>c.action==="openScanSettings").at(-1));
+    assert.deepEqual(request,{action:"openScanSettings",section,...(provider ? {provider} : {})});
+  }
   await cancel.click();
   await dialog.waitFor({ state: "detached" });
-  await page.evaluate(() => (uiTest.checkStatus = "MALICIOUS"));
+  await page.evaluate(() => {
+    uiTest.checkStatus = "MALICIOUS";
+    delete uiTest.checkSettingsActions;
+  });
   // A failed asynchronous opening must retain a keyboard-operable retry/cancel UI.
   await open();
   await proceed.click();

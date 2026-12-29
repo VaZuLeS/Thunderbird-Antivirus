@@ -109,6 +109,7 @@ function addonMock({
     permissionRequests: 0,
     downloads: [],
     approvals: 0,
+    linkSubmissions: 0,
     notify: value => runtimeCallbacks.forEach(fn => fn(value)),
   };
   const t = (key, values = []) => {
@@ -179,6 +180,22 @@ function addonMock({
       openOptionsPage: async () => {},
       onMessage: { addListener: fn => runtimeCallbacks.push(fn), removeListener: fn => {const i=runtimeCallbacks.indexOf(fn);if(i>=0)runtimeCallbacks.splice(i,1);} },
       sendMessage: async (p) => {
+        if (p.action === 'linkReviewOptions') return {success:true, options:[{provider:'urlscan',name:'urlscan.io',code:null}]};
+        if (p.action === 'prepareProviderTransfer') return {success:true,id:'synthetic-transfer',provider:'urlscan.io',
+          target:'https://example.invalid/synthetic',visibility:'unlisted',possibleDuplicate:uiTest.linkChecked === true};
+        if (p.action === 'submitProviderTransfer') {
+          if (++uiTest.linkSubmissions === 1) return {status:'error',code:'network_error',
+            submission:{state:'unconfirmed',provider:'urlscan',checked:false}};
+          return {status:'success'};
+        }
+        if (p.action === 'recheckLinkSubmission') {
+          uiTest.linkChecked = true;
+          return {success:true,submission:{state:scenario === 'recovered' ? 'accepted' : 'unconfirmed',provider:'urlscan',checked:true}};
+        }
+        if (p.action === 'returnFromLinkReview') {
+          uiTest.linkReturned = true;
+          return {success:true};
+        }
         if (p.action === 'attachmentDownloadCommand') {
           if (p.op === 'status') return {success:true,details:{name:'fixture.pdf',score:70,threshold:70,
             state:'complete',mode:scenario==='blocked'?'block':'warn',reason:'threshold',report:true}};

@@ -7,7 +7,7 @@ const ThundyAttachmentDownload = (() => {
     const fail = code => Object.assign(new Error(code), {code});
     const unavailable = () => ({score:null, malicious:false, state:'unknown'});
 
-    function evidence(item, digest, managed = false, archived = false) {
+    function evidence(item, digest, managed = false, archived = false, contentProof = null) {
         if (!digest || item?.hybrid_sha256?.toLowerCase?.() !== digest) return unavailable();
         const {bound:matching,fullyBound} = ThundyProviderResults.boundAttachmentReports(item.report,digest);
         // A mixed legacy payload may also have produced an unbound composite assessment.
@@ -19,7 +19,8 @@ const ThundyAttachmentDownload = (() => {
         const detections = item.virustotal_stats?.malicious;
         const maliciousProviders = [];
         if (signals.some(s => (s.code === 'verdict' || managed && s.code === 'scanner') && s.verdict === 'malicious')) maliciousProviders.push('Hybrid Analysis');
-        if (managed && !archived && Number.isSafeInteger(detections) && detections > 0) maliciousProviders.push('VirusTotal');
+        const boundHistory = archived && contentProof !== null && contentProof === item.messageContentProof;
+        if (managed && (!archived || boundHistory) && Number.isSafeInteger(detections) && detections > 0) maliciousProviders.push('VirusTotal');
         const state = item.state === 'UPLOADED' || stored.completion === 'pending' ||
             evaluated.some(report => report.completion === 'pending') ? 'pending' :
             stored.completion === 'failed' || evaluated.some(report => report.completion === 'failed') ? 'failed' :
@@ -41,7 +42,7 @@ const ThundyAttachmentDownload = (() => {
         return {mode:'allow',reason:null};
     }
 
-    function selectEvidence(record,part,digest,policy,pending) {
+    function selectEvidence(record,part,digest,policy,pending,contentProof = null) {
         const matches = entry => entry?.partName === part &&
             typeof entry.hybrid_sha256 === 'string' && entry.hybrid_sha256.toLowerCase() === digest;
         const active = (Array.isArray(record?.attachments) ? record.attachments : []).filter(matches);
@@ -55,19 +56,30 @@ const ThundyAttachmentDownload = (() => {
         const selection = {item:current,result,source:current ? 'current' : null,observedAt:observed(current)};
         const entries = record?.analysisReportArchive?.entries;
         if (!Array.isArray(entries)) return selection;
+        const currentStats = current?.virustotal_stats;
+        const currentVirusTotalTime = Date.parse(current?.virustotalObservedAt || '');
+        const currentVirusTotalComplete = Number.isSafeInteger(currentStats?.malicious) &&
+            Number.isSafeInteger(currentStats.suspicious) &&
+            (currentStats.malicious > 0 || currentStats.suspicious > 0 || currentStats.harmless > 0 || currentStats.undetected > 0);
         const stronger = (a,b) => Number(a.malicious)-Number(b.malicious) || (a.score ?? -1)-(b.score ?? -1);
         let best = selection;
         for (const entry of entries) {
             const item = entry?.resource;
             if (entry?.kind !== 'attachment' || !matches(item)) continue;
-            const archived = evidence(item,digest,policy.managed,true);
-            const time = observed(item);
-            if (result.state === 'complete' && (result.malicious || validScore(result.score)) &&
-                selection.observedAt !== null && time !== null && selection.observedAt > time) continue;
+            const hybridTime = observed(item);
+            const virusTotalTime = Date.parse(item.virustotalObservedAt || '');
+            const superseded = currentVirusTotalComplete && currentVirusTotalTime > virusTotalTime;
+            const historicProof = superseded ? null : contentProof;
+            const newerHybrid = result.state === 'complete' && (result.malicious || validScore(result.score)) &&
+                selection.observedAt !== null && hybridTime !== null && selection.observedAt > hybridTime;
+            const historic = newerHybrid ? {...item,report:null,assessment:null} : item;
+            const archived = evidence(historic,digest,policy.managed,true,historicProof);
+            const verifiedVirusTotal = archived.maliciousProviders.includes('VirusTotal');
+            const time = verifiedVirusTotal && Number.isFinite(virusTotalTime) ? virusTotalTime : hybridTime;
             if (archived.malicious || validScore(archived.score) && archived.score >= policy.threshold) {
                 const rank = stronger(archived,best.result);
                 if (rank > 0 || rank === 0 && best.source === 'archive' && (time ?? 0) > (best.observedAt ?? 0)) {
-                    best = {item,result:archived,currentState:result.state,source:'archive',observedAt:time};
+                    best = {item:historic,result:archived,currentState:result.state,source:'archive',observedAt:time,verifiedVirusTotal};
                 }
             }
         }
@@ -85,7 +97,7 @@ const ThundyAttachmentDownload = (() => {
         return name || 'attachment';
     }
 
-    function attachmentIncidentEvidence(item, current, digest, source, observedAt) {
+    function attachmentIncidentEvidence(item, current, digest, source, observedAt, verifiedVirusTotal) {
         const providers = [];
         if (item && digest) {
             const {bound,fullyBound} = ThundyProviderResults.boundAttachmentReports(item.report,digest);
@@ -99,14 +111,15 @@ const ThundyAttachmentDownload = (() => {
                 }
             }
         }
-        const stats = current?.virustotal_stats;
+        const stats = verifiedVirusTotal ? item?.virustotal_stats : current?.virustotal_stats;
+        const virusTotalSource = verifiedVirusTotal ? 'archive' : 'stored';
         if (Number.isSafeInteger(stats?.malicious) && stats.malicious >= 0 && Number.isSafeInteger(stats.suspicious) && stats.suspicious >= 0) {
             const verdict = stats.malicious ? 'malicious' : stats.suspicious ? 'suspicious' :
                 stats.harmless > 0 || stats.undetected > 0 ? 'no_detection' : null;
-            if (verdict) providers.push({provider:'virustotal',verdict,source:'stored',
+            if (verdict) providers.push({provider:'virustotal',verdict,source:virusTotalSource,
                 maliciousCount:stats.malicious,suspiciousCount:stats.suspicious,detections:ThundyProviderResults.projectDetections(stats.detections)});
         } else if (Number.isSafeInteger(stats?.malicious) && stats.malicious > 0) {
-            providers.push({provider:'virustotal',verdict:'malicious',source:'stored',maliciousCount:stats.malicious,detections:ThundyProviderResults.projectDetections(stats.detections)});
+            providers.push({provider:'virustotal',verdict:'malicious',source:virusTotalSource,maliciousCount:stats.malicious,detections:ThundyProviderResults.projectDetections(stats.detections)});
         }
         return providers;
     }
@@ -183,18 +196,25 @@ const ThundyAttachmentDownload = (() => {
             const message = await current(target);
             const revision = deps.revision(target.messageId);
             let record;
+            let contentProof = null;
             if (resource.digest && policy.mode !== 'off') {
                 // Read the latest stored result last. A manual report can update it without a scan-job revision.
                 try { record = await deps.record(message); } catch (_) { /* missing evidence stays unknown */ }
+                if (policy.managed && deps.contentProof && record?.analysisReportArchive?.entries?.some(entry =>
+                    entry?.kind === 'attachment' && entry.resource?.partName === target.partName &&
+                    entry.resource.hybrid_sha256 === resource.digest && entry.resource.messageContentProof &&
+                    entry.resource.virustotal_stats?.malicious > 0)) {
+                    contentProof = await deps.contentProof(message);
+                }
             }
-            const {item,result,currentState,source,observedAt} = selectEvidence(record,target.partName,resource.digest,policy,
-                deps.pending(target.messageId,target.partName));
+            const {item,result,currentState,source,observedAt,verifiedVirusTotal} = selectEvidence(record,target.partName,resource.digest,policy,
+                deps.pending(target.messageId,target.partName),contentProof);
             const rules = decision(policy,result);
             const reporting = policy.managed ? saved.managed?.reporting : null;
             const matching = resource.digest && Array.isArray(record?.attachments) ?
                 record.attachments.filter(entry => entry?.partName === target.partName &&
                     entry.hybrid_sha256?.toLowerCase?.() === resource.digest) : [];
-            const findings = attachmentIncidentEvidence(item,matching.length === 1 ? matching[0] : null,resource.digest,source,observedAt);
+            const findings = attachmentIncidentEvidence(item,matching.length === 1 ? matching[0] : null,resource.digest,source,observedAt,verifiedVirusTotal);
             const presentation = typeof ThundySeverity === 'undefined' ? null : ThundySeverity.presentation({
                 ...rules,score:result.score,malicious:result.malicious,incomplete:(currentState ?? result.state) !== 'complete'
             },saved.managed?.severityColors);

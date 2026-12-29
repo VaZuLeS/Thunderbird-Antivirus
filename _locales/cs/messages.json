@@ -1,4 +1,57 @@
 {
+  "autoUrlTitle": {
+    "message": "Automaticky odesílat odkazy"
+  },
+  "autoUrlHelp": {
+    "message": "Povoluji celé adresy při ruční i automatické kontrole na maximální úrovni. Služby je mohou otevřít a uložit. Filtr může přehlédnout osobní údaje."
+  },
+  "linkSensitive": {
+    "message": "Citlivý odkaz · vyžaduje potvrzení"
+  },
+  "linkOriginal": {
+    "message": "Verdikt služby"
+  },
+  "linkChecked": {
+    "message": "ověřené odkazy"
+  },
+  "linkIsolated": {
+    "message": "Jeden nález přes čistý výsledek"
+  },
+  "linkUnconfirmed": {
+    "message": "Odeslání nepotvrzeno"
+  },
+  "linkSkipped": {
+    "message": "Neověřeno"
+  },
+  "reasonIsolatedLink": {
+    "message": "Thundy označuje $URL$ za podezřelou kvůli jednomu nálezu u $PROVIDER$.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "provider": {
+        "content": "$2"
+      }
+    }
+  },
+  "hybridAbuseReported": {
+    "message": "Hybrid Analysis odmítá opětovné odeslání kvůli hlášení o zneužití."
+  },
+  "journalPartial": {
+    "message": "Předběžné hodnocení · Chybí výsledky"
+  },
+  "journalPaused": {
+    "message": "Archiv je plný. Záznam pozastaven. Kontrola pokračuje."
+  },
+  "journalGap": {
+    "message": "Historie je neúplná nebo nedostupná"
+  },
+  "journalLimit": {
+    "message": "Limit archivu"
+  },
+  "journalDelete": {
+    "message": "Smazat kontrolu"
+  },
   "authNoTrustedResult": { "message": "Chybí důvěryhodný výsledek" },
   "linkAuditUnlimitedEntries": { "message": "Neomezený počet záznamů" },
   "linkAuditUnlimitedDays": { "message": "Neomezená doba uchování" },
@@ -19,7 +72,7 @@
   "linkAuditLimit": { "message": "Maximální počet záznamů" },
   "linkAuditDays": { "message": "Doba uchování ve dnech" },
   "protectionManagedColors": { "message": "Barvy stupňů rizika určuje vaše organizace." },
-  "linkOpenedAutomatically": { "message": "Otevřeno automaticky" },
+  "linkOpenedAutomatically": { "message": "Automaticky vyžádáno otevření" },
   "providerSwitchHelp": {
     "message": "Služby můžete jednotlivě zapnout nebo vypnout a změny uložit. Při pozastavení služby zůstanou klíče i výsledky uložené."
   },
@@ -813,16 +866,16 @@
     "message": "Úroveň soukromí:"
   },
   "ui_145": {
-    "message": "Striktní (předvolené: hashy a domény pouze, žádné nahrávky)"
+    "message": "Přísná — otisky, domény a veřejné IP adresy"
   },
   "ui_146": {
-    "message": "Vyrovnané (přihlášení neznámých souborů, žádné kompletní URLs)"
+    "message": "Vyvážená — umožňuje také jednotlivě schválené přílohy"
   },
   "ui_147": {
-    "message": "Maximální analýza (používat neznámé soubory a dokončit URLs)"
+    "message": "Maximální — umožňuje také jednotlivě schválené úplné odkazy"
   },
   "ui_148": {
-    "message": "Omezuje údaje zaslané poskytovatelům analýzy. platí pouze v případě, že je aktivována externí analýza."
+    "message": "Při zapnuté externí analýze platí tato úroveň pro všechny poskytovatele. Každý úplný odkaz nebo příloha vyžaduje samostatné schválení."
   },
   "ui_149": {
     "message": "IP reputace (kontrolujte přijaté titulky):"
@@ -867,7 +920,7 @@
     "message": "Automaticky načítat čekající zprávy o odkazech"
   },
   "ui_163": {
-    "message": "Kontroly odkazů vyžadují souhlas, schválení skenování a odpovídající úroveň soukromí."
+    "message": "Obnovuje existující hlášení o odkazech, pokud to umožňuje režim kontroly, oprávnění a úroveň soukromí."
   },
   "ui_164": {
     "message": "Podívejte se na odkazy před otevřením"
@@ -2389,7 +2442,7 @@
     "message": "Zkontrolujte neúspěch; zkuste znovu"
   },
   "scanState_blocked": {
-    "message": "Zvláštní kontroly nejsou zahájeny; viz požadavky níže"
+    "message": "Externí kontrola nebyla zahájena"
   },
   "analysisReason_manual": {
     "message": "Manuální režim"
@@ -3220,7 +3273,7 @@
     "message": "ochrana připojení"
   },
   "attachmentProtectionScope": {
-    "message": "Toto pravidlo se vztahuje při úsporách s Thundy. Thunderbird vlastní příkazy připojení zůstávají k dispozici."
+    "message": "Ochrana příloh platí pro otevírání a ukládání pomocí Thundy."
   },
   "attachmentPolicyMode": {
     "message": "Když se dosáhne hranice"
@@ -3590,5 +3643,170 @@
   },
   "detectionCategory_scam": {
     "message": "Podvod"
+  },
+  "settingsAdministration": {
+    "message": "Správa"
+  },
+  "settingsAdvancedLinks": {
+    "message": "Pokročilá ochrana odkazů"
+  },
+  "settingsAdvancedAttachments": {
+    "message": "Pokročilá ochrana příloh"
+  },
+  "settingsSaveProtection": {
+    "message": "Uložit nastavení ochrany"
+  },
+  "scanNeedConsent": {
+    "message": "V části Soukromí povolte a uložte souhlas s externími kontrolami. Vraťte se ke zprávě a kontrolu zopakujte."
+  },
+  "scanNeedHostPermission": {
+    "message": "Thunderbird neudělil aplikaci Thundy přístup ke službě. Povolte jej v nastavení poskytovatele a kontrolu zopakujte."
+  },
+  "scanNeedPrivacyTier": {
+    "message": "Tuto žádost blokuje úroveň soukromí. Zkontrolujte nastavení soukromí."
+  },
+  "scanFullNeedsMaximum": {
+    "message": "Odeslání úplného odkazu vyžaduje maximální úroveň a samostatné potvrzení."
+  },
+  "scanFileNeedsBalanced": {
+    "message": "Odeslání souboru vyžaduje vyváženou nebo maximální úroveň a samostatné potvrzení."
+  },
+  "scanNeedKey": {
+    "message": "V nastavení poskytovatele zadejte a uložte klíč API a pak otestujte připojení."
+  },
+  "scanTransferExpired": {
+    "message": "Znovu otevřete kontrolu odkazu a potvrďte odeslání."
+  },
+  "scanGrantConsent": {
+    "message": "Udělit souhlas"
+  },
+  "scanConfigureProvider": {
+    "message": "Nastavit poskytovatele"
+  },
+  "scanOpenPrivacy": {
+    "message": "Otevřít nastavení soukromí"
+  },
+  "scanOpenProtection": {
+    "message": "Otevřít nastavení ochrany"
+  },
+  "scanSelectLink": {
+    "message": "Vybrat odkaz"
+  },
+  "scanSelectAttachment": {
+    "message": "Vybrat přílohu"
+  },
+  "scanSelectLinkHelp": {
+    "message": "Chcete-li odeslat celou adresu URL, vyberte u odkazu Zkontrolovat úplný odkaz a potvrďte."
+  },
+  "scanLinkDomain": {
+    "message": "Zkontrolovat doménu"
+  },
+  "scanLinkComplete": {
+    "message": "Zkontrolovat úplný odkaz"
+  },
+  "scanChooseService": {
+    "message": "Vyberte poskytovatele analýzy."
+  },
+  "scanDomainHit": {
+    "message": "URLhaus eviduje u této domény hrozbu."
+  },
+  "scanDomainNoHit": {
+    "message": "URLhaus pro tuto doménu nenašel žádné záznamy."
+  },
+  "providerConsentNotice": {
+    "message": "Analýza e-mailů vyžaduje souhlas. Test spojení odešle klíč API a předem určená zkušební data."
+  },
+  "analysisErrorNoDetail": {
+    "message": "Nebyla zaznamenána konkrétní příčina selhání."
+  },
+  "analysisErrorFetchUnknown": {
+    "message": "Žádost selhala před zaznamenáním použitelné odpovědi."
+  },
+  "analysisErrorProvider": {
+    "message": "Poskytovatel ohlásil chybu serveru. Zkuste to později."
+  },
+  "analysisErrorHttp": {
+    "message": "Poskytovatel žádost odmítl."
+  },
+  "analysisErrorInvalidResponse": {
+    "message": "Odpověď neobsahovala očekávaný výsledek. Pokud se chyba opakuje, otevřete diagnostický protokol API."
+  },
+  "analysisErrorResourceMismatch": {
+    "message": "Thundy nedokázal přiřadit výsledek k vybrané položce. Znovu otevřete zprávu a vyberte příslušný odkaz nebo přílohu."
+  },
+  "scanBlockedConsent": {
+    "message": "Externí kontroly čekají na váš souhlas."
+  },
+  "scanBlockedManual": {
+    "message": "Automatické externí kontroly jsou vypnuté."
+  },
+  "scanBlockedSender": {
+    "message": "Tento odesílatel není povolen pro automatické externí kontroly."
+  },
+  "scanBlockedUnknown": {
+    "message": "Kontrola se z neznámého důvodu nespustila. Zvolte Zkontrolovat nyní a ověřte požadavky."
+  },
+  "scanManualHelp": {
+    "message": "Je nastaven režim Pouze ručně. Zvolte Zkontrolovat nyní pro jednorázovou kontrolu zprávy."
+  },
+  "scanSenderHelp": {
+    "message": "Zvolte Zkontrolovat nyní pro jednorázovou kontrolu. Pro budoucí automatické kontroly přidejte adresu do pravidel odesílatelů a uložte."
+  },
+  "scanOpenSenders": {
+    "message": "Otevřít pravidla odesílatelů"
+  },
+  "scanLinkReportsDisabled": {
+    "message": "Automatické načítání čekajících zpráv o odkazech je vypnuté. Zvolte Zkontrolovat nyní nebo načítání zapněte v části Ochrana a uložte."
+  },
+  "scanNoAttachment": {
+    "message": "Není k dispozici příloha, kterou lze vyhledat podle otisku."
+  },
+  "scanNoLink": {
+    "message": "Zpráva neobsahuje odkaz, který lze touto kontrolou zpracovat."
+  },
+  "scanNoPublicIp": {
+    "message": "Zpráva neobsahuje veřejnou IP adresu ke kontrole reputace."
+  },
+  "scanProviderDisabled": {
+    "message": "Služba je vypnutá. Zapněte ji v nastavení poskytovatele, uložte změny a kontrolu zopakujte."
+  },
+  "scanInvalidKey": {
+    "message": "Poskytovatel odmítl klíč API. Zkontrolujte klíč a jeho oprávnění, uložte jej a otestujte připojení."
+  },
+  "scanContextUnavailable": {
+    "message": "Thundy nemohl načíst data pro kontrolu. Otevřete zprávu znovu v Thunderbirdu a kontrolu zopakujte."
+  },
+  "scanRuntimeUnavailable": {
+    "message": "Rozšíření neodpovědělo. Znovu otevřete zprávu. Pokud se chyba opakuje, restartujte Thunderbird."
+  },
+  "scanSettingsUnavailable": {
+    "message": "Thundy nemohl otevřít nastavení. V Thunderbirdu otevřete Doplňky a vzhledy a přejděte na nastavení Thundy AV."
+  },
+  "scanFailure_message_read": {
+    "message": "Thundy nemohl přečíst obsah zprávy. Otevřete ji znovu. U zprávy na serveru počkejte, až ji Thunderbird načte."
+  },
+  "scanFailure_storage": {
+    "message": "Thundy nemohl otevřít místní úložiště. Restartujte Thunderbird a kontrolu zopakujte. Při opakování zkontrolujte volné místo na disku."
+  },
+  "scanNoResult": {
+    "message": "Chybí odkaz na uložený protokol. Vyberte odkaz nebo přílohu a podle potřeby spusťte samostatnou kontrolu."
+  },
+  "scanLinkReviewBusy": {
+    "message": "Je otevřeno příliš mnoho kontrol odkazů. Než znovu zvolíte Zkontrolovat úplný odkaz, chvíli počkejte."
+  },
+  "linkReviewReturn": {
+    "message": "Zpět ke zprávě"
+  },
+  "linkReviewCheckExisting": {
+    "message": "Zkontrolovat existující výsledky"
+  },
+  "linkReviewDuplicateWarning": {
+    "message": "Poskytovatel už mohl přijmout předchozí požadavek. Opakované odeslání může vytvořit duplicitní kontrolu."
+  },
+  "linkReviewUnassigned": {
+    "message": "Poskytovatel přijal požadavek, ale Thundy nedokázalo přiřadit výsledek k tomuto odkazu."
+  },
+  "scanTransferInterrupted": {
+    "message": "Thundy neobdržel potvrzení o odeslání. Před opakováním zkontrolujte stávající výsledky."
   }
 }

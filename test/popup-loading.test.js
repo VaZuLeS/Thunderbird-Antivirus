@@ -147,7 +147,7 @@ test('stored report actions bind after fragment rendering and remain separate fo
   assert.equal(rescans[1].disabled,false);assert.equal(downloads[0].disabled,false);
   assert.equal(f.dom.window.document.getElementById(rescans[1].getAttribute('aria-describedby')).textContent,'');
   assert.equal(f.dom.window.document.getElementById(downloads[0].getAttribute('aria-describedby')).textContent,'');
-  assert.equal(f.dom.window.document.getElementById(rescans[0].getAttribute('aria-describedby')).textContent,f.catalog.transferFailed.message);
+  assert.equal(f.dom.window.document.getElementById(rescans[0].getAttribute('aria-describedby')).textContent,f.catalog.scanTransferInterrupted.message);
   assert.equal(JSON.stringify(record),before);assert.equal(f.requests.length,0);
  }finally{f.close();}
 });

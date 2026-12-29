@@ -62,8 +62,8 @@ aufgenommen, in Befunde/Aufgaben überführt und als Nachbesserungs-Runde abgesc
 
 - Store-URL in README (EN/DE), [store_listing.md](store_listing.md), Landing-Page und STATUS
   nachtragen; [support_faq.md](support_faq.md) um den Store-Link ergänzen.
-- Gate bleibt verbindlich: Der erste Store-Update nach der Freigabe folgt demselben Zyklus
-  (Befund → Aufgabe → GO → Tag → Signierung).
+- Nach der Freigabe das ATN-Paket mit dem eingereichten XPI vergleichen und den ersten Store-Update
+  im Testprofil nachweisen. [ATN-Prüfweg](ci/README.md#atn-und-automatische-updates)
 - Store-Bewertungen/-Issues werden über [support_faq.md](support_faq.md) auf die Support-Kanäle
   gelenkt und regelmäßig (empfohlen: wöchentlich) gesichtet; ein user report mit reproduzierbarem
   Fehler wird wie ein Reviewer-Kommentar als Befund aufgenommen.

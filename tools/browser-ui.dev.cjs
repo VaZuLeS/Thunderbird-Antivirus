@@ -163,6 +163,12 @@ function matrix(o, kinds) {
               cases.push({id:`addon-${file}-${scenario}-${lang}-${width}-${scheme}-${density}`,kind:'addon',view:file,
                 url:'/'+file+(file === 'security.html' ? '?approval=synthetic-challenge' : ['hybrid_report.html','attachment_download.html'].includes(file) ? '#12345678-1234-4234-8234-123456789abc' : '?messageId=42&contextToken=synthetic-context'),
                 lang,width,scheme,density,scenario});
+  for (const lang of langs)
+    for (const width of o.matrix === 'smoke' ? [360] : [320,1280])
+      for (const scheme of o.matrix === 'smoke' ? ['dark'] : ['light','dark'])
+        for (const scenario of ['retry','recovered'])
+          cases.push({id:`addon-link_review.html-${scenario}-${lang}-${width}-${scheme}`,kind:'addon',
+            view:'link_review.html',url:'/link_review.html#synthetic-review',lang,width,scheme,scenario});
   const selected = (o.view ? cases.filter((c) => c.view === o.view) : cases).filter(c => o.zoom === 1 || c.width >= 600);
   if (selected.length === 0) throw Error("UI_VIEW_INVALID");
   return selected;
@@ -175,6 +181,8 @@ async function ready(page, c) {
   if (c.kind === "addon") {
     if (c.view === 'security.html')
       await page.waitForFunction(() => document.getElementById('destination').textContent || document.getElementById('approvalForm').hidden);
+    if (c.view === 'link_review.html')
+      await page.locator('#review-services button[data-provider]').waitFor();
     if (c.view === "options.html")
       await page
         .locator('[name="appearance"]')
@@ -281,6 +289,35 @@ async function interaction(page, c) {
         "complete export changed after filter",
       );
     }
+  } else if (c.view === 'link_review.html') {
+    const send = page.locator('#review-services button[data-provider]');
+    const recheck = page.locator('#review-recheck');
+    const back = page.locator('#review-return');
+    const dialog = page.locator('dialog');
+    await send.press('Enter');
+    await dialog.waitFor();
+    assert.equal(await dialog.locator('button').first().evaluate(el=>el===document.activeElement),true);
+    await dialog.locator('button').last().press('Enter');
+    await recheck.waitFor();
+    assert.equal(await send.isDisabled(),true);
+    assert.equal(await recheck.evaluate(el=>el===document.activeElement),true);
+    await recheck.press('Enter');
+    if (c.scenario === 'retry') {
+      await page.waitForFunction(() => document.activeElement?.dataset.provider === 'urlscan');
+      assert.equal(await page.evaluate(()=>uiTest.linkSubmissions),1);
+      await send.press('Enter');
+      await dialog.locator('#thundy-transfer-duplicate-warning').waitFor();
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({state:'detached'});
+      await page.waitForFunction(() => document.activeElement?.dataset.provider === 'urlscan');
+      assert.equal(await page.evaluate(()=>uiTest.linkSubmissions),1);
+      await send.press('Enter');
+      await dialog.locator('button').last().press('Enter');
+    }
+    await page.waitForFunction(() => document.activeElement?.id === 'review-return');
+    assert.equal(await page.evaluate(()=>uiTest.linkSubmissions),c.scenario === 'retry' ? 2 : 1);
+    await back.press('Enter');
+    assert.equal(await page.evaluate(()=>uiTest.linkReturned),true);
   } else if (c.view === 'attachment_download.html') {
     await page.locator('#attachmentDecision').waitFor();
     assert.equal(await page.locator('#attachmentName').textContent(),'fixture.pdf');
@@ -412,7 +449,12 @@ async function interaction(page, c) {
     }
     assert.equal(await page.evaluate(()=>uiTest.permissionRequests),0);
   } else if (c.view === "options.html") {
+    await page.locator('#analysisDisplayForm').waitFor({state:'attached'});
+    await page.locator('.settings-sidebar a[href="#appearance"]').press('Enter');
     await page.locator('#analysisDisplayForm').waitFor();
+    assert.equal(await page.locator('#appearance > summary').evaluate(el=>el===document.activeElement),true);
+    await page.locator('#advanced-link-protection > summary').press('Enter');
+    await page.locator('#advanced-attachment-protection > summary').press('Enter');
     const attachmentMode=page.locator('select[data-security="attachmentPolicyMode"]');
     const attachmentThreshold=page.locator('input[data-security="attachmentScoreThreshold"]');
     const attachmentUnknown=page.locator('select[data-security="attachmentUnknownSetting"]');
@@ -428,7 +470,7 @@ async function interaction(page, c) {
     assert.ok(await page.locator('[data-security="linkAuditLimit"]').isDisabled());
     assert.ok(await page.locator('[data-security="linkAuditDays"]').isEnabled());
     await unlimitedDays.check();
-    await page.locator('#securitySettingsForm button[type="submit"]').click();
+    await page.locator('button[data-protection]').click();
     await page.waitForFunction(()=>uiTest.attachmentPolicy?.threshold===83);
     assert.deepEqual(await page.evaluate(()=>uiTest.attachmentPolicy),{mode:'block',threshold:83,unknown:'block'});
     assert.deepEqual(await page.evaluate(()=>uiTest.linkAudit),{maxRecords:null,retentionDays:null});
@@ -759,7 +801,8 @@ async function main() {
       require("node:crypto").randomUUID().slice(0, 8),
   );
   fs.mkdirSync(o.out, { recursive: true, mode: 0o700 });
-  const reviews = createReviews(),
+  const addonOnly = o.view === 'message' || o.view?.endsWith('.html');
+  const reviews = addonOnly ? { kinds: [], pages: new Map(), cleanup() {} } : createReviews(),
     server = startServer(reviews);
   let browser;
   const report = {

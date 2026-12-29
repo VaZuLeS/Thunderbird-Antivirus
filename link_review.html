@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="scanLinkComplete">Check full link</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="security.css">
+  <script src="i18n.js" defer></script>
+  <script src="design_system.js" defer></script>
+  <script src="theme.js" defer></script>
+  <script src="analysis_status.js" defer></script>
+  <script src="link_review.js" defer></script>
+</head>
+<body class="link-review-page">
+  <main class="security-controls">
+    <h1 data-i18n="scanLinkComplete">Check full link</h1>
+    <p data-i18n="scanChooseService">Choose an analysis provider.</p>
+    <p id="review-status" role="status" aria-live="polite"></p>
+    <div id="review-services"></div>
+    <button id="review-recheck" type="button" data-i18n="linkReviewCheckExisting" hidden>Check existing results</button>
+    <button id="review-return" type="button" data-i18n="linkReviewReturn">Return to message</button>
+  </main>
+</body>
+</html>

@@ -1,4 +1,57 @@
 {
+  "autoUrlTitle": {
+    "message": "Lähetä linkit automaattisesti"
+  },
+  "autoUrlHelp": {
+    "message": "Sallin täydet osoitteet manuaalisissa ja automaattisissa tarkistuksissa korkeimmalla tasolla. Palvelut voivat avata ja tallentaa ne. Suodatin voi ohittaa henkilötietoja."
+  },
+  "linkSensitive": {
+    "message": "Arkaluonteinen linkki · vahvistus vaaditaan"
+  },
+  "linkOriginal": {
+    "message": "Palvelun arvio"
+  },
+  "linkChecked": {
+    "message": "linkkiä tarkistettu"
+  },
+  "linkIsolated": {
+    "message": "Yksi havainto puhtaasta arviosta huolimatta"
+  },
+  "linkUnconfirmed": {
+    "message": "Lähetystä ei vahvistettu"
+  },
+  "linkSkipped": {
+    "message": "Ei tarkistettu"
+  },
+  "reasonIsolatedLink": {
+    "message": "Thundy pitää linkkiä $URL$ epäilyttävänä palvelun $PROVIDER$ yksittäisen havainnon vuoksi.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "provider": {
+        "content": "$2"
+      }
+    }
+  },
+  "hybridAbuseReported": {
+    "message": "Hybrid Analysis estää uudelleenlähetyksen väärinkäyttöilmoituksen vuoksi."
+  },
+  "journalPartial": {
+    "message": "Alustava arvio · Tuloksia puuttuu"
+  },
+  "journalPaused": {
+    "message": "Arkisto täynnä. Tallennus keskeytetty. Analyysi jatkuu."
+  },
+  "journalGap": {
+    "message": "Historia puutteellinen tai ei saatavilla"
+  },
+  "journalLimit": {
+    "message": "Arkiston kokoraja"
+  },
+  "journalDelete": {
+    "message": "Poista tarkistus"
+  },
   "authNoTrustedResult": { "message": "Ei tulosta luotetusta lähteestä" },
   "linkAuditUnlimitedEntries": { "message": "Rajoittamaton merkintöjen määrä" },
   "linkAuditUnlimitedDays": { "message": "Rajoittamaton säilytysaika" },
@@ -19,7 +72,7 @@
   "linkAuditLimit": { "message": "Merkintöjen enimmäismäärä" },
   "linkAuditDays": { "message": "Säilytysaika päivinä" },
   "protectionManagedColors": { "message": "Organisaatiosi määrittää riskitasojen värit." },
-  "linkOpenedAutomatically": { "message": "Avattu automaattisesti" },
+  "linkOpenedAutomatically": { "message": "Avaamista pyydettiin automaattisesti" },
   "providerSwitchHelp": {
     "message": "Ota palvelut yksitellen käyttöön tai poista ne käytöstä ja tallenna asetukset. Tallennetut avaimet ja havainnot säilyvät, kun keskeytät palvelun."
   },
@@ -813,16 +866,16 @@
     "message": "Yksityisyyden taso:"
   },
   "ui_145": {
-    "message": "Tiukka (varmuus: hashit ja alanimikkeet vain, ei latauksia)"
+    "message": "Tiukka — tiivisteet, verkkotunnukset ja julkiset IP-osoitteet"
   },
   "ui_146": {
-    "message": "Tasapainoinen (lataa tuntemattomia tiedostoja, ei täydellinen URLs)"
+    "message": "Tasapainotettu — sallii myös erikseen hyväksytyt liitteet"
   },
   "ui_147": {
-    "message": "Maksimi analyysi (lataaminen tuntemattomia tiedostoja ja täydellinen URLs)"
+    "message": "Enimmäistaso — sallii myös erikseen hyväksytyt kokonaiset linkit"
   },
   "ui_148": {
-    "message": "Se rajoittaa analyyttisille tarjoajille lähetettyjä tietoja. sovelletaan vain, kun ulkoinen analyysi on käytössä."
+    "message": "Taso koskee kaikkia analyysipalveluita, kun ulkoinen analyysi on käytössä. Jokainen kokonainen linkki tai liite edellyttää erillistä hyväksyntää."
   },
   "ui_149": {
     "message": "IP maine (tutustu vastaanotettujen otsikoiden):"
@@ -867,7 +920,7 @@
     "message": "Hae keskeneräiset linkkiraportit automaattisesti"
   },
   "ui_163": {
-    "message": "Link-testien on oltava suostumus, skannausluvan ja asianmukainen tietosuojakehys."
+    "message": "Päivittää aiemmat linkkiraportit, jos tarkistustila, käyttöoikeudet ja tietosuojataso sallivat sen."
   },
   "ui_164": {
     "message": "Tarkista linkit ennen niiden avaamista"
@@ -2389,7 +2442,7 @@
     "message": "Tarkista epäonnistunut; yritä uudestaan"
   },
   "scanState_blocked": {
-    "message": "Ei ulkoista tarkastusta aloitetta; katso alla olevia vaatimuksia"
+    "message": "Ulkoista tarkastusta ei aloitettu"
   },
   "analysisReason_manual": {
     "message": "Manuaalinen muoti"
@@ -3220,7 +3273,7 @@
     "message": "Liikkeen suojaaminen"
   },
   "attachmentProtectionScope": {
-    "message": "Tämä sääntö koskee säästöjä Thundy. Thunderbird ’s omat liitetiedostot pysyvät käytettävissä."
+    "message": "Liitesuojaus koskee Thundyn avaus- ja tallennustoimintoja."
   },
   "attachmentPolicyMode": {
     "message": "Kun raja on saavutettu"
@@ -3590,5 +3643,170 @@
   },
   "detectionCategory_scam": {
     "message": "Huijaus"
+  },
+  "settingsAdministration": {
+    "message": "Hallinta"
+  },
+  "settingsAdvancedLinks": {
+    "message": "Linkkien lisäsuojaus"
+  },
+  "settingsAdvancedAttachments": {
+    "message": "Liitteiden lisäsuojaus"
+  },
+  "settingsSaveProtection": {
+    "message": "Tallenna suojausasetukset"
+  },
+  "scanNeedConsent": {
+    "message": "Anna suostumus ulkoisiin tarkistuksiin Tietosuoja-kohdassa ja tallenna. Palaa viestiin ja toista valittu tarkistus."
+  },
+  "scanNeedHostPermission": {
+    "message": "Thunderbird ei ole myöntänyt Thundylle käyttöoikeutta. Myönnä oikeus palvelun asetuksissa ja toista tarkistus."
+  },
+  "scanNeedPrivacyTier": {
+    "message": "Tietosuojataso estää pyynnön. Tarkista tietosuoja-asetukset."
+  },
+  "scanFullNeedsMaximum": {
+    "message": "Kokonaisen linkin lähetys edellyttää enimmäistasoa ja erillistä vahvistusta."
+  },
+  "scanFileNeedsBalanced": {
+    "message": "Tiedoston lähetys edellyttää tasapainotettua tai enimmäistasoa ja erillistä vahvistusta."
+  },
+  "scanNeedKey": {
+    "message": "Syötä ja tallenna API-avain palvelun asetuksissa ja testaa yhteys."
+  },
+  "scanTransferExpired": {
+    "message": "Avaa linkin tarkistus uudelleen ja vahvista lähetys."
+  },
+  "scanGrantConsent": {
+    "message": "Anna suostumus"
+  },
+  "scanConfigureProvider": {
+    "message": "Määritä palvelu"
+  },
+  "scanOpenPrivacy": {
+    "message": "Avaa tietosuoja-asetukset"
+  },
+  "scanOpenProtection": {
+    "message": "Avaa suojausasetukset"
+  },
+  "scanSelectLink": {
+    "message": "Valitse linkki"
+  },
+  "scanSelectAttachment": {
+    "message": "Valitse liite"
+  },
+  "scanSelectLinkHelp": {
+    "message": "Lähetä koko URL valitsemalla linkin vierestä Tarkista koko linkki ja vahvistamalla lähetys."
+  },
+  "scanLinkDomain": {
+    "message": "Tarkista verkkotunnus"
+  },
+  "scanLinkComplete": {
+    "message": "Tarkista koko linkki"
+  },
+  "scanChooseService": {
+    "message": "Valitse analyysipalvelu."
+  },
+  "scanDomainHit": {
+    "message": "URLhaus on kirjannut uhkan tälle verkkotunnukselle."
+  },
+  "scanDomainNoHit": {
+    "message": "URLhaus ei löytänyt merkintöjä tälle verkkotunnukselle."
+  },
+  "providerConsentNotice": {
+    "message": "Sähköpostin analyysi edellyttää suostumusta. Yhteystesti lähettää API-avaimen ja ennalta määritetyt testitiedot."
+  },
+  "analysisErrorNoDetail": {
+    "message": "Virheelle ei kirjattu tarkkaa syytä."
+  },
+  "analysisErrorFetchUnknown": {
+    "message": "Pyyntö epäonnistui ennen kuin käyttökelpoinen vastaus kirjattiin."
+  },
+  "analysisErrorProvider": {
+    "message": "Palvelu ilmoitti palvelinvirheestä. Yritä myöhemmin uudelleen."
+  },
+  "analysisErrorHttp": {
+    "message": "Palvelu hylkäsi pyynnön."
+  },
+  "analysisErrorInvalidResponse": {
+    "message": "Vastaus ei sisältänyt odotettua tulosta. Avaa API-virheraportti, jos virhe toistuu."
+  },
+  "analysisErrorResourceMismatch": {
+    "message": "Thundy ei pystynyt yhdistämään tulosta valittuun kohteeseen. Avaa viesti uudelleen ja valitse asianomainen linkki tai liite."
+  },
+  "scanBlockedConsent": {
+    "message": "Ulkoiset tarkistukset odottavat suostumustasi."
+  },
+  "scanBlockedManual": {
+    "message": "Automaattiset ulkoiset tarkistukset ovat poissa käytöstä."
+  },
+  "scanBlockedSender": {
+    "message": "Lähettäjää ei ole hyväksytty automaattisiin ulkoisiin tarkistuksiin."
+  },
+  "scanBlockedUnknown": {
+    "message": "Tarkistus ei käynnistynyt, eikä syytä tiedetä. Tarkista vaatimukset valitsemalla Tarkista nyt."
+  },
+  "scanManualHelp": {
+    "message": "Tila on Vain manuaalinen. Valitse Tarkista nyt tarkistaaksesi viestin kerran."
+  },
+  "scanSenderHelp": {
+    "message": "Valitse Tarkista nyt kertatarkistukseen. Lisää osoite lähettäjäsääntöihin ja tallenna, jos haluat myöhemmät tarkistukset automaattisesti."
+  },
+  "scanOpenSenders": {
+    "message": "Avaa lähettäjäsäännöt"
+  },
+  "scanLinkReportsDisabled": {
+    "message": "Odottavien linkkiraporttien automaattinen nouto on pois käytöstä. Valitse Tarkista nyt tai ota nouto käyttöön Suojaus-kohdassa ja tallenna."
+  },
+  "scanNoAttachment": {
+    "message": "Tiivistehaulle ei ole sopivaa liitettä."
+  },
+  "scanNoLink": {
+    "message": "Viestissä ei ole linkkiä, jonka tämä tarkistus voisi käsitellä."
+  },
+  "scanNoPublicIp": {
+    "message": "Viestissä ei ole julkista IP-osoitetta maineen tarkistamiseen."
+  },
+  "scanProviderDisabled": {
+    "message": "Palvelu on poissa käytöstä. Ota se käyttöön palvelun asetuksissa, tallenna ja toista tarkistus."
+  },
+  "scanInvalidKey": {
+    "message": "Palvelu hylkäsi API-avaimen. Tarkista avain ja sen oikeudet, tallenna ja testaa yhteys."
+  },
+  "scanContextUnavailable": {
+    "message": "Thundy ei voinut ladata tarkistustietoja. Avaa viesti uudelleen Thunderbirdissä ja yritä uudestaan."
+  },
+  "scanRuntimeUnavailable": {
+    "message": "Lisäosa ei vastannut. Avaa viesti uudelleen. Käynnistä Thunderbird uudelleen, jos virhe toistuu."
+  },
+  "scanSettingsUnavailable": {
+    "message": "Thundy ei voinut avata asetuksia. Avaa Thunderbirdissä Lisäosat ja teemat ja siirry Thundy AV:n asetuksiin."
+  },
+  "scanFailure_message_read": {
+    "message": "Thundy ei voinut lukea viestiä. Avaa se uudelleen. Jos viesti on palvelimella, odota, että Thunderbird lataa sen."
+  },
+  "scanFailure_storage": {
+    "message": "Thundy ei voinut käyttää paikallista tallennustilaa. Käynnistä Thunderbird uudelleen ja toista tarkistus. Tarkista levytila, jos virhe toistuu."
+  },
+  "scanNoResult": {
+    "message": "Tallennetun raportin viite puuttuu. Valitse linkki tai liite ja käynnistä tarvittaessa erillinen tarkistus."
+  },
+  "scanLinkReviewBusy": {
+    "message": "Liian monta linkkitarkistusta on auki. Odota hetki ennen kuin valitset Tarkista koko linkki uudelleen."
+  },
+  "linkReviewReturn": {
+    "message": "Takaisin viestiin"
+  },
+  "linkReviewCheckExisting": {
+    "message": "Tarkista olemassa olevat tulokset"
+  },
+  "linkReviewDuplicateWarning": {
+    "message": "Palveluntarjoaja on saattanut hyväksyä edellisen pyynnön. Uudelleenlähetys voi aiheuttaa päällekkäisen tarkistuksen."
+  },
+  "linkReviewUnassigned": {
+    "message": "Palveluntarjoaja hyväksyi pyynnön, mutta Thundy ei voinut yhdistää raporttia tähän linkkiin."
+  },
+  "scanTransferInterrupted": {
+    "message": "Thundy ei saanut vahvistusta lähetyksestä. Tarkista olemassa olevat tulokset ennen linkin tai liitteen lähettämistä uudelleen."
   }
 }
