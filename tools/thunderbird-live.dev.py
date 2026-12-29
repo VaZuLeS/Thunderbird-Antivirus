@@ -1548,7 +1548,7 @@ def check_hybrid_popup(m, base, out, report, display, baseline=False, actions=Fa
                 const status=b&&document.getElementById(b.getAttribute("aria-describedby"));
                 return !!status && !b.disabled && arguments[1].some(key=>
                     status.textContent.startsWith(window.wrappedJSObject.browser.i18n.getMessage(key)));''',
-                [controls['firstRescan'],['errorHostPermissionMissing','transferFailed'] if individual_approval else ['ui_045']],browser=popup))
+                [controls['firstRescan'],['scanNeedConsent'] if individual_approval else ['ui_045']],browser=popup))
             assert controls['unique']
             assert m.page('const b=document.getElementById(arguments[0]);return !b.disabled&&document.getElementById(b.getAttribute("aria-describedby")).textContent==="";',[controls['secondRescan']],browser=popup)
             actual=native_download(m,display,out,{'labelKey':'ui_035','index':1},'local-cdr-report.html',browser=options,button_browser=popup,save_button=True)
