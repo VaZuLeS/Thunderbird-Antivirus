@@ -56,6 +56,44 @@ test('opening the popup tolerates optional Hybrid Analysis field shapes without 
  }finally{f.close();}
 });
 
+test('late provider snapshots preserve a rescan in flight and its feedback only on the matching attachment',async()=>{
+ const scheduled=[];
+ let revision=0,finish,calls=0;
+ const record={attachments:['1.2','1.3'].map(partName=>({partName,attachment_name:partName+'.html',
+  hybrid_sha256:'a'.repeat(64),state:'KNOWN',report:{state:'COMPLETE',verdict:'clean'}}))};
+ const f=await popup(record,'en',{
+  getMessageAnalysis:async()=>({success:true,messageId:7,local:{state:'checked'},rows:[],scanJob:{id:'job',completed:revision}}),
+  uploadAttachment:request=>{calls++;assert.equal(request.partName,'1.2');return new Promise(resolve=>{finish=resolve;});},
+  setTimeout:(callback,delay)=>{if(delay===150)scheduled.push(callback);return scheduled.length;},clearTimeout(){}
+ });
+ const refresh=async()=>{revision++;await f.notify();assert.equal(scheduled.length,1);scheduled.shift()();await new Promise(setImmediate);};
+ try{
+  const doc=f.dom.window.document;
+  const buttons=()=>[...doc.querySelectorAll('#hybrid_analysis_api_content button[id^="btn-rescan-"]')];
+  const status=b=>doc.getElementById(b.getAttribute('aria-describedby')).textContent;
+  const [first,second]=buttons();
+  first.click();
+  await refresh();
+  assert.ok(first.isConnected&&first.disabled);
+  buttons()[0].click();
+  assert.equal(calls,1);
+  finish({status:'error',code:'EXTERNAL_ANALYSIS_DISABLED'});
+  await new Promise(setImmediate);
+  record.attachments.reverse();
+  await refresh();
+  assert.equal(buttons()[1],first);
+  assert.equal(buttons()[0],second);
+  assert.equal(status(first),f.catalog.scanNeedConsent.message);
+  assert.equal(status(second),'');
+  assert.equal(first.disabled,false);
+  record.attachments[1].report.verdict='malicious';
+  await refresh();
+  assert.equal(first.isConnected,false);
+  assert.equal(status(buttons()[1]),'');
+  assert.equal(calls,1);
+ }finally{f.close();}
+});
+
 test('the first source snapshot leaves freshly rendered report controls in place',async()=>{
  const scheduled=[];
  let state='idle';
@@ -77,7 +115,7 @@ test('the first source snapshot leaves freshly rendered report controls in place
   assert.equal(scheduled.length,1);
   scheduled[0]();
   await new Promise(setImmediate);
-  assert.notEqual(report(),initial);
+  assert.equal(report(),initial);
   assert.equal(f.reads.filter(action=>action==='getMessageAnalysisRecord').length,2);
  } finally {f.close();}
 });

@@ -277,7 +277,10 @@ if (!externalAnalysisConsent && apiContainer) {
     apiContainer.before(consentCard);
 }
 
+let storedAttachmentCards = new Map();
+let storedRead = 0;
 refreshStoredResults = async () => {
+const read = ++storedRead;
 try {
 
     let db;
@@ -285,6 +288,7 @@ try {
             let record;
             if (typeof ThundyAnalysis !== 'undefined') {
                 const result = await browser.runtime.sendMessage({action:'getMessageAnalysisRecord',messageId:message.id});
+                if (read !== storedRead || hybridReportDisposed) return;
                 if (!result?.success) throw new Error('Message resource inventory unavailable');
                 popupReportScope=result.reportScope || null;
                 record = result.record;
@@ -293,6 +297,10 @@ try {
                 record = await getFromStore(db, 'hybridanalysis', message.headerMessageId);
             }
             if (typeof ThundyAnalysis !== 'undefined' && typeof ThundyAnalysis.resources === 'function') record = ThundyAnalysis.resources(record);
+            if (read !== storedRead || hybridReportDisposed) return;
+            const previousCards = storedAttachmentCards;
+            const currentCards = new Map();
+            storedAttachmentCards = currentCards;
             popupLinkResources.clear();
             for (const [index,item] of (record?.links || []).entries()) popupLinkResources.set(item.url, item.analysisResourceRef || 'link:' + index);
             const liveContainer = apiContainer || document.getElementById('hybrid_analysis_api_content');
@@ -333,7 +341,7 @@ try {
                         } else if (att.report && record?.scanJobMeta || hasFinalStoredReport(att)) {
                             // FA-3: a finished protocol was already persisted; show it
                             // without a new provider request (the data is local).
-                            fetchTasks.push(buildStoredAttachmentReportTask(att, message));
+                            fetchTasks.push(buildStoredAttachmentReportTask(att, message, previousCards, currentCards));
                         } else if (!record?.scanJobMeta && externalAnalysisConsent && hybridAnalysisEnabled && apikey_hybridanalysis) {
                             fetchTasks.push((frag) =>
                                 get_hybrid_report_by_sha256({
@@ -381,7 +389,7 @@ try {
                             notice.textContent = uiText('reportDisplayFailed', 'A stored report could not be displayed. Other results remain available.');
                             taskFragment.appendChild(notice);
                         }
-                        if (taskFragment.hasChildNodes() && liveContainer) {
+                        if (read === storedRead && !hybridReportDisposed && taskFragment.hasChildNodes() && liveContainer) {
                             liveContainer.appendChild(taskFragment);
                         }
                     }));
@@ -400,6 +408,8 @@ try {
             }
     } finally { db?.close(); }
 } catch (error) {
+    if (read !== storedRead || hybridReportDisposed) return;
+    storedAttachmentCards.clear();
     // Do not log raw provider data, URLs, keys or potentially sensitive errors.
     console.error('Thundy popup analysis load failed', error instanceof TypeError ? 'invalid-data' : 'unavailable');
     let container = document.getElementById('hybrid_analysis_api_content');
@@ -1350,19 +1360,33 @@ async function persistHybridReport({ headerMessageId, sha256, attachmentName, re
  */
 function hasFinalStoredReport(item) { return !!item?.report && ThundyProviderResults.evaluate('hybridanalysis',item.report).completion === 'complete'; }
 
-function buildStoredAttachmentReportTask(att, message) {
-    return (frag) => render_hybrid_report_ui({
-        hybrid_sha: att.hybrid_sha256,
-        attachmentName: att.attachment_name,
-        messageId: message.id,
-        partName: att.partName,
-        headerMessageId: message.headerMessageId,
-        virustotal_stats: att.virustotal_stats,
-        json_data: att.report,assessment:ThundyProviderResults.stored('hybridanalysis',att),
-        jobId: att.hybrid_job_id,
-        submissionId: att.hybrid_submission_id,
-        fetched_at: att.report_fetched_at
-    }, frag);
+function buildStoredAttachmentReportTask(att, message, previousCards, currentCards) {
+    return (frag) => {
+        const input = {
+            hybrid_sha: att.hybrid_sha256,
+            attachmentName: att.attachment_name,
+            messageId: message.id,
+            partName: att.partName,
+            headerMessageId: message.headerMessageId,
+            virustotal_stats: att.virustotal_stats,
+            json_data: att.report,assessment:ThundyProviderResults.stored('hybridanalysis',att),
+            jobId: att.hybrid_job_id,
+            submissionId: att.hybrid_submission_id,
+            fetched_at: att.report_fetched_at
+        };
+        // A provider notification can arrive while a rescan is waiting for its
+        // reply. Keep the actual controls and their listeners for unchanged
+        // parts. Equal file hashes alone do not identify a MIME part.
+        if (!att.partName || !currentCards) return render_hybrid_report_ui(input, frag);
+        const signature = JSON.stringify([popupReportScope, input]);
+        const old = previousCards.get(att.partName);
+        previousCards.delete(att.partName);
+        const card = old?.signature === signature
+            ? frag.appendChild(old.card)
+            : render_hybrid_report_ui(input, frag);
+        currentCards.set(att.partName, {signature, card});
+        return card;
+    };
 }
 
 function buildStoredLinkReportTask(linkObj, headerMessageId) {
