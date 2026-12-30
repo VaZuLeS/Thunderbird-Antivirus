@@ -1549,6 +1549,24 @@ def check_hybrid_popup(m, base, out, report, display, baseline=False, actions=Fa
                 return !!status && !b.disabled && arguments[1].some(key=>
                     status.textContent.startsWith(window.wrappedJSObject.browser.i18n.getMessage(key)));''',
                 [controls['firstRescan'],['scanNeedConsent'] if individual_approval else ['ui_045']],browser=popup))
+            if individual_approval:
+                # A late provider update must not discard the result of a local action.
+                m.page('''return (async()=>{
+                  const b=window.wrappedJSObject.browser,page=await b.runtime.getBackgroundPage(),bg=page.wrappedJSObject||page;
+                  const message=await b.messages.get(arguments[0]),ready=await bg.getMessageAnalysisContext(message),context=ready.wrappedJSObject||ready;
+                  await bg.persistScanCoverage(message,"domains",bg.scanCoverage(3,3,3,0,"fixture"));
+                  context.event({provider:"urlhaus",scope:"domain",phase:"finish",state:"checked",
+                    verdict:"none",responded:true,observedAt:Date.now()});
+                  await context.flush();
+                })();''',[target],browser=options)
+                wait_for(lambda:m.page('''const area=document.getElementById("hybrid_analysis_api_content");
+                  const coverage=window.wrappedJSObject.browser.i18n.getMessage("coverageSummary",["3","3","3","0","0"]);
+                  return !!coverage&&area.textContent.includes(coverage)&&area.querySelectorAll("button[id^=btn-rescan-]").length===2;''',browser=popup))
+                state=m.page('''const b=document.getElementById(arguments[0]);
+                  const status=b&&document.getElementById(b.getAttribute("aria-describedby"));
+                  return {present:!!b,disabled:b?.disabled,consent:!!status&&status.textContent.startsWith(window.wrappedJSObject.browser.i18n.getMessage("scanNeedConsent")),
+                    ids:[...document.querySelectorAll("#hybrid_analysis_api_content button[id^=btn-rescan-]")].map(b=>b.id)};''',[controls['firstRescan']],browser=popup)
+                assert state['present'] and not state['disabled'] and state['consent'],(controls,state)
             assert controls['unique']
             assert m.page('const b=document.getElementById(arguments[0]);return !b.disabled&&document.getElementById(b.getAttribute("aria-describedby")).textContent==="";',[controls['secondRescan']],browser=popup)
             actual=native_download(m,display,out,{'labelKey':'ui_035','index':1},'local-cdr-report.html',browser=options,button_browser=popup,save_button=True)
