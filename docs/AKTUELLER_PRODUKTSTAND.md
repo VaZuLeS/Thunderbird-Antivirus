@@ -1,8 +1,8 @@
 # Aktueller Produktstand
 
-**Version 1.27.0 ist auf GitHub veröffentlicht.** Die XPI-SHA-256 lautet `eea9ac0c02ef781456b837f8b06917579b169cdcba4defced3ecd121d85427d0`. Die vier Release-Dateien wurden nach dem Download geprüft. [GitHub-Release](https://github.com/VaZuLeS/Thunderbird-Antivirus/releases/tag/v1.27.0) · [Veröffentlichungsnachweis](VEROEFFENTLICHUNG_1_27_0.md) · [Abnahme](live_test_1_27_0.md)
+**Version 1.27.1 ist auf GitHub veröffentlicht.** Die XPI-SHA-256 lautet `56dcc390dd9e18bc0cff1db87308231ab2f3747adb0832d48521082bce5513ff`. Die vier Release-Dateien wurden nach dem Download geprüft. [GitHub-Release](https://github.com/VaZuLeS/Thunderbird-Antivirus/releases/tag/v1.27.1) · [Veröffentlichungsnachweis](VEROEFFENTLICHUNG_1_27_1.md) · [Abnahme](live_test_1_27_1.md)
 
-In beiden E-Mail-Scans zeigen aufklappbare Details die Befunde von urlscan.io und Hybrid Analysis pro Link. Die automatische Übermittlung ist für beide Dienste standardmäßig ausgeschaltet. Firmen können Thundys Link- und Anhangschutz zentral einstellen und kontrollierte Öffnungs- und Speicherversuche optional per HTTPS melden. Die Nachrichtenansicht und das Linkprotokoll erklären Anbieterbefunde und Richtliniensperren. Der separate Python-Empfänger übernimmt die Zustellung an ein konfigurierbares Postfach. [Releaseumfang](releases/1.27.0.md) · [Python-Empfänger einrichten](python-receiver.md) · [Documentation in English](guide-en.md)
+Das Popup behält Rückmeldungen zu unveränderten Anhängen bei, wenn weitere Anbieterbefunde eintreffen. In beiden E-Mail-Scans zeigen aufklappbare Details die Befunde von urlscan.io und Hybrid Analysis pro Link. Die automatische Übermittlung ist für beide Dienste standardmäßig ausgeschaltet. Firmen können Thundys Link- und Anhangschutz zentral einstellen und kontrollierte Öffnungs- und Speicherversuche optional per HTTPS melden. Die Nachrichtenansicht und das Linkprotokoll erklären Anbieterbefunde und Richtliniensperren. Der separate Python-Empfänger übernimmt die Zustellung an ein konfigurierbares Postfach. [Releaseumfang](releases/1.27.1.md) · [Python-Empfänger einrichten](python-receiver.md) · [Documentation in English](guide-en.md)
 
 ## Funktionen und nachgewiesene Grenzen
 
@@ -26,7 +26,7 @@ In beiden E-Mail-Scans zeigen aufklappbare Details die Befunde von urlscan.io un
 
 ## Nachweise richtig lesen
 
-Der Veröffentlichungsnachweis verknüpft die geprüften Paketbytes und den Quellfingerprint mit den simulierten Anbieterprüfungen und den echten Thunderbird-Läufen. ATN-Signierung und automatische Updates bleiben offen. Frühere Kandidatenberichte behalten ihre eigenen Paketidentitäten. [Paket und Release-Dateien](audits/release-1.27.0.json) · [Release-CI](https://github.com/VaZuLeS/Thunderbird-Antivirus/actions/runs/52598963985)
+Der Veröffentlichungsnachweis verknüpft die geprüften Paketbytes und den Quellfingerprint mit den simulierten Anbieterprüfungen und den echten Thunderbird-Läufen. ATN-Signierung und automatische Updates bleiben offen. Frühere Kandidatenberichte behalten ihre eigenen Paketidentitäten. [Paket und Release-Dateien](audits/release-1.27.1.json) · [Release-CI](https://github.com/VaZuLeS/Thunderbird-Antivirus/actions/runs/52653089321)
 
 Nach dem GitHub-Pages-Deployment prüft der Workflow den öffentlichen Spracheinstieg, die aktuelle Dokumentation und die Downloadlinks aller sechs Sprachseiten. Er lädt das verlinkte XPI und die Prüfsummendatei per HTTPS und vergleicht beide mit der veröffentlichten Paketidentität. [Pages-Workflow](https://github.com/VaZuLeS/Thunderbird-Antivirus/actions/workflows/pages.yml)
 
