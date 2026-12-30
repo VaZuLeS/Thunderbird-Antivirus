@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.27.1 — 2026-12-30
+
+- Keep rescan controls and feedback attached to the correct unchanged MIME part when provider results refresh. Ignore stale replies from older report reads.
+- Cover overlapping reads and identical attachments in regression tests. Update development dependencies used for extension validation.
+- [Release notes in German and English](docs/releases/1.27.1.md)
+
 ## 1.27.0 — 2026-12-29
 
 - Show per-link verdicts, scanner warnings, incomplete results and risk contributions from Hybrid Analysis and urlscan.io.
