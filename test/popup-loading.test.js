@@ -94,6 +94,34 @@ test('late provider snapshots preserve a rescan in flight and its feedback only 
  }finally{f.close();}
 });
 
+test('stale report reads cannot replace newer cards or clear them on failure',async()=>{
+ const scheduled=[],pending=[];
+ let revision=0;
+ const snapshot=scope=>({success:true,reportScope:scope,record:{attachments:[{
+  partName:'1.2',attachment_name:'report.pdf',hybrid_sha256:'a'.repeat(64),state:'KNOWN',
+  report:{state:'COMPLETE',verdict:'clean'}
+ }]}});
+ const f=await popup({},'en',{
+  getMessageAnalysis:async()=>({success:true,messageId:7,local:{state:'checked'},rows:[],scanJob:{id:'job',completed:revision}}),
+  getMessageAnalysisRecord:()=>revision===0?snapshot('initial'):new Promise((resolve,reject)=>pending.push({resolve,reject})),
+  setTimeout:(callback,delay)=>{if(delay===150)scheduled.push(callback);return scheduled.length;},clearTimeout(){}
+ });
+ const button=()=>f.dom.window.document.querySelector('#hybrid_analysis_api_content button[id^="btn-rescan-"]');
+ try{
+  const initial=button();
+  for(revision=1;revision<=3;revision++){await f.notify();scheduled.shift()();}
+  assert.equal(pending.length,3);
+  pending[2].resolve(snapshot('new'));
+  await new Promise(setImmediate);
+  const latest=button();
+  assert.ok(latest&&latest!==initial);
+  pending[1].resolve(snapshot('old'));
+  pending[0].reject(Error('previous read failed'));
+  await new Promise(setImmediate);
+  assert.equal(button(),latest);
+ }finally{f.close();}
+});
+
 test('the first source snapshot leaves freshly rendered report controls in place',async()=>{
  const scheduled=[];
  let state='idle';
@@ -111,11 +139,12 @@ test('the first source snapshot leaves freshly rendered report controls in place
   assert.equal(scheduled.length,0);
   assert.equal(f.reads.filter(action=>action==='getMessageAnalysisRecord').length,1);
   state='completed';
+  record.attachments[0].report.verdict='malicious';
   await f.notify();
   assert.equal(scheduled.length,1);
   scheduled[0]();
   await new Promise(setImmediate);
-  assert.equal(report(),initial);
+  assert.notEqual(report(),initial);
   assert.equal(f.reads.filter(action=>action==='getMessageAnalysisRecord').length,2);
  } finally {f.close();}
 });

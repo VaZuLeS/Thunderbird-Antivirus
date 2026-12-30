@@ -1508,11 +1508,9 @@ def check_hybrid_popup(m, base, out, report, display, baseline=False, actions=Fa
     if actions:
         individual_approval=m.page('''return (async()=>{const b=window.wrappedJSObject.browser,rows=[];
           const raw=await b.runtime.getBackgroundPage(),bg=raw.wrappedJSObject||raw;
-          window.wrappedJSObject.__popupReads=0;
-          const observer=request=>{if(request?.action==="getMessageAnalysisRecord"&&request.messageId===arguments[0])window.wrappedJSObject.__popupReads++;
-            if(["uploadAttachment","prepareProviderTransfer","downloadDisarmed"].includes(request?.action))rows.push({action:request.action,messageId:request.messageId,partName:request.partName});};
+          const observer=request=>{if(["uploadAttachment","prepareProviderTransfer","downloadDisarmed"].includes(request?.action))rows.push({action:request.action,messageId:request.messageId,partName:request.partName});};
           window.wrappedJSObject.__reportActionRows=rows;window.wrappedJSObject.__reportActionObserver=observer;
-          b.runtime.onMessage.addListener(observer);return typeof bg.prepareProviderTransfer==='function';})();''',[target])
+          b.runtime.onMessage.addListener(observer);return typeof bg.prepareProviderTransfer==='function';})();''')
     m.js('window.gTabmail.switchToTab(window.gTabmail.tabInfo.filter(tab=>tab.mode.name==="mailMessageTab").at(-1));')
     wait_for(lambda:m.page('return !!document.getElementById("thundy-analysis-status");'))
     if not baseline:
@@ -1553,20 +1551,17 @@ def check_hybrid_popup(m, base, out, report, display, baseline=False, actions=Fa
                 [controls['firstRescan'],['scanNeedConsent'] if individual_approval else ['ui_045']],browser=popup))
             if individual_approval:
                 # A late provider update must not discard the result of a local action.
-                m.page('''const area=document.getElementById("hybrid_analysis_api_content");
-                  const observer=new MutationObserver(()=>{area.dataset.refreshed="true";observer.disconnect();});
-                  observer.observe(area,{childList:true});''',browser=popup)
-                count=m.page('''return (async()=>{
-                  const w=window.wrappedJSObject,b=w.browser,id=arguments[0],page=await b.runtime.getBackgroundPage(),bg=page.wrappedJSObject||page;
-                  const ready=await bg.getMessageAnalysisContext(await b.messages.get(id)),context=ready.wrappedJSObject||ready;
-                  const before=w.__popupReads;
-                  context.event({provider:"urlscan",scope:"report",resource:"message",phase:"finish",
-                    state:"checked",verdict:"clean",responded:true,observedAt:Date.now()});
-                  await context.flush();return before;
+                m.page('''return (async()=>{
+                  const b=window.wrappedJSObject.browser,page=await b.runtime.getBackgroundPage(),bg=page.wrappedJSObject||page;
+                  const message=await b.messages.get(arguments[0]),ready=await bg.getMessageAnalysisContext(message),context=ready.wrappedJSObject||ready;
+                  await bg.persistScanCoverage(message,"domains",bg.scanCoverage(3,3,3,0,"fixture"));
+                  context.event({provider:"urlhaus",scope:"domain",phase:"finish",state:"checked",
+                    verdict:"none",responded:true,observedAt:Date.now()});
+                  await context.flush();
                 })();''',[target],browser=options)
-                wait_for(lambda:m.page('return window.wrappedJSObject.__popupReads>arguments[0];',[count],browser=options))
                 wait_for(lambda:m.page('''const area=document.getElementById("hybrid_analysis_api_content");
-                  return area.dataset.refreshed==="true"&&area.querySelectorAll("button[id^=btn-rescan-]").length===2;''',browser=popup))
+                  const coverage=window.wrappedJSObject.browser.i18n.getMessage("coverageSummary",["3","3","3","0","0"]);
+                  return !!coverage&&area.textContent.includes(coverage)&&area.querySelectorAll("button[id^=btn-rescan-]").length===2;''',browser=popup))
                 state=m.page('''const b=document.getElementById(arguments[0]);
                   const status=b&&document.getElementById(b.getAttribute("aria-describedby"));
                   return {present:!!b,disabled:b?.disabled,consent:!!status&&status.textContent.startsWith(window.wrappedJSObject.browser.i18n.getMessage("scanNeedConsent")),
