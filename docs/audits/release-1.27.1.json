@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "kind": "thundy-published-release-verification",
+  "verified": true,
+  "releaseTag": "v1.27.1",
+  "releaseId": 503276796,
+  "releaseUrl": "https://github.com/VaZuLeS/Thunderbird-Antivirus/releases/tag/v1.27.1",
+  "githubImmutableRelease": false,
+  "publishedAt": "2026-12-30T01:32:52Z",
+  "verifiedAt": "2026-12-30T01:34:03.842209Z",
+  "releaseRun": 52653089321,
+  "tagCommit": "fe94193a1ff421ef3ea972671c1a849593c438f7",
+  "xpiSha256": "56dcc390dd9e18bc0cff1db87308231ab2f3747adb0832d48521082bce5513ff",
+  "sourceFingerprint": "543996fc23faa8203cfa1be944d2a024b12111e5a48935f651dd1b6c829da838",
+  "assets": [
+    {
+      "name": "SHA256SUMS.txt",
+      "bytes": 87,
+      "sha256": "2c33bf533506b7691a8d54fe2b7ddf6c6f3b19e3d50724851f69ef369ab7c094",
+      "githubAssetId": 968656926
+    },
+    {
+      "name": "acceptance-1.27.1.json",
+      "bytes": 835745,
+      "sha256": "3f6c283e4bd0000792d34aed0ed85cdfdab97c284da4e33a4112ed523ee9b1c1",
+      "githubAssetId": 968656924
+    },
+    {
+      "name": "thundy-av-1.27.1.xpi",
+      "bytes": 1059822,
+      "sha256": "56dcc390dd9e18bc0cff1db87308231ab2f3747adb0832d48521082bce5513ff",
+      "githubAssetId": 968656932
+    },
+    {
+      "name": "thundy-python-receiver-1.27.1.zip",
+      "bytes": 52605,
+      "sha256": "9db05b36fa3c269cddc18ebb10b8a098600a22ca4fc43821864baea6ec2a900f",
+      "githubAssetId": 968656930
+    }
+  ],
+  "upgradeAndRestoreCases": 12,
+  "clientTargets": [
+    {
+      "target": "current",
+      "version": "153.9.0",
+      "platform": "Linux CI"
+    },
+    {
+      "target": "minimum",
+      "version": "140.12.0",
+      "platform": "Linux CI"
+    }
+  ],
+  "browserLanguages": [
+    "de",
+    "en",
+    "es",
+    "fr",
+    "it",
+    "pl"
+  ],
+  "limits": {
+    "unsignedEvidence": true,
+    "syntheticProviderResponses": true,
+    "realProviderAccountsVerified": false,
+    "windowsVerified": false,
+    "macosVerified": false,
+    "screenReadersVerified": false,
+    "automaticUpdateChannelVerified": false
+  },
+  "verificationScope": "Independent public downloads verified all asset hashes, the extension and receiver packages, the release commit and the package-bound acceptance evidence."
+}

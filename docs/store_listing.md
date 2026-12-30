@@ -1,4 +1,4 @@
-> Aktueller GitHub-Release-Stand **1.27.0** (unsignierte Distribution). ATN-Signierung und Review bleiben separat offen: [aktueller Stand](AKTUELLER_PRODUKTSTAND.md), [versionsgebundene Prüfung](live_test_1_27_0.md), [Datenmatrix](privacy_policy.md).
+> Aktueller GitHub-Release-Stand **1.27.1** (unsignierte Distribution). ATN-Signierung und Review bleiben separat offen: [aktueller Stand](AKTUELLER_PRODUKTSTAND.md), [versionsgebundene Prüfung](live_test_1_27_1.md), [Datenmatrix](privacy_policy.md).
 
 # Store-Listing — Thundy AV (final copy package)
 

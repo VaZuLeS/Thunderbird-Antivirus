@@ -1,6 +1,6 @@
 # Abnahmeprotokoll 1.27.1
 
-Die Tabelle dokumentiert eine Auswahl aus den lokalen Tests in `test/popup-loading.test.js`. Die Tests verwenden kontrollierte Anbieterantworten. Die Paketprüfung erfolgt zusätzlich in der Release-CI.
+Die Tabelle dokumentiert eine Auswahl aus den lokalen Tests in `test/popup-loading.test.js`. Die Tests verwenden kontrollierte Anbieterantworten. Die [Release-CI](https://github.com/VaZuLeS/Thunderbird-Antivirus/actions/runs/52653089321) prüfte die Popup-Korrektur und zwölf Upgrade- und Wiederherstellungsfälle mit Thunderbird 140.12.0 und 153.9.0 unter Linux. [Paketnachweis](audits/release-1.27.1.json)
 
 | ID | Prüffall | Status | Nachweis |
 | --- | --- | --- | --- |
