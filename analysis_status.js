@@ -1060,7 +1060,7 @@ const ThundyAnalysis = (() => {
             const automatic = state === 'blocked' && automaticBlock(job);
             const blockedKey = job?.manualAllowed === false ? 'scanBlockedConsent' :
                 automatic === 'manual' ? 'scanBlockedManual' : automatic === 'sender' ? 'scanBlockedSender' : 'scanState_blocked';
-            const finished = !busy && job?.total > 0 && job.completed === job.total &&
+            const finished = !busy && !job?.coverage?.incomplete && job?.total > 0 && job.completed === job.total &&
                 (state === 'incomplete' || state === 'pending' && Boolean(job.finishedAt));
             const label = finished ? t('scanState_completed') : state === 'blocked' ? t(blockedKey) : state === 'loading' ? t('analysisRunningHeading') :
                 state === 'idle' ? local ? localLabel : t('scanState_idle') :

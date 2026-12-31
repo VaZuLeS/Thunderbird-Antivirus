@@ -805,10 +805,11 @@ for(const fresh of [null,{success:false},{success:true,messageId:8,contextToken:
 for(const lang of ['en','de','fr','es','it','pl'])test('scan omissions and archive refusal remain visible in both views: '+lang,()=>{
  const a=model(),catalog=JSON.parse(fs.readFileSync('_locales/'+lang+'/messages.json')),dom=new JSDOM('<html><body></body></html>');
  try{
-  const data={messageId:7,local:{state:'checked'},rows:[],scanJob:{state:'completed',reason:'source_capacity',manualAllowed:true,coverage:{incomplete:true,attachments:{total:2,prepared:1,readFailed:1},urls:{total:101,selected:100,omitted:1}}}};
+  const data={messageId:7,local:{state:'checked'},rows:[],scanJob:{state:'completed',total:1,completed:1,reason:'source_capacity',manualAllowed:true,coverage:{incomplete:true,attachments:{total:2,prepared:1,readFailed:1},urls:{total:101,selected:100,omitted:1}}}};
   const c=vm.createContext({document:dom.window.document,URL,Date,data,labels:a.labels(k=>catalog[k]?.message),browser:{runtime:{sendMessage:async()=>({})}}});
   vm.runInContext('('+a.render.toString()+')(data,labels);',c);
   const root=dom.window.document.getElementById('thundy-analysis-status').shadowRoot;
+  assert.equal(dom.window.document.getElementById('thundy-scan-progress').shadowRoot.querySelector('.scan-state').textContent,catalog.scanState_incomplete.message);
   assert.ok(root.textContent.includes(catalog.scanCoverage_read_failed.message));assert.ok(root.textContent.includes(catalog.scanCoverage_resource_limit.message));
   assert.ok(root.textContent.includes(catalog.scanFailure_source_capacity.message));assert.ok(root.textContent.includes('1 / 2'));assert.ok(root.textContent.includes('100 / 101'));
   assert.equal([...root.querySelectorAll('h2')].some(el=>!el.closest('[hidden]')&&el.textContent===catalog.analysisSimpleNone.message),false);
