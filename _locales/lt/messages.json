@@ -1,4 +1,9 @@
 {
+  "queueTitle": {"message":"Patikrų eilė"},
+  "scanNoThreatYet": {"message": "Kol kas grėsmių neaptikta"},
+  "scanNoAssessment": {"message": "Įvertinti nepavyko"},
+  "scanResults": {"message": "Rezultatai"},
+  "scanMissing": {"message": "Trūkstami rezultatai"},
   "autoUrlTitle": {
     "message": "Automatiškai siųsti nuorodas"
   },

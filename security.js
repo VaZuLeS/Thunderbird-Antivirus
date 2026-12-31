@@ -190,8 +190,19 @@ const ThundySecurity = (() => {
         // Stopping transfers is always available, but cannot smuggle other edits.
         if (!(Object.keys(values).length===1 && values.externalAnalysisConsent===false)) await authorized(sender,token);
         else if (!sender?.id || sender.id!==browser.runtime.id) throw error('ADMIN_PAGE_REQUIRED');
-        const allowed = new Set(['apikey','virustotalApikey','urlhausApikey','urlscanApikey','disabledProviders','privacyTier','alwaysManual','scanMode','submitUrlscan','submitHybrid','autoScanLinks','timeOfClickProtection','ipReputationEnabled','ipReputationProvider','ipReputationApiKey','externalAnalysisConsent','scanningEnabledSenders','trustedAuthServers','customWhitelist','customBlacklist','onboardingState','thundyAppearance','thundyAccent','thundyDensity','analysisDefaultView','analysisShowHybridDetails','enterpriseProfile','enterpriseConfiguration','enterpriseProfileSelection']);
+        const allowed = new Set(['queueSettings','apikey','virustotalApikey','urlhausApikey','urlscanApikey','disabledProviders','privacyTier','alwaysManual','scanMode','submitUrlscan','submitHybrid','autoScanLinks','timeOfClickProtection','ipReputationEnabled','ipReputationProvider','ipReputationApiKey','externalAnalysisConsent','scanningEnabledSenders','trustedAuthServers','customWhitelist','customBlacklist','onboardingState','thundyAppearance','thundyAccent','thundyDensity','analysisDefaultView','analysisShowHybridDetails','enterpriseProfile','enterpriseConfiguration','enterpriseProfileSelection']);
         if (Object.keys(values).some(k=>!allowed.has(k))) throw error('SETTINGS_INVALID');
+        if ('queueSettings' in values) {
+            const prefs=values.queueSettings;
+            if(!prefs||!ThundyQueue.days.includes(prefs.days))throw error('SETTINGS_INVALID');
+            for(const [provider,config] of Object.entries(prefs)){
+                if(provider==='days')continue;
+                if(!Object.hasOwn(ThundyProviders.registry,provider)||!Number.isInteger(config?.delay)||config.delay<1||config.delay>86400)throw error('SETTINGS_INVALID');
+                for(const [kind,value] of Object.entries(config)){
+                    if(kind!=='delay'&&(!['hash','search','report','url','file'].includes(kind)||typeof value!=='boolean'))throw error('SETTINGS_INVALID');
+                }
+            }
+        }
         if ('timeOfClickProtection' in values && (await effective()).managed.links) throw error('POLICY_MANAGED');
         for (const key of ['submitUrlscan','submitHybrid']) {
             if (key in values && typeof values[key] !== 'boolean') throw error('SETTINGS_INVALID');

@@ -290,12 +290,18 @@ async function getMessageAnalysisContext(message, tabId = null, inventory = {}) 
                 },
                 cached(provider, scope, verdict, observedAt) { context.event({ provider, scope, phase: 'cache', state: verdict === 'unknown' ? 'received' : 'checked', verdict, observedAt }); },
                 setAttachmentInventory(attachments) { listedAttachments = attachments; },
-                forAttachment(partName, name, hash) { if (name != null) currentParts.set(String(partName), name); if (/^[0-9a-f]{64}$/i.test(hash || '')) verifiedHashes.set(String(partName), hash.toLowerCase()); return ThundyAnalysis.bind(context, ['attachment:' + partName]); },
+                forAttachment(partName, name, hash) { if (name != null) currentParts.set(String(partName), name); if (/^[0-9a-f]{64}$/i.test(hash || '')) verifiedHashes.set(String(partName), hash.toLowerCase()); return {...ThundyAnalysis.bind(context, ['attachment:' + partName]),queueTarget:['attachment:'+partName,hash]}; },
                 async resourceRecord() {
                     const saved = sourceRecord(await getFromStore(await getSharedDB(), 'hybridanalysis', key,messageReportOptions(message)));
                     if (!saved) return null;
                     // Unbound legacy findings may remain unknown summaries, never named popup resources.
                     return {...saved,attachments:(saved.attachments || []).filter(item => item.partName && currentParts.get(String(item.partName)) === item.attachment_name)};
+                },
+                linkResource(url) {
+                    const address = canonicalHttpUrl(url);
+                    if (!address) return null;
+                    currentLinks.add(address);
+                    return linkRef(address, nextLinkIndex);
                 },
                 linkTarget(ref) {
                     for (const [url, bound] of linkRefs) {
@@ -348,6 +354,12 @@ async function getMessageAnalysisContext(message, tabId = null, inventory = {}) 
                             if (b && b.active) {
                                 backoffs[host] = { active: true, remainingSeconds: b.remainingSeconds };
                             }
+                        }
+                    }
+                    if(typeof ThundyQueue!=='undefined'){
+                        for(const lock of await ThundyQueue.all('blocks')){
+                            const host=ThundyProviders.registry[lock.provider]?.hosts[0];
+                            if(host&&lock.until>Date.now())backoffs[host]={active:true,remainingSeconds:Math.ceil((lock.until-Date.now())/1000)};
                         }
                     }
                     const security = typeof ThundySecurity !== 'undefined' ? await ThundySecurity.read() : null;
@@ -527,7 +539,7 @@ function clearAnalysisMemory() {
     attachmentDownloads?.clear();
     if(typeof ThundyScans !== 'undefined')ThundyScans.invalidate({silent:true,clear:true});
     if(typeof clearReportArchiveWarnings === 'function')clearReportArchiveWarnings();
-    apiGateway?.clearBackoffs?.();
+    // Quota locks outlive the analysis cache.
     urlhausCache.clear();ipReputationCache.clear();vtCache.clear();knownSendersCache.clear();
     for(const ready of messageAnalyses.values())Promise.resolve(ready).then(context=>context.dispose()).catch(()=>{});
     messageAnalyses.clear();
@@ -784,7 +796,7 @@ async function processAndUploadUrls(message, filteredUrls) {
 
 
 
-async function checkIPReputation(receivedHeaders, analysisContext = null) {
+async function checkIPReputation(receivedHeaders, analysisContext = null, onlyIp = null) {
     if (analysisContext && typeof ThundyAnalysis !== 'undefined') analysisContext = ThundyAnalysis.bind(analysisContext, ['message']);
     let maliciousIps = [];
     if (ipReputationProvider !== "none" && ipReputationApiKey && providerEnabled(ipReputationProvider,"ip")) {
@@ -811,6 +823,8 @@ async function checkIPReputation(receivedHeaders, analysisContext = null) {
 
         for (let i = 0; i < Math.min(publicIps.length, 20); i++) {
             const ip = publicIps[i];
+            if (onlyIp && ip !== onlyIp) continue;
+            const ipContext = analysisContext ? {...analysisContext,queueTarget:[ip]} : null;
             if (ipReputationCache.has(ip)) {
                 const cached = ipReputationCache.get(ip);
                 if (cached instanceof Promise) {
@@ -825,9 +839,9 @@ async function checkIPReputation(receivedHeaders, analysisContext = null) {
             let promise = (async () => {
                 try {
                     if (ipReputationProvider === "abuseipdb") {
-                        return await checkAbuseIPDB(ip, ipReputationApiKey, analysisContext);
+                        return await checkAbuseIPDB(ip, ipReputationApiKey, ipContext);
                     } else if (ipReputationProvider === "virustotal") {
-                        return await checkVirusTotalIP(ip, ipReputationApiKey, analysisContext);
+                        return await checkVirusTotalIP(ip, ipReputationApiKey, ipContext);
                     }
                 } catch(e) { Logger.error(e); }
                 // null = "not checked" (error, missing permission, ...) - must not
@@ -3536,7 +3550,7 @@ async function savePopupHybridReport(request) {
     return saved;
 }
 
-async function handleManualUpload(messageId, partName, attachmentName, hash, headerMessageId, authorize = null) {
+async function handleManualUpload(messageId, partName, attachmentName, hash, headerMessageId, authorize = null, queueContext = {}) {
     if (!providerEnabled('hybridanalysis')) throw typedError('PROVIDER_DISABLED',msg('analysisReason_provider_disabled'));
     if (!apikey_hybridanalysis) throw new Error(uiText('ui_086', 'API-Key fehlt.'));
     assertExternalAnalysisAllowed();
@@ -3593,7 +3607,7 @@ async function handleManualUpload(messageId, partName, attachmentName, hash, hea
     assertExternalAnalysisAllowed();
     if (!tierAtLeast('balanced')) throw typedError(TIER_BLOCKS_UPLOAD, msg('errorTierUploadBlocked'));
     const options = getHybridAnalysisOptions('POST', formData);
-    options.analysisContext = {...analysisContext, validateResponse};
+    options.analysisContext = {...analysisContext,...queueContext, validateResponse,queueTarget:['attachment:'+partName,digest]};
     options.authorizeTransfer = authorize?.(formData);
     options.url = url;
     const response = await apiGateway.fetchWithTimeout(options.url, options, 60000);

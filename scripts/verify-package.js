@@ -27,6 +27,7 @@ const ALLOWED_FILES = [
   'sanitize.js',
   'scan_policy.js',
   'scan_jobs.js',
+  'queue_store.js', 'queue_worker.js', 'queue_open.js', 'queue.html', 'queue_ui.js', 'queue.css',
   'providers.js',
   'message_ui.js',
   'vendor/tldts.js',
@@ -90,6 +91,7 @@ const REQUIRED_FILES = [
   'sanitize.js',
   'scan_policy.js',
   'scan_jobs.js',
+  'queue_store.js', 'queue_worker.js', 'queue_open.js', 'queue.html', 'queue_ui.js', 'queue.css',
   'providers.js',
   'message_ui.js',
   'vendor/tldts.js',
@@ -159,7 +161,8 @@ const FORBIDDEN = [
 // Generator sources stay excluded; retain a small, explicit size budget.
 // Include the complete protection, consent and scan workflow in all 24 catalogs.
 // Per-service URL consent and link findings in all catalogs (+64 KiB).
-const MAX_UNCOMPRESSED_BYTES = (4224 + Math.max(0, catalogFiles.length - 24) * 256) * 1024;
+// Persistent check queue, scheduler, settings and viewer (+64 KiB).
+const MAX_UNCOMPRESSED_BYTES = (4288 + Math.max(0, catalogFiles.length - 24) * 256) * 1024;
 
 /**
  * Picks the artifact to check. `web-ext` writes one ZIP per version into the
@@ -197,7 +200,7 @@ function selectArtifact(artifactsDir) {
 
 
 function listPackage(artifactPath) {
-  const output = execFileSync('python3', ['-c', `
+  const output = execFileSync(process.platform==='win32'?'python':'python3', ['-c', `
 import json, sys, zipfile
 z = zipfile.ZipFile(sys.argv[1])
 print(json.dumps([{"name": i.filename, "size": i.file_size} for i in z.infolist()]))

@@ -1,4 +1,9 @@
 {
+  "queueTitle": {"message":"Controlewachtrij"},
+  "scanNoThreatYet": {"message": "Tot nu toe geen bedreigingen ontdekt"},
+  "scanNoAssessment": {"message": "Geen beoordeling mogelijk"},
+  "scanResults": {"message": "Resultaten"},
+  "scanMissing": {"message": "Ontbrekende resultaten"},
   "autoUrlTitle": {
     "message": "Links automatisch verzenden"
   },

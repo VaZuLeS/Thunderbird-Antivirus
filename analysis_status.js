@@ -253,7 +253,18 @@ const ThundyAnalysis = (() => {
             for (const resource of refs) valid = context.event({...event, resource}) || valid;
             return valid;
         };
-        return {diagnosticRun:context.diagnosticRun||null,event:apply, cached(provider,scope,verdict,observedAt) { return apply({provider,scope,verdict,observedAt,phase:'cache',state:verdict === 'unknown' ? 'received' : 'checked'}); }};
+        const findings=(context.model?.data?.rows||[]).filter(row=>refs.includes(row.resource));
+        const malicious=new Set(findings.filter(row=>row.verdict==='malicious').map(row=>row.provider));
+        const score=context.model?.data?.local?.heuristicScore;
+        const queueRisk=malicious.size>1?'critical':malicious.size?'high':
+            findings.some(row=>row.verdict==='suspicious')?'medium':
+            findings.some(row=>row.state==='checked'&&row.verdict==='none')?'clean':
+            Number.isFinite(score)&&score>0?(score>=50?'high':score>=25?'medium':'low'):'unknown';
+        return {messageId:context.messageId,queueRefs:refs,queueRisk,
+            queueRetry:context.queueRetry,queueKindExpected:context.queueKindExpected,
+            queueManual:context.queueManual,queueBackground:context.queueBackground,
+            queueTarget:refs.map(ref=>context.linkTarget?.(ref)||ref),
+            diagnosticRun:context.diagnosticRun||null,event:apply, cached(provider,scope,verdict,observedAt) { return apply({provider,scope,verdict,observedAt,phase:'cache',state:verdict === 'unknown' ? 'received' : 'checked'}); }};
     }
     function history(record, excludeId = null, unboundRows = []) {
         const result = {rows:[],truncated:false}, seen = new Set();
@@ -876,7 +887,7 @@ const ThundyAnalysis = (() => {
         if (data.reportArchiveBlocked) card.append(n('p',t('analysisReportArchiveBlocked'),'warning'));
         card.append(n('p', t('analysisLimit'), 'muted'));
         const hiddenWarning = hiddenVerdict ? t('analysisVerdict_' + hiddenVerdict) : '';
-        const announcement = [mode, localLabel, localScoreText, archivedReasons[0], sourceDataIncomplete ? t('analysisStoredDataIncomplete') : '', rows.length ? phase : '', historyRows.length ? t('analysisHistoryTitle') : '', historicalWarning || hiddenHistoricalWarning ? t('analysisHistoryFlagged') : '', data.sourcePersistenceFailed ? persistenceMessage : '', data.reportArchiveBlocked ? t('analysisReportArchiveBlocked') : '', ...Object.entries(brands).filter(([provider]) => rows.some(row => row.provider === provider)).map(([,brand]) => brand), strongest ? t('analysisVerdict_' + strongest) : '', hiddenWarning].filter(Boolean).join(' · ');
+        const announcement = [mode, scanJob?.total && t('scanProgress')+' '+scanJob.completed+' / '+scanJob.total, localLabel, localScoreText, archivedReasons[0], sourceDataIncomplete ? t('analysisStoredDataIncomplete') : '', rows.length ? phase : '', historyRows.length ? t('analysisHistoryTitle') : '', historicalWarning || hiddenHistoricalWarning ? t('analysisHistoryFlagged') : '', data.sourcePersistenceFailed ? persistenceMessage : '', data.reportArchiveBlocked ? t('analysisReportArchiveBlocked') : '', ...Object.entries(brands).filter(([provider]) => rows.some(row => row.provider === provider)).map(([,brand]) => brand), strongest ? t('analysisVerdict_' + strongest) : '', hiddenWarning].filter(Boolean).join(' · ');
         const changed = host.dataset.announcement !== announcement;
         const technicalDetails = inline ? details('provider-technical',t('hybridReportTechnical')) : card;
         for(const row of rows) {
@@ -898,18 +909,49 @@ const ThundyAnalysis = (() => {
         }
         if(inline && technicalDetails.children.length>1)card.append(technicalDetails);
         const overview=n('div','','card');
-        const scanRunning = jobBusy || running || waiting || rows.some(row => row.completion === 'pending') ||
-            ['unrecorded','pending'].includes(data.local?.state);
+        const ended = ['completed','incomplete','failed','pending'].includes(scanJob?.state);
+        const scanRunning = jobBusy || !ended && (running || waiting || rows.some(row => row.completion === 'pending') ||
+            ['unrecorded','pending'].includes(data.local?.state));
+        // Older saved jobs have counters and provider rows but no per-step inventory.
+        const listed = Array.isArray(scanJob?.steps) && scanJob.steps.length > 0;
+        const byTarget = new Map();
+        const keyFor = row => row.provider + ':' + (row.resource || 'message');
+        for (const row of validRows) {
+            const key = keyFor(row);
+            const previous = byTarget.get(key);
+            // A receipt or failed follow-up cannot erase a usable finding.
+            const priority = rank(row);
+            const prior = previous ? rank(previous) : 0;
+            if (!previous || priority > prior || priority === prior && (row.state === 'checked' || previous.state !== 'checked')) {
+                byTarget.set(key,row);
+            }
+        }
+        const plan = listed ? scanJob.steps : Array.from(byTarget.values());
+        const results = plan.map(step => {
+            const row = byTarget.get(keyFor(step));
+            const known = ['none','suspicious','malicious'].includes(row?.verdict);
+            const complete = known && row.state === 'checked' && (!row.completion || row.completion === 'complete');
+            const failed = !complete && (step.state === 'failed' || row?.state === 'failed');
+            return {step,row,known,complete,failed};
+        });
+        const available = results.filter(result=>result.known).length;
+        const missing = results.filter(result=>!result.known && (ended || result.failed || result.step.state==='checked')).length;
+        const partialResults = results.some(result=>!result.complete);
+        const terminalPartial = ended && (partialResults || scanJob.assessmentIncomplete || scanJob.state !== 'completed');
+        const external = results.length > 0 || ended && scanJob.total > 0;
         const linkChecks = Array.isArray(data.linkChecks) ? data.linkChecks : [];
         const incompleteLinks = linkChecks.some(link=>link.results.some(r=>showsProvider(r.provider) &&
             (!Array.isArray(data.inlineProviderIds) || inlineIds.has(r.provider)) &&
             (r.completion!=='complete' || r.verdict==='unknown')));
-        const uncertain = incompleteLinks || scanJob?.coverage?.incomplete === true || scanJob?.assessmentIncomplete === true ||
+        const uncertain = partialResults || incompleteLinks || scanJob?.coverage?.incomplete === true || scanJob?.assessmentIncomplete === true ||
             ['pending','incomplete','failed','deferred'].includes(scanJob?.state) || data.unavailable ||
             sourceDataIncomplete || localLimited || !local || !localScoreValid || failures || incomplete || rows.some(row => row.verdict === 'unknown');
         const title = strongest === 'malicious' || hiddenVerdict === 'malicious' ? 'analysisSimpleDanger' :
             flagged.length || hiddenVerdict || archivedReasons.length || localScoreValid && heuristicScore > 0 ? 'analysisSimpleCaution' :
+            external && available && (uncertain || scanRunning) ? 'scanNoThreatYet' :
             scanRunning && !data.unavailable ? 'analysisRunningHeading' :
+            (external && !available && (terminalPartial || partialResults) || scanJob?.state==='blocked' && !available) ? 'scanNoAssessment' :
+            external && available && !uncertain ? 'analysisSimpleNone' :
             uncertain ? 'analysisSimpleIncomplete' : data.sourcePersistenceFailed || data.reportArchiveBlocked ?
                 'analysisSimpleDocumentationIncomplete' : 'analysisLocalNoFinding';
 
@@ -927,6 +969,7 @@ const ThundyAnalysis = (() => {
 .scan-state,.finding-badge{box-sizing:border-box;min-inline-size:0;max-inline-size:100%;}
 .scan-state{font-weight:650;}
 .finding-badge{--indicator-color:var(--text-muted,#536579);border:1px solid currentColor;border-radius:6px;padding:1px 6px;color:var(--indicator-color);}
+.finding-badge[data-finding=partial]{--indicator-color:var(--color-warning,#825700);background:var(--warning-bg,#fff6cd)}
 .finding-badge[data-finding=none]{--indicator-color:var(--color-success,#216341);background:var(--success-bg,#ebf5ef);}
 .finding-badge[data-finding=suspicious],.thundy-surface[data-tone=warning]{--indicator-color:var(--color-warning,#92510d);--indicator-bg:var(--warning-bg,#fff4e5);}
 .finding-badge[data-finding=malicious],.thundy-surface[data-tone=error]{--indicator-color:var(--color-danger,#b32642);--indicator-bg:var(--alert-error-bg,#fff0f3);}
@@ -984,12 +1027,14 @@ const ThundyAnalysis = (() => {
         const badge = progressRoot.querySelector('.finding-badge');
         const [finding, symbol, findingLabel] = title === 'analysisSimpleDanger' ? ['malicious','! ',title] :
             title === 'analysisSimpleCaution' ? ['suspicious','△ ',title] :
-            title === 'analysisLocalNoFinding' ? ['none','○ ',title] : ['unknown','? ','protectionSeverity_unknown'];
+            title === 'scanNoThreatYet' ? ['partial','△ ',title] :
+            title === 'scanNoAssessment' ? ['unknown','? ',title] :
+            title === 'analysisLocalNoFinding' || title === 'analysisSimpleNone' ? ['none','○ ',title] : ['unknown','? ','protectionSeverity_unknown'];
         badge.dataset.finding = finding;
         badge.querySelector('.finding-symbol').textContent = symbol;
         const externalNoDetection = finding === 'none' && rows.length > 0 &&
             rows.every(row => row.state === 'checked' && row.verdict === 'none') && !scanRunning && !uncertain;
-        badge.querySelector('.finding-label').textContent = t(externalNoDetection ? 'analysisVerdict_none' : findingLabel);
+        badge.querySelector('.finding-label').textContent = t(externalNoDetection && !listed ? 'analysisVerdict_none' : findingLabel);
 
         function automaticBlock(job) {
             for (const {checks = []} of Object.values(job?.providers || {})) {
@@ -1015,7 +1060,9 @@ const ThundyAnalysis = (() => {
             const automatic = state === 'blocked' && automaticBlock(job);
             const blockedKey = job?.manualAllowed === false ? 'scanBlockedConsent' :
                 automatic === 'manual' ? 'scanBlockedManual' : automatic === 'sender' ? 'scanBlockedSender' : 'scanState_blocked';
-            const label = state === 'blocked' ? t(blockedKey) : state === 'loading' ? t('analysisRunningHeading') :
+            const finished = !busy && job?.total > 0 && job.completed === job.total &&
+                (state === 'incomplete' || state === 'pending' && Boolean(job.finishedAt));
+            const label = finished ? t('scanState_completed') : state === 'blocked' ? t(blockedKey) : state === 'loading' ? t('analysisRunningHeading') :
                 state === 'idle' ? local ? localLabel : t('scanState_idle') :
                 data.unavailable ? t('analysisUnavailable') : t('scanState_'+state);
             progressSurface.dataset.state = state;
@@ -1032,7 +1079,7 @@ const ThundyAnalysis = (() => {
             counter.hidden = !hasCount;
             if (hasCount) {
                 const count = completed + ' / ' + total;
-                counter.textContent = t('scanProgress') + ' · ' + count;
+                counter.textContent = t('scanProgress') + ' · ' + count + ' · ' + Math.min(completed === total ? 100 : 99, Math.round(completed / total * 100)) + '%';
                 track.setAttribute('aria-valuemin', '0');
                 track.setAttribute('aria-valuemax', String(total));
                 track.setAttribute('aria-valuenow', String(completed));
@@ -1125,11 +1172,7 @@ const ThundyAnalysis = (() => {
         const relevant = rows.filter(row => ['urlscan','hybridanalysis'].includes(row.provider));
         const unresolved = row => ['running','submitted','failed','incomplete'].includes(row.state) ||
             ['pending','failed','unknown'].includes(row.completion) || row.verdict === 'unknown';
-        const providerPending = ['urlscan','hybridanalysis'].some(id=>showsProvider(id) &&
-            ['failed','pending','running','queued','incomplete'].includes(scanJob?.providers?.[id]?.state));
-        const partial = relevant.some(unresolved) || providerPending || relevant.length &&
-            (scanJob?.assessmentIncomplete || ['incomplete','failed','pending'].includes(scanJob?.state));
-        if (!inline && partial && usable) summaryCard.append(n('strong',t('journalPartial'),'warning'));
+        if (!inline && jobBusy && usable && partialResults) summaryCard.append(n('strong',t('journalPartial'),'muted'));
         if (!inline && data.journal?.warning) summaryCard.append(n('p',t(data.journal.warning === 'paused' ? 'journalPaused' : 'journalGap'),'warning'));
         for (const provider of ['urlscan','hybridanalysis']) {
             const group = relevant.filter(row=>row.provider===provider);
@@ -1570,7 +1613,7 @@ const ThundyAnalysis = (() => {
 `;
             }
             // Archive coverage and provider coverage are independent of the expanded view.
-            if (partial && usable) summaryCard.append(n('strong',t('journalPartial'),'warning'));
+            if (jobBusy && usable && partialResults) summaryCard.append(n('strong',t('journalPartial'),'muted'));
             if (data.journal?.warning) summaryCard.append(n('p',t(data.journal.warning === 'paused' ? 'journalPaused' : 'journalGap'),'warning'));
             summaryCard.append(disclosure);
             style.textContent += '.inline-inspection>summary,.finding-card>.local-score-breakdown>summary{font-weight:650}.inline-inspection[open]>summary{margin-bottom:6px}.inline-inspection>.card{margin-bottom:6px}.finding-card>.local-score-breakdown{margin-block:2px}';
@@ -1585,6 +1628,52 @@ const ThundyAnalysis = (() => {
                 if (data.sourceSessionOnly) summaryCard.append(n('p',t('sourceSessionOnly'),'warning'));
             }
             root.replaceChildren(style,palette,live,summaryCard,switcher,...(scanJob?[actions]:[]),card,overview);
+        }
+        if (external && !localOnly && !popupLocalOnly) {
+            const counts = [t('scanResults')+' · '+available];
+            if (missing) counts.push(t('scanMissing')+' · '+missing);
+            if ((terminalPartial && !missing) || (!jobBusy && !ended && partialResults)) counts.push(t('analysisSimpleIncomplete'));
+            const caption = counts.join('   /   ');
+            const panel = inline ? n('section','','scan-results') : details('live-results',caption);
+            if (inline) panel.append(n('strong',caption));
+            panel.classList.add('scan-results');
+            const groups = new Map();
+            for (const {step,row,known,complete,failed} of results) {
+                if (!showsProvider(step.provider)) continue;
+                const ref = step.resource || 'message';
+                if (!groups.has(ref)) {
+                    const group = n('div','','scan-resource');
+                    group.append(n('strong',resourceName({resource:ref})));
+                    groups.set(ref,group);
+                    panel.append(group);
+                }
+                const entry = n('div','','scan-result');
+                const name = brands[step.provider] + (step.kind==='domain' ? ' · '+t('analysisScope_domain') : '');
+                const status = [];
+                if (known) status.push(t(row.verdict==='none' ? 'analysisSimpleNone' :
+                    row.verdict==='malicious' ? 'analysisSimpleDanger' : 'analysisSimpleCaution'));
+                if (failed) {
+                    const error = row?.errorCode || step.error;
+                    status.push(error==='timeout' ? t('scanFailure_timeout') : failureText(error,row?.httpStatus,row || {}));
+                } else if (!complete) {
+                    status.push(t(ended ? row?.completion==='pending' ? 'scanState_pending' : 'analysisVerdict_unknown' :
+                        step.state==='queued' ? 'scanState_queued' : 'scanState_running'));
+                }
+                entry.dataset.tone = known && isWarning(row) ? row.verdict : failed ? 'failed' : complete ? 'clean' : 'waiting';
+                entry.append(n('span',name),n('span',status.join(' · ')));
+                groups.get(ref).append(entry);
+            }
+            summaryCard.querySelector('h2').after(panel);
+            style.textContent += `
+.scan-results{margin-block:8px;overflow-wrap:anywhere}
+.scan-results>summary{font-weight:650;padding-block:4px}
+.scan-resource{border-top:1px solid var(--card-border,#cbd5e1);padding-block:7px;margin-top:5px}
+.scan-result{display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px 12px;padding:4px 8px;border-inline-start:3px solid var(--card-border,#cbd5e1);margin-block:3px}
+.scan-result>span:last-child{font-weight:600}
+.scan-result[data-tone=clean]{border-color:var(--color-success,#216341)}
+.scan-result:is([data-tone=suspicious],[data-tone=failed]){border-color:var(--color-warning,#92510d)}
+.scan-result[data-tone=malicious]{border-color:var(--color-danger,#b32642);color:var(--color-danger,#b32642)}
+`;
         }
         if (inline) document.__thundyMessageAppearance?.(palette);
         if (wasPresent && changed) live.textContent = [t(title),announcement].join(' · ');
@@ -1623,6 +1712,7 @@ const ThundyAnalysis = (() => {
             'scanRuntimeUnavailable','scanSettingsUnavailable','scanFailure_message_read','scanFailure_storage','scanNoResult','scanLinkReviewBusy','scanTransferInterrupted',
             'attachmentProtectionScope'
         ]);
+        keys.push('scanNoThreatYet','scanNoAssessment','scanResults','scanMissing');
         keys.push('transferReview','transferAccepted','transferFailed','transferSend','transferVisibility','sourceSessionOnly','linkCancel','uploadSentUnassigned','errorHostPermissionMissing','analysisContextChanged','scanCoverage_size_limit');
         keys.push('authNoTrustedResult','analysisCompactDetails','analysisDetectionGrouping','riskScoreFormula','riskScoreNoPoints','riskScoreTotal',
             ...['low','unknown','caution','high','critical'].map(level=>'protectionSeverity_'+level),

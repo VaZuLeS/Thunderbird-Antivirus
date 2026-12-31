@@ -1,4 +1,9 @@
 {
+  "queueTitle": {"message":"Coada de verificări"},
+  "scanNoThreatYet": {"message": "Nu s-au detectat amenințări până acum"},
+  "scanNoAssessment": {"message": "Evaluare imposibilă"},
+  "scanResults": {"message": "Rezultate"},
+  "scanMissing": {"message": "Rezultate lipsă"},
   "autoUrlTitle": {
     "message": "Trimite automat linkuri"
   },

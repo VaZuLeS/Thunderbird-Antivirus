@@ -1,4 +1,9 @@
 {
+  "queueTitle": {"message":"Ellenőrzési sor"},
+  "scanNoThreatYet": {"message": "Eddig nem észleltünk fenyegetést"},
+  "scanNoAssessment": {"message": "Nem értékelhető"},
+  "scanResults": {"message": "Eredmények"},
+  "scanMissing": {"message": "Hiányzó eredmények"},
   "autoUrlTitle": {
     "message": "Hivatkozások automatikus küldése"
   },

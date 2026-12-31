@@ -1,4 +1,9 @@
 {
+  "queueTitle": {"message":"Čakalna vrsta pregledov"},
+  "scanNoThreatYet": {"message": "Doslej ni zaznanih groženj"},
+  "scanNoAssessment": {"message": "Ocena ni mogoča"},
+  "scanResults": {"message": "Rezultati"},
+  "scanMissing": {"message": "Manjkajoči rezultati"},
   "autoUrlTitle": {
     "message": "Samodejno pošiljaj povezave"
   },

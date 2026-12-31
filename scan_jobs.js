@@ -5,7 +5,9 @@ function createScanCoordinator(env) {
     const serial=fn=>{const next=queue.then(fn);queue=next.catch(()=>{});return next;};
     const active=job=>!!job&&jobs.get(job.messageId)===job&&!job.controller.signal.aborted&&job.generation===generation&&env.now()<job.deadline&&(!env.valid||env.valid(job));
     const assert=job=>{if(!active(job))throw Object.assign(Error('SCAN_CANCELLED'),{code:'SCAN_CANCELLED'});};
-    const snapshot=job=>job?{schemaVersion:1,id:job.id,state:job.state,completed:job.completed,total:job.total,startedAt:job.startedAt,finishedAt:job.finishedAt||null,providers:job.providers,coverage:job.coverage||null,reason:job.reason||null,pending:job.pending||false,errors:job.errors||0,revision:job.revision,assessmentIncomplete:['queued','running','pending','incomplete','failed','deferred'].includes(job.state)||job.coverage?.incomplete===true||!!job.prepared.context?.model.data.local&&job.prepared.context.model.data.local.state!=='checked'||!!job.prepared.context?.model.data.rows?.some(r=>r.verdict==='unknown'||r.state!=='checked')}:null;
+    const snapshot=job=>job?{schemaVersion:1,id:job.id,state:job.state,completed:job.steps && job.finishedAt ? job.total : job.completed,total:job.total,
+        steps:job.steps?.map(step => job.finishedAt && ['queued','running'].includes(step.state)
+            ? {...step,state:'failed',error:job.reason || 'cancelled'} : {...step}),startedAt:job.startedAt,finishedAt:job.finishedAt||null,providers:job.providers,coverage:job.coverage||null,reason:job.reason||null,pending:job.pending||false,errors:job.errors||0,revision:job.revision,assessmentIncomplete:['queued','running','pending','incomplete','failed','deferred'].includes(job.state)||job.coverage?.incomplete===true||!!job.prepared.context?.model.data.local&&job.prepared.context.model.data.local.state!=='checked'||!!job.prepared.context?.model.data.rows?.some(r=>r.verdict==='unknown'||r.state!=='checked')}:null;
     async function start(input,options={}) {
         return serial(async()=>{
             // Admission precedes preparation: a rejected request must not read/hash
@@ -43,7 +45,8 @@ function createScanCoordinator(env) {
             if (generation !== preparationGeneration) throw Object.assign(Error('SCAN_CANCELLED'),{code:'SCAN_CANCELLED'});
             if(env.now()-requestedAt>=300000)throw Error('SCAN_PREPARATION_TIMEOUT');
             const previous=jobs.get(input.id);
-            if(previous&&previous.fingerprint===prepared.fingerprint&&!previous.controller.signal.aborted&&(!env.valid||env.valid(previous))&&(previous.state==='running'||previous.state==='queued'||!options.manual&&!options.refresh&&previous.state==='completed'&&!prepared.pending&&env.now()-(previous.finishedAt||0)<900000))return {...snapshot(previous),attached:true};
+            if(options.retry && previous && ['queued','running'].includes(previous.state))throw Error('QUEUE_BUSY');
+            if(!options.retry&&previous&&previous.fingerprint===prepared.fingerprint&&!previous.controller.signal.aborted&&(!env.valid||env.valid(previous))&&(previous.state==='running'||previous.state==='queued'||!options.manual&&!options.refresh&&previous.state==='completed'&&!prepared.pending&&env.now()-(previous.finishedAt||0)<900000))return {...snapshot(previous),attached:true};
             if(previous)previous.controller.abort();
             const job={id:env.uuid(),messageId:input.id,revision:env.uuid(),fingerprint:prepared.fingerprint,prepared,options,generation,controller:new AbortController(),startedAt:env.now(),deadline:requestedAt+300000,state:'queued',completed:0,total:0,providers:prepared.providers,coverage:prepared.coverage||null,errors:0,pending:false};
             jobs.set(input.id,job);
@@ -127,7 +130,7 @@ const ThundyScans=(()=>{
         }
         return providers;
     }
-    function bound(job,ctx){return {diagnosticRun:job.prepared.diagnosticRun,signal:job.controller.signal,guard:()=>coordinator.assert(job),event:event=>{if(coordinator.active(job)){if(event.phase==='finish'&&event.state==='failed'&&job.providers[event.provider]){job.providers[event.provider].state='failed';job.providers[event.provider].error=(event.httpStatus===429||event.errorCode==='rate_limited')?'rate_limited':'provider_error';}if(typeof ThundyApiDiagnostics!=='undefined'&&['finish','assessment','cache'].includes(event.phase))ThundyApiDiagnostics.event(job.prepared.diagnosticRun,event.phase==='cache'?'cache':'assessment',event);ctx?.event?.({...event,journalRun:job.id});job.prepared.context.schedule();}},cached:(...args)=>{if(coordinator.active(job))ctx?.cached?.(...args);}};}
+    function bound(job,ctx){return {messageId:job.messageId,queueRefs:ctx?.queueRefs,queueTarget:ctx?.queueTarget,queueManual:job.options.retryManual,queueBackground:!job.options.manual,queueRetry:job.options.retry?.id,queueKindExpected:job.options.retry?.kind,queueRisk:ctx?.queueRisk,diagnosticRun:job.prepared.diagnosticRun,signal:job.controller.signal,guard:()=>coordinator.assert(job),event:event=>{if(coordinator.active(job)){if(event.phase==='finish'&&event.state==='failed'&&job.providers[event.provider]){job.providers[event.provider].state='failed';job.providers[event.provider].error=(event.httpStatus===429||event.errorCode==='rate_limited')?'rate_limited':'provider_error';}if(typeof ThundyApiDiagnostics!=='undefined'&&['finish','assessment','cache'].includes(event.phase))ThundyApiDiagnostics.event(job.prepared.diagnosticRun,event.phase==='cache'?'cache':'assessment',event);ctx?.event?.({...event,journalRun:job.id});job.prepared.context.schedule();}},cached:(...args)=>{if(coordinator.active(job))ctx?.cached?.(...args);}};}
     async function record(job, edit, terminal = false) {
         if (!terminal) coordinator.assert(job);
         const {key, context, diagnosticRun} = job.prepared;
@@ -218,7 +221,7 @@ const ThundyScans=(()=>{
             const validId=/^[A-Za-z0-9_-]{1,128}$/.test(id||'')&&!['N/A','MANUAL_CHECK','PENDING_UPLOAD'].includes(id);
             if(!/^[a-f0-9]{64}$/i.test(sha||'')&&!validId)throw Error('no_result');
             let url=/^[a-f0-9]{64}$/i.test(sha||'')?'https://hybrid-analysis.com/api/v2/overview/'+sha:'https://hybrid-analysis.com/api/v2/quick-scan/'+encodeURIComponent(id);
-            const responseContext={...ctx,...(item.url?{scopeOverride:"report"}:{}),validateResponse:data=>{const reports=Array.isArray(data)?data:[data];if(sha&&reports.some(r=>typeof r?.sha256==='string'&&r.sha256.toLowerCase()!==sha.toLowerCase()))throw Object.assign(Error('RESOURCE_MISMATCH'),{code:'RESOURCE_MISMATCH'});}};
+            const responseContext={...ctx,queueKind:'report',...(item.url?{scopeOverride:"report"}:{}),validateResponse:data=>{const reports=Array.isArray(data)?data:[data];if(sha&&reports.some(r=>typeof r?.sha256==='string'&&r.sha256.toLowerCase()!==sha.toLowerCase()))throw Object.assign(Error('RESOURCE_MISMATCH'),{code:'RESOURCE_MISMATCH'});}};
             let response=await apiGateway.fetchWithTimeout(url,{...getHybridAnalysisOptions('GET'),analysisContext:responseContext});
             if(response.status===404&&validId)response=await apiGateway.fetchWithTimeout('https://hybrid-analysis.com/api/v2/quick-scan/'+encodeURIComponent(id),{...getHybridAnalysisOptions('GET'),analysisContext:responseContext});
             coordinator.assert(job);
@@ -266,7 +269,7 @@ const ThundyScans=(()=>{
         let attempt;
         const authorize = body => async (address,options) => {
             coordinator.assert(job);
-            const message=await getFirstDisplayedMessage(job.options.tabId,{throwOnError:true});
+            const message=job.options.retry ? await browser.messages.get(job.messageId) : await getFirstDisplayedMessage(job.options.tabId,{throwOnError:true});
             if (message?.id!==job.messageId || resolveMessageStorageKey(message)!==p.key ||
                 !messageUrlInventory(await getAnalysisFull(job.messageId)).includes(url) ||
                 address!==transferEndpoints[provider].link || options.body!==body ||
@@ -330,11 +333,27 @@ const ThundyScans=(()=>{
     }
     async function tasks(job){
         const p=job.prepared,list=[],s=p.settings;
-        const add=(provider,kind,run)=>{if(p.providers[provider]?.checks.some(c=>c.kind===kind&&!c.reason))list.push({provider,kind,run});};
+        // Only opaque resource references belong in job metadata. A report continues
+        // its submission, while one domain lookup can complete several links.
+        const refs = new Map(p.urls.map((url,i)=>[url,p.context.linkResource?.(url) || 'link:'+i]));
+        const steps = new Map();
+        const add=(provider,kind,resources,run)=>{
+            if (job.options.retry && (job.options.retry.provider!==provider || !resources.includes(job.options.retry.refs[0])))return;
+            if (!p.providers[provider]?.checks.some(c=>c.kind===kind&&!c.reason)) return;
+            const assigned=[];
+            for (const resource of resources) {
+                const key=provider+':'+resource;
+                if (steps.has(key)) continue;
+                const step={provider,resource,kind,state:'queued'};
+                steps.set(key,step);
+                assigned.push(step);
+            }
+            if (assigned.length) list.push({provider,run,steps:assigned});
+        };
         for(const item of p.attachments){
             const digest=p.hashes[item.partName];if(!digest)continue;
-            if(ThundyProviders.registry.virustotal)add('virustotal','hash',async()=>{const ctx=bound(job,p.context.forAttachment(item.partName,item.name,digest));const stats=await checkVirusTotal(digest,s.virustotalApikey,ctx);coordinator.assert(job);if(!stats)throw Error('no_result');await attachment(job,item,{virustotal_stats:stats});});
-            if(ThundyProviders.registry.hybridanalysis)add('hybridanalysis','hash',async()=>{
+            if(ThundyProviders.registry.virustotal)add('virustotal','hash',['attachment:'+item.partName],async()=>{const ctx=bound(job,p.context.forAttachment(item.partName,item.name,digest));const stats=await checkVirusTotal(digest,s.virustotalApikey,ctx);coordinator.assert(job);if(!stats)throw Error('no_result');await attachment(job,item,{virustotal_stats:stats});});
+            if(ThundyProviders.registry.hybridanalysis)add('hybridanalysis','hash',['attachment:'+item.partName],async()=>{
                 const ctx=bound(job,p.context.forAttachment(item.partName,item.name,digest));const stored=p.record?.attachments?.find(a=>a.partName===item.partName&&a.hybrid_sha256===digest);
                 const save=patch=>attachment(job,item,patch,hybridReference(stored));
                 if((job.options.refresh||stored?.state==='UPLOADED')&&stored){const ref='ha:attachment:'+item.partName;pending(job,ref,true);pending(job,ref,await hybridReport(job,stored,ctx,save));return;}
@@ -349,28 +368,24 @@ const ThundyScans=(()=>{
             const previousLink = p.record?.links?.find(link => link.url === url);
             for (const provider of Object.keys(consentKeys)) {
                 if (!job.options.refresh && !hasReference(previousLink,provider) && maySubmit(s,provider,url)) {
-                    add(provider,'url',async()=>{
+                    add(provider,'url',[refs.get(url)],async queueReport=>{
                         if (previousLink?.autoAttempts?.[provider]) throw Error('transfer_unconfirmed');
-                        await submitLink(job,provider,url,run=>{
-                            coordinator.assert(job);
-                            list.push({provider,kind:'report',run});
-                            job.total=list.length;
-                        });
+                        await submitLink(job,provider,url,queueReport);
                     });
                 }
             }
             if (ThundyProviders.registry.hybridanalysis && (previousLink?.hybrid_sha256 || previousLink?.hybrid_quick_scan_id ||
                 previousLink?.hybrid_submission_id || previousLink?.hybrid_job_id) &&
-                (job.options.manual || previousLink.state === 'UPLOADED')) add('hybridanalysis','url',async()=>{
+                (job.options.manual || job.options.retry || previousLink.state === 'UPLOADED')) add('hybridanalysis','url',[refs.get(url)],async()=>{
                 const ctx=bound(job,await p.context.forLinks([url]));const previous=p.record?.links?.find(l=>l.url===url);const save=patch=>link(job,url,patch,previous);
-                if((job.options.manual||previous?.state==='UPLOADED')&&(previous?.hybrid_sha256||previous?.hybrid_quick_scan_id||previous?.hybrid_submission_id||previous?.hybrid_job_id)){const ref='ha:url:'+url;pending(job,ref,true);pending(job,ref,await hybridReport(job,previous,ctx,save));}
+                if((job.options.manual||job.options.retry||previous?.state==='UPLOADED')&&(previous?.hybrid_sha256||previous?.hybrid_quick_scan_id||previous?.hybrid_submission_id||previous?.hybrid_job_id)){const ref='ha:url:'+url;pending(job,ref,true);pending(job,ref,await hybridReport(job,previous,ctx,save));}
             });
             if (ThundyProviders.registry.urlscan && previousLink?.urlscan?.uuid &&
-                (job.options.manual || previousLink.urlscan.terminal === true || ThundyProviderResults.urlscanPending(previousLink.urlscan))) add('urlscan','url',async()=>{
+                (job.options.manual || job.options.retry || previousLink.urlscan.terminal === true || ThundyProviderResults.urlscanPending(previousLink.urlscan))) add('urlscan','url',[refs.get(url)],async()=>{
                 const ctx=bound(job,await p.context.forLinks([url]));const previous=p.record?.links?.find(l=>l.url===url)?.urlscan;
                 let result;const ref='urlscan:'+url;
                 if(previous?.uuid&&(previous.terminal===true||previous.errorCode==='result_gone')){ctx.event({provider:'urlscan',scope:'report',phase:'cache',state:'failed',verdict:previous.assessment?.verdict||'unknown',...ThundyProviderResults.project(previous.assessment),errorCode:'result_gone',errorDetails:msg('urlscanResultGone')});throw Object.assign(Error('result_gone'),{code:'result_gone'});}
-                if(previous?.uuid&&(job.options.manual||ThundyProviderResults.urlscanPending(previous))){if(previous.assessment?.assessmentVersion===1)ctx.event({...ThundyProviderResults.stored('urlscan',previous),provider:'urlscan',scope:'report',phase:'cache',observedAt:previous.observedAt||null});pending(job,ref,true);result={...await pollUrlscanIoResult(previous.uuid,s.urlscanApikey,ctx,{requestedUrl:url}),uuid:previous.uuid};}
+                if(previous?.uuid&&(job.options.manual||job.options.retry||ThundyProviderResults.urlscanPending(previous))){if(previous.assessment?.assessmentVersion===1)ctx.event({...ThundyProviderResults.stored('urlscan',previous),provider:'urlscan',scope:'report',phase:'cache',observedAt:previous.observedAt||null});pending(job,ref,true);result={...await pollUrlscanIoResult(previous.uuid,s.urlscanApikey,ctx,{requestedUrl:url}),uuid:previous.uuid};}
                 else return;
                 coordinator.assert(job);if(!result)throw Error('no_result');
                 await link(job,url,{urlscan:{...result,observedAt:Date.now()}});
@@ -379,8 +394,17 @@ const ThundyScans=(()=>{
             });
         }
         const domains=new Set(p.urls.map(url=>new URL(url).hostname));
-        for(const domain of domains)if(ThundyProviders.registry.urlhaus)add('urlhaus','domain',async()=>{const ctx=bound(job,await p.context.forLinks(p.urls.filter(url=>new URL(url).hostname===domain)));const value=await checkURLhaus(domain,s.urlhausApikey,ctx);if(value===null)throw Error('no_result');if(value)job.domains.push(domain);});
-        if(s.ipReputationProvider&&ThundyProviders.registry[s.ipReputationProvider])add(s.ipReputationProvider,'ip',async()=>{job.ips=await checkIPReputation(p.full.headers?.received||[],bound(job,p.context));});
+        for(const domain of domains)if(ThundyProviders.registry.urlhaus){
+            const links=p.urls.filter(url=>new URL(url).hostname===domain);
+            add('urlhaus','domain',links.map(url=>refs.get(url)),async()=>{
+                const ctx=bound(job,await p.context.forLinks(links));
+                const value=await checkURLhaus(domain,s.urlhausApikey,ctx);
+                if(value===null)throw Error('no_result');
+                if(value)job.domains.push(domain);
+            });
+        }
+        if(s.ipReputationProvider&&ThundyProviders.registry[s.ipReputationProvider])add(s.ipReputationProvider,'ip',['message'],async()=>{job.ips=await checkIPReputation(p.full.headers?.received||[],bound(job,p.context),job.options.ipTarget);});
+        job.steps=Array.from(steps.values());
         return list;
     }
     const lanes=new Map();
@@ -446,21 +470,47 @@ const ThundyScans=(()=>{
             check();
             const analyzableAttachments = attachments.filter(item => Object.hasOwn(hashes, item.partName));
             const providers=await plan(settings,message,analyzableAttachments,urls,options.manual,full,record);check();
+            if(typeof ThundyQueueWorker!=='undefined'&&!options.retry)
+                await ThundyQueueWorker.preconditions(message,providers);
+            if(options.retry){
+                const row=options.retry;
+                const ref=row.refs[0];
+                const kind=ref.startsWith('attachment:')?'hash':ref==='message'?'ip':row.provider==='urlhaus'?'domain':'url';
+                const checkItem=providers[row.provider]?.checks.find(item=>item.kind===kind);
+                if(!checkItem||checkItem.reason)throw Error('QUEUE_POLICY');
+                for(const url of urls)context.linkResource?.(url);
+                let ipTarget;
+                if(ref==='message'){
+                    for(const ip of extractPublicIPs(full.headers?.received||[]).slice(0,20)){
+                        if(await ThundyQueue.digest([ip])===row.target){ipTarget=ip;break;}
+                    }
+                    if(!ipTarget)throw Error('QUEUE_SOURCE');
+                    options.ipTarget=ipTarget;
+                }
+                const target=ref.startsWith('attachment:')?[ref,hashes[ref.slice(11)]]:
+                    ref==='message'?[ipTarget]:row.refs.map(r=>context.linkTarget(r));
+                if(await ThundyQueue.digest(target)!==row.target){
+                    const saved=record?.links?.find(l=>l.url===target[0]);
+                    if(row.kind!=='report'||!saved?.hybrid_sha256||await ThundyQueue.digest([saved.hybrid_sha256])!==row.target)throw Error('QUEUE_SOURCE');
+                }
+                for(const [provider,value] of Object.entries(providers))
+                    value.checks=value.checks.filter(c=>provider===row.provider&&c.kind===kind);
+            }
             const checksAttachmentReputation = providers.virustotal?.checks.some(check => check.kind === 'hash' && !check.reason);
             const contentProof = checksAttachmentReputation && typeof attachmentMessageContentProof === 'function'
                 ? await attachmentMessageContentProof(message) : null;
             check();
             if(typeof ThundyApiDiagnostics!=='undefined')for(const [provider,plan] of Object.entries(providers))for(const item of plan.checks)ThundyApiDiagnostics.event(diagnosticRun,'precondition',{provider,state:item.reason?'blocked':'complete',reason:item.reason});
-            const fingerprint=await hash({assessmentVersion:2,messageId:message.id,full,hashes,coverage,settings:Object.fromEntries(Object.entries(settings).sort(([a],[b])=>a.localeCompare(b))),providers});
+            const fingerprint=await hash({assessmentVersion:2,retry:options.retry?.id,messageId:message.id,full,hashes,coverage,settings:Object.fromEntries(Object.entries(settings).sort(([a],[b])=>a.localeCompare(b))),providers});
             check();
             const {scanJobMeta:meta}=readOccurrenceMetadata(record,getAnalysisRuntimeId(),message.id);
             const same=meta?.fingerprint===fingerprint;
             const pending=record?.links?.some(l=>urls.includes(l.url)&&(l.state==='UPLOADED'||ThundyProviderResults.urlscanPending(l.urlscan)))||record?.attachments?.some(a=>hashes[a.partName]===a.hybrid_sha256&&a.state==='UPLOADED');
             const reusable=same&&!pending&&meta.state==='completed'&&Date.now()-meta.finishedAt<900000?{...meta,providers,pending:false}:!options.manual&&pending&&!Object.values(providers).some(p=>p.checks.some(c=>!c.reason))?{state:meta?.errors?'incomplete':'pending',errors:meta?.errors||0,providers,pending:true,finishedAt:Date.now(),total:meta?.total||0,completed:meta?.completed||0}:null;
-            return {diagnosticRun,reusable,pending:!!pending,message:{...message,headerMessageId:key},settings,full,attachments,urls,localUrls,key,context,hashes,record,fingerprint,providers,coverage,contentProof};
+            return {diagnosticRun,reusable:options.retry?null:reusable,pending:!!pending,message:{...message,headerMessageId:key},settings,full,attachments,urls,localUrls,key,context,hashes,record,fingerprint,providers,coverage,contentProof};
             }catch(error){if(typeof ThundyApiDiagnostics!=='undefined'){const cancelled=error?.code==='SCAN_CANCELLED'||error?.message==='SCAN_CANCELLED';ThundyApiDiagnostics.event(diagnosticRun,cancelled?'cancelled':'precondition',{state:'failed',reason:cancelled?'cancelled':error?.message==='SCAN_PREPARATION_TIMEOUT'?'timeout':'preparation_failed'});ThundyApiDiagnostics.endRun(diagnosticRun,'failed');}throw error;}
         },
-        async begin(job){const p=job.prepared;if(!Object.values(p.providers).some(v=>v.checks.some(c=>!c.reason)))return;
+        async begin(job){if(job.options.retry)return;const p=job.prepared;if(!Object.values(p.providers).some(v=>v.checks.some(c=>!c.reason)))return;
             let sessionOnly = p.context.sourceSessionOnly === true;
             try {
                 await record(job, old => {
@@ -499,18 +549,59 @@ const ThundyScans=(()=>{
         },
         async run(job,assert,changed){
             const p=job.prepared;job.domains=[];job.ips=[];if(p.full.thundyInventoryIncomplete)job.errors++;
-            if(job.options.manual&&!job.options.refresh){vtCache.clear();urlhausCache.clear();ipReputationCache.clear();}
+            if(job.options.manual&&!job.options.refresh&&!job.options.retry){vtCache.clear();urlhausCache.clear();ipReputationCache.clear();}
             await indexedDB_save_links_to_db(p.message,p.urls);assert(job);
-            const work=await tasks(job);job.total=work.length;await changed();let index=0;
-            await Promise.all(Array.from({length:Math.min(4,work.length)},async()=>{while(index<work.length){assert(job);const task=work[index++];await lane(task.provider,async()=>{assert(job);const state=job.providers[task.provider];if(state.state!=='failed')state.state='running';await changed();try{await task.run();assert(job);if(state.state!=='failed')state.state='checked';}catch(error){assert(job);job.errors++;if(error.code==='SCAN_STORAGE_FAILED')job.reason='storage_failed';state.state='failed';state.error=state.error==='rate_limited'?'rate_limited':['rate_limited','invalid_key','no_result','result_gone'].includes(error.code||error.message)?error.code||error.message:'provider_error';}finally{if(coordinator.active(job)){job.completed++;await changed();}}});}}));
+            const work=await tasks(job);
+            if(job.options.retry&&!work.length)throw Error('QUEUE_SOURCE');
+            job.total=job.steps.length;
+            await changed();
+            let index=0;
+            async function worker(){
+                while(index<work.length){
+                    assert(job);
+                    const task=work[index++];
+                    await lane(task.provider,async()=>{
+                        assert(job);
+                        const state=job.providers[task.provider];
+                        if(state.state!=='failed')state.state='running';
+                        for(const step of task.steps)step.state='running';
+                        await changed();
+                        let report, failure;
+                        try{
+                            await task.run(run=>{report=run;});
+                            assert(job);
+                            if(report)work.push({...task,run:report});
+                            else if(state.state!=='failed')state.state='checked';
+                        }catch(error){
+                            assert(job);
+                            job.errors++;
+                            if(error.code==='SCAN_STORAGE_FAILED')job.reason='storage_failed';
+                            state.state='failed';
+                            const code=error.code||error.message;
+                            failure=['rate_limited','invalid_key','no_result','result_gone','timeout'].includes(code)?code:'provider_error';
+                            if(state.error!=='rate_limited')state.error=failure;
+                        }
+                        if(!report || failure){
+                            for(const step of task.steps){
+                                step.state=failure?'failed':'checked';
+                                if(failure)step.error=failure;
+                            }
+                            job.completed+=task.steps.length;
+                            await changed();
+                        }
+                    });
+                }
+            }
+            await Promise.all(Array.from({length:Math.min(4,work.length)},worker));
             assert(job);
+            if(job.options.retry){await p.context.flush();return;}
             if(job.domains.length||job.ips.length)await record(job,old=>
                 updateOccurrenceMetadata(old,getAnalysisRuntimeId(),p.message.id,{threatIntel:{urlhausDomains:job.domains,maliciousIps:job.ips,observedAt:Date.now()}}))
                 .catch(()=>coordinator.assert(job));
             assert(job);
             if(job.riskTimer){clearTimeout(job.riskTimer);job.riskTimer=null;}await updateRisk(job);
         },
-        async changed(job,summary){if(!coordinator.current(job))return;const p=job.prepared;if(typeof ThundyApiDiagnostics!=='undefined'){ThundyApiDiagnostics.event(p.diagnosticRun,'assessment',{state:summary.state==='completed'?'complete':summary.state==='queued'?'running':summary.state,reason:summary.reason});ThundyApiDiagnostics.endRun(p.diagnosticRun,['completed','blocked','incomplete','failed'].includes(summary.state)?summary.state==='completed'?'complete':summary.state:'running');}p.context.scanJob={...summary,migration:!p.settings.scanMode,manualAllowed:p.settings.externalAnalysisConsent===true};
+        async changed(job,summary){if(!coordinator.current(job))return;if(job.options.retry){job.prepared.context.schedule();return;}const p=job.prepared;if(typeof ThundyApiDiagnostics!=='undefined'){ThundyApiDiagnostics.event(p.diagnosticRun,'assessment',{state:summary.state==='completed'?'complete':summary.state==='queued'?'running':summary.state,reason:summary.reason});ThundyApiDiagnostics.endRun(p.diagnosticRun,['completed','blocked','incomplete','failed'].includes(summary.state)?summary.state==='completed'?'complete':summary.state:'running');}p.context.scanJob={...summary,migration:!p.settings.scanMode,manualAllowed:p.settings.externalAnalysisConsent===true};
             if(!p.context.disposed){p.context.schedule();await record(job,old=>
                 updateOccurrenceMetadata(old,getAnalysisRuntimeId(),p.message.id,{scanJobMeta:{...summary,fingerprint:job.fingerprint}}),!['queued','running'].includes(summary.state)).catch(()=>{});}
         }
@@ -549,5 +640,5 @@ const ThundyScans=(()=>{
             (row.state === 'running' || row.completion === 'pending'));
     }
 
-    return {...coordinator,sensitiveLink,reconfigure,display,request,mode,plan,attachmentPending};
+    return {...coordinator,commonReason,sensitiveLink,reconfigure,display,request,mode,plan,attachmentPending};
 })();

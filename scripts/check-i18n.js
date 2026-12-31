@@ -83,14 +83,29 @@ function* scriptKeys(file) {
   const source = read(file);
   const tree = parse(source, { ecmaVersion: 'latest' });
   const names = new Set(file === 'onboarding.js' ? ['text'] : ['msg', 'uiText', 't']);
+  // The queue's t() reads its inline German/English dictionary.
+  const queueLabels = new Set();
   function* visit(node) {
+    if (file === 'queue_ui.js' && node.type === 'VariableDeclarator' && node.id.name === 'words') {
+      for (const prop of node.init.properties) {
+        const labels = prop.value.value.split('|');
+        if (labels.length !== 2 || labels.some(label => !label.trim())) throw Error('Incomplete queue label: ' + prop.key.name);
+        queueLabels.add(prop.key.name);
+      }
+    }
     if (node.type === 'CallExpression') {
       const callee = node.callee;
       const wrapper = callee.type === 'Identifier' && names.has(callee.name);
       const catalogMethod = callee.type === 'MemberExpression' && !callee.computed &&
           ((callee.property.name === 'get' && source.slice(callee.object.start, callee.object.end) === 'ThundyI18n') ||
            (callee.property.name === 'getMessage' && source.slice(callee.object.start, callee.object.end) === 'browser.i18n'));
-      if (wrapper || catalogMethod) yield* literalKeys(node.arguments[0]);
+      if (wrapper || catalogMethod) {
+        for (const key of literalKeys(node.arguments[0])) {
+          if (file === 'queue_ui.js' && wrapper && callee.name === 't') {
+            if (!queueLabels.has(key)) throw Error('Unknown queue label: ' + key);
+          } else yield key;
+        }
+      }
     }
     for (const value of Object.values(node)) {
       if (Array.isArray(value)) {

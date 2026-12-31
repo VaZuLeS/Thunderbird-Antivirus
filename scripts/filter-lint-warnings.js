@@ -15,6 +15,8 @@
 const fs = require('fs');
 
 const KNOWN_THUNDERBIRD_FALSE_POSITIVES = [
+  // Available since TB 102: https://webextension-api.thunderbird.net/en/mv3/messageDisplay.html
+  'messageDisplay.open',
   'messageDisplay.getDisplayedMessages',
   'messageDisplay.onMessagesDisplayed',
   // Thunderbird API since TB 71.

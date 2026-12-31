@@ -176,7 +176,7 @@ refreshLocalAssessment=async()=>{
 void refreshLocalAssessment();
 
 if (typeof ThundyAnalysis !== 'undefined') {
-    popupAnalysisContext = { scopeOverride: 'report', event: event => browser.runtime.sendMessage({ action: 'recordAnalysisEvent', messageId: message.id, event }) };
+    popupAnalysisContext = { messageId:message.id, scopeOverride: 'report', event: event => browser.runtime.sendMessage({ action: 'recordAnalysisEvent', messageId: message.id, event }) };
     let sourceGeneration = 0;
     const sourceLabels = ThundyAnalysis.labels(key => uiText(key, key));
     const noSources = { messageId: message.id, local: { state: 'unrecorded' }, rows: [], availability: {} };
@@ -1027,7 +1027,7 @@ async function fetch_hybrid_report(hybrid_sha, resource = null, quickScanId = nu
     const qsId = HYBRID_QUICK_SCAN_ID.test(rawId) && !['MANUAL_CHECK', 'PENDING_UPLOAD', 'N/A'].includes(rawId) ? rawId : null;
     const cacheKey = qsId ? JSON.stringify([hybrid_sha, qsId]) : hybrid_sha;
     const reportContext = popupAnalysisContext ? {
-        diagnosticContext:popupAnalysisContext, scopeOverride:'report',
+        messageId:popupAnalysisContext.messageId,queueRefs:resource?[resource]:undefined,queueTarget:resource?.startsWith('attachment:')?[resource,hybrid_sha]:[hybrid_sha],diagnosticContext:popupAnalysisContext, scopeOverride:'report',
         validateResponse(data) {
             if (!/^[a-f0-9]{64}$/i.test(hybrid_sha)) return;
             const reports = Array.isArray(data) ? data : [data];

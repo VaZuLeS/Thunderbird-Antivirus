@@ -1,4 +1,9 @@
 {
+  "queueTitle": {"message":"Опашка за проверки"},
+  "scanNoThreatYet": {"message": "Досега не са открити заплахи"},
+  "scanNoAssessment": {"message": "Оценката е невъзможна"},
+  "scanResults": {"message": "Резултати"},
+  "scanMissing": {"message": "Липсващи резултати"},
   "autoUrlTitle": {
     "message": "Автоматично изпращане на връзки"
   },

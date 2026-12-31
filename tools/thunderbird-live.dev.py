@@ -2508,44 +2508,11 @@ def check_provider_results(m, base, out, report, display, message_id, individual
     expert_details(popup)
     subprocess.run(['import','-window','root',str(out/'provider-results-popup.png')],env={**os.environ,'DISPLAY':display},check=True,timeout=10)
     m.js('document.getElementById("webextension-remote-preload-panel").hidePopup();')
-    quota=m.page('''return (async()=>{
-      const b=window.wrappedJSObject.browser,page=await b.runtime.getBackgroundPage(),bg=page.wrappedJSObject||page,original=bg.fetch;let submissions=0;
-      bg.fetch=async(url,options={})=>{
-        if(String(url)==='https://urlscan.io/api/v1/scan/'&&options.method==='POST'){submissions++;return new bg.Response('{}',{status:429,headers:{'Content-Type':'application/json','X-Rate-Limit-Action':'unlisted','X-Rate-Limit-Scope':'user','X-Rate-Limit-Window':'day','X-Rate-Limit-Remaining':'0','X-Rate-Limit-Reset-After':'7200'}});}
-        return original(url,options);
-      };
-      try{
-        const authorize=typeof bg.prepareProviderTransfer==='function'?()=>async()=>{}:null;
-        const key='native-urlscan-synthetic',first=await bg.checkUrlscanIo('https://synthetic-quota.example.invalid/',key,null,authorize),result=await bg.pollUrlscanIoResult('provider-urlscan-job',key),again=await bg.checkUrlscanIo('https://synthetic-quota.example.invalid/',key,null,authorize);
-        return {first:first.errorCode,result:result.status,again:again.errorCode,submissions,wait:first.retryAfter};
-      }finally{bg.fetch=original;}
-    })();''',browser=options)
-    assert quota['first']=='rate_limited' and quota['again']=='rate_limited' and quota['result']=='SUSPICIOUS' and quota['submissions']==1 and quota['wait']>=7195,quota
-    if not individual_approval:
-        previous_scan=snapshot()['scanJob']['id']
-        m.page('document.getElementById("thundy-analysis-status").shadowRoot.querySelector("[data-focus-key=scan-start]").click();')
-        limited=wait_for(lambda:(s if (s:=snapshot()).get('scanJob',{}).get('id')!=previous_scan and any(r.get('provider')=='urlscan' and r.get('localBackoff') is True and r.get('quotaRemaining')==0 for r in s.get('rows',[])) else None),20)
-        assert any(r.get('retryAt',0)>0 and r.get('quotaAction')=='submit-unlisted' for r in limited['rows']),limited
-        def quota_details(browser='window.gTabmail.currentTabInfo.browser'):
-            expert_view(m,browser)
-            m.page('const node=document.getElementById("thundy-analysis-status").shadowRoot.querySelector("[data-key=provider-technical]");if(node)node.open=true;',browser=browser)
-            wait_for(lambda:m.page('return document.getElementById("thundy-analysis-status").shadowRoot.textContent.includes("This attempt was deferred locally; no new provider request was sent.");',browser=browser))
-            assert m.page('return document.getElementById("thundy-analysis-status").shadowRoot.textContent.includes("quotaRemaining: 0");',browser=browser)
-            wait_for(lambda:m.page('const node=Array.from(document.getElementById("thundy-analysis-status").shadowRoot.querySelectorAll("p")).find(p=>p.textContent==="This attempt was deferred locally; no new provider request was sent.");node.scrollIntoView({block:"center"});const r=node.getBoundingClientRect();return r.height>0&&r.top>=0&&r.bottom<=innerHeight;',browser=browser))
-        quota_details()
-        m.screenshot(out/'urlscan-quota-inline.png')
-        point=m.js('''const b=window.gTabmail.currentTabInfo.chromeBrowser,r=b.contentDocument.getElementById("thundy-av_bludau-it-services_de-messageDisplayAction-toolbarbutton").getBoundingClientRect(),p=b.getBoundingClientRect();return {x:window.mozInnerScreenX+p.x+r.x+r.width/2,y:window.mozInnerScreenY+p.y+r.y+r.height/2};''')
-        native_click(display,point['x'],point['y'])
-        wait_for(lambda:m.js('return document.getElementById("webextension-remote-preload-panel")?.state==="open";'))
-        quota_details(popup)
-        subprocess.run(['import','-window','root',str(out/'urlscan-quota-popup.png')],env={**os.environ,'DISPLAY':display},check=True,timeout=10)
-        m.js('document.getElementById("webextension-remote-preload-panel").hidePopup();')
     # A deleted accepted result is terminal; its earlier finding remains stored.
     deleted=m.page('''return (async()=>{const w=window.wrappedJSObject,b=w.browser,page=await b.runtime.getBackgroundPage(),bg=page.wrappedJSObject||page;
       const cleared=await b.runtime.sendMessage({action:'clearMemoryCaches'});if(!cleared.success)throw Error('Cache clear rejected');const fetch=bg.fetch;
       const postCount=w.__providerCalls.filter(call=>call.method==='POST').length;
-      // The preceding quota scenario rejected a NEW submission. Restore the
-      // separately captured accepted-result fixture for the deletion scenario.
+      // Restore the accepted-result fixture for the deletion scenario.
       const accepted=new Map(arguments[1].map(link=>[link.url,link.urlscan])),message=await b.messages.get(arguments[0]);
       await bg.updateStore(await bg.getSharedDB(),'hybridanalysis',bg.resolveMessageStorageKey(message),old=>({...old,links:old.links.map(link=>{
         const saved=accepted.get(link.url);if(!saved?.uuid)throw Error('Missing accepted UUID fixture');return {...link,urlscan:saved};
@@ -2574,7 +2541,25 @@ def check_provider_results(m, base, out, report, display, message_id, individual
     wait_for(lambda:m.page('return document.getElementById("thundy-analysis-status").shadowRoot.textContent.includes(arguments[0]);',[deleted['reason']],browser=popup))
     m.screenshot(out/'urlscan-deleted-result-popup.png');m.js('document.getElementById("webextension-remote-preload-panel").hidePopup();')
     assert m.page('return window.wrappedJSObject.__providerCalls.filter(c=>c.method==="POST").length;',browser=options)==deleted['postCount']
-    report['providerResults']={'passed':True,'partialMaliciousBlocks':True,'terminalUnknownRetainsFinding':True,'brandDoesNotEscalate':True,'refreshWithoutSubmission':True,'bothViewsAgree':True,'hybridExpertDetails':True,'actionScopedQuota':True,'existingUrlscanJobs':True,'deletedResultTerminal':True,'hybridScannerList':True,'syntheticTransport':True}
+    # Run last because a provider-wide cooldown survives clearing the cache.
+    quota=m.page('''return (async()=>{
+      const b=window.wrappedJSObject.browser,page=await b.runtime.getBackgroundPage(),bg=page.wrappedJSObject||page,original=bg.fetch;let submissions=0,reads=0;
+      bg.fetch=async(url,options={})=>{
+        if(String(url)==='https://urlscan.io/api/v1/scan/'&&options.method==='POST'){submissions++;return new bg.Response('{}',{status:429,headers:{'Content-Type':'application/json','X-Rate-Limit-Action':'unlisted','X-Rate-Limit-Scope':'user','X-Rate-Limit-Window':'day','X-Rate-Limit-Remaining':'0','X-Rate-Limit-Reset-After':'7200'}});}
+        if(String(url).includes('urlscan.io/api/v1/result/'))reads++;
+        return original(url,options);
+      };
+      try{
+        const authorize=typeof bg.prepareProviderTransfer==='function'?()=>async()=>{}:null;
+        const key='native-urlscan-synthetic',first=await bg.checkUrlscanIo('https://synthetic-quota.example.invalid/',key,null,authorize),result=await bg.pollUrlscanIoResult('provider-urlscan-job',key),again=await bg.checkUrlscanIo('https://synthetic-quota.example.invalid/',key,null,authorize);
+        const cleared=await b.runtime.sendMessage({action:'clearMemoryCaches'});
+        if(!cleared.success)throw Error('Cache clear rejected');
+        const afterClear=await bg.pollUrlscanIoResult('provider-urlscan-job',key);
+        return {first:first.errorCode,result:result.errorCode,afterClear:afterClear.errorCode,again:again.errorCode,submissions,reads,wait:first.retryAfter};
+      }finally{bg.fetch=original;}
+    })();''',browser=options)
+    assert quota['first']=='rate_limited' and quota['again']=='rate_limited' and quota['result']=='rate_limited' and quota['afterClear']=='rate_limited' and quota['reads']==0 and quota['submissions']==1 and quota['wait']>=7195,quota
+    report['providerResults']={'passed':True,'partialMaliciousBlocks':True,'terminalUnknownRetainsFinding':True,'brandDoesNotEscalate':True,'refreshWithoutSubmission':True,'bothViewsAgree':True,'hybridExpertDetails':True,'providerWideQuota':True,'existingUrlscanJobs':True,'deletedResultTerminal':True,'hybridScannerList':True,'syntheticTransport':True}
 
 
 SCAN_STATUS = '''return document.getElementById("thundy-scan-progress")?.shadowRoot?.querySelector(".scan-state")?.textContent

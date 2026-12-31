@@ -60,13 +60,13 @@ class ApiGateway {
             const reset=future(read('x-rate-limit-reset')),after=read('x-rate-limit-reset-after');
             const resetAfter=after!==null&&/^\d+(?:\.\d+)?$/.test(after)?Number(after):null;
             if(reset)quota.quotaResetAt=reset;
-            if(Number.isFinite(resetAfter)&&resetAfter>=0){const at=Date.now()+Math.min(86400,resetAfter)*1000;quota.quotaResetAt=Math.max(quota.quotaResetAt||0,at);}
+            if(Number.isFinite(resetAfter)&&resetAfter>=0){const at=Date.now()+resetAfter*1000;quota.quotaResetAt=Math.max(quota.quotaResetAt||0,at);}
             if(response.status===429||quota.quotaRemaining===0){
                 if(reset)delays.push((reset-Date.now())/1000);
                 if(Number.isFinite(resetAfter)&&resetAfter>=0)delays.push(resetAfter);
             }
         }
-        return {quota,key:policy?policy.host+':'+quota.quotaAction:null,seconds:delays.length?Math.min(policy?.maxSeconds||3600,Math.max(...delays)):null};
+        return {quota,key:policy?policy.host+':'+quota.quotaAction:null,seconds:delays.length?Math.max(...delays):null};
     }
 
     clearBackoffs() {
@@ -169,15 +169,22 @@ class ApiGateway {
     }
 
     async fetchWithTimeout(url, options = {}, timeout = 15000) {
+        if(typeof ThundyQueue!=='undefined'){
+            return ThundyQueue.run(url,options,state=>this.tracedFetch(url,options,timeout,state));
+        }
+        return this.tracedFetch(url,options,timeout);
+    }
+
+    async tracedFetch(url,options,timeout,state) {
         const diagnostic=typeof ThundyApiDiagnostics!=='undefined'?ThundyApiDiagnostics:null;
         const ticket=diagnostic?await diagnostic.start(url,this._injectAuthHeaders(url,options)):null;
         const trace={attempts:[],ticket};
-        try {return await this._fetchWithTimeout(url,options,timeout,ticket===null?null:trace);}
+        try {return await this._fetchWithTimeout(url,options,timeout,ticket===null?null:trace,state);}
         catch(error){if(!trace.reason&&diagnostic)trace.reason=diagnostic.classify(error);if(diagnostic&&!trace.errorCode)trace.errorCode=diagnostic.code(error);throw error;}
         finally {if(ticket!==null)await diagnostic.finish(ticket,trace);}
     }
 
-    async _fetchWithTimeout(url, options = {}, timeout = 15000, trace = null) {
+    async _fetchWithTimeout(url, options = {}, timeout = 15000, trace = null, queue = null) {
         let hostname = null;
         try {
             hostname = new URL(url).hostname;
@@ -207,7 +214,7 @@ class ApiGateway {
         const hybridUrlPost=hostname==='hybrid-analysis.com' && options.method==='POST' &&
             new URL(url).pathname==='/api/v2/quick-scan/url';
         const rateKey=hybridUrlPost?'hybrid-analysis.com:submit-url':ratePolicy?.key||hostname;
-        const currentBackoff=()=>[...new Set([rateKey,hostname,ratePolicy?.host])].map(key=>this.getBackoff(key)).filter(Boolean).sort((a,b)=>b.remainingSeconds-a.remainingSeconds)[0]||null;
+        const currentBackoff=()=>queue?.until>Date.now()?{until:queue.until,remainingSeconds:Math.ceil((queue.until-Date.now())/1000)}:[...new Set([rateKey,hostname,ratePolicy?.host])].map(key=>this.getBackoff(key)).filter(Boolean).sort((a,b)=>b.remainingSeconds-a.remainingSeconds)[0]||null;
         const localResponse=backoff=>{
             if(trace){trace.localBackoff=true;trace.reason='rate_limited';}
             const data={error:'rate_limited',message:'Provider cooldown active',retry_after:backoff.remainingSeconds};
@@ -266,8 +273,19 @@ class ApiGateway {
                 if (options.analysisContext?.beforeFetch) await options.analysisContext.beforeFetch();
                 if (options.authorizeTransfer) await options.authorizeTransfer(url, fetchOptions);
                 if (controller.signal.aborted) throw Object.assign(Error('Aborted'), {name:'AbortError'});
+                const lastBlock=currentBackoff();
+                if(lastBlock)return localResponse(lastBlock);
+                if(queue)queue.sent=true;
                 const attemptAt=Date.now();
                 response = await fetch(url, fetchOptions);
+                if(queue){
+                    queue.status=response.status;
+                    const limits=this.rateHeaders(response,ratePolicy);
+                    if(response.status===429 || limits.quota.quotaRemaining===0){
+                        const entry=await ThundyQueue.suspend(queue.provider,limits.seconds??60,limits.seconds===null);
+                        queue.until=entry.until;
+                    }
+                }
                 if(trace){const type=response.headers?.get?.('content-type')||'';trace.attempts.push({status:response.status,durationMs:Math.max(0,Date.now()-attemptAt),contentType:!type?'missing':/json/i.test(type)?'json':/html/i.test(type)?'html':/^text\//i.test(type)?'text':'other'});trace.reason=ThundyApiDiagnostics.classify(null,response.status);}
                 progress('response',{httpStatus:response.status,durationMs:Math.max(0,Date.now()-attemptAt)});
                 if(trace)await ThundyApiDiagnostics.progress(trace.ticket,'response',{httpStatus:response.status,durationMs:Math.max(0,Date.now()-attemptAt)});
@@ -279,7 +297,7 @@ class ApiGateway {
                     this.setBackoff(cooldownKey,seconds,quota,ratePolicy?.maxSeconds||3600);
                 }
                 const isGet=(options.method||'GET').toUpperCase()==='GET';
-                if(!isGet||options.analysisContext?.skipRateLimitWait && response.status===429||
+                if(queue||!isGet||options.analysisContext?.skipRateLimitWait && response.status===429||
                     ![429,503].includes(response.status)||retrySeconds===null||retrySeconds>2||attempt===2)break;
                 progress('wait',{durationMs:Math.max(1,Math.ceil(retrySeconds))*1000,errorCode:'rate_limited'});
                 if(trace)await ThundyApiDiagnostics.progress(trace.ticket,'wait',{reason:'rate_limited',durationMs:Math.max(1,Math.ceil(retrySeconds))*1000});
@@ -311,13 +329,14 @@ class ApiGateway {
                 if (hybridUrlPost && retrySeconds===null &&
                     /\bhour(?:ly|s)?\b/i.test(String(observedData?.message || observedData?.error || ''))) {
                     this.setBackoff(rateKey,3600,{quotaWindow:'hour'});
+                    if(queue)queue.until=(await ThundyQueue.suspend(queue.provider,3600,true)).until;
                 }
                 console.warn('[ApiGateway] Provider rate limit exceeded (429)');
-                retrySeconds=this.getBackoff(cooldownKey)?.remainingSeconds||currentBackoff()?.remainingSeconds||retrySeconds||60;
+                retrySeconds=currentBackoff()?.remainingSeconds||this.getBackoff(cooldownKey)?.remainingSeconds||retrySeconds||60;
                 if(observedData&&typeof observedData==='object')observedData.retry_after=retrySeconds;
             }
 
-            const cooldown=this.getBackoff(cooldownKey)||currentBackoff();
+            const cooldown=currentBackoff()||this.getBackoff(cooldownKey);
             if (info) emit({ phase: 'finish', responded: true, ...(typeof ThundyProviders !== 'undefined' ? ThundyProviders.registry[info.provider].normalize(info,response.status,observedData) : ThundyAnalysis.response(info, response.status, observedData)), ...(typeof ThundyProviders !== 'undefined' ? ThundyProviders.metadata(info.provider,observedData,response.status) : {}),...quota,...(response.status===429?{retryAfter:retrySeconds}:{}),...(cooldown?{retryAt:cooldown.until}:{}), observedAt: Date.now() });
             return response;
         } catch (error) {

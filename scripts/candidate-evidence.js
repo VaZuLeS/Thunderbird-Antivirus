@@ -27,6 +27,20 @@ function sourceFingerprint(root = ROOT) { return sha256(JSON.stringify(sourceEnt
 function packageIdentity(root = ROOT) {
     const version = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'))).version;
     const artifact = selectArtifact(path.join(root, 'build'));
+    if (artifact && process.platform === 'win32') {
+        // Windows does not bundle unzip. Read the verified package once.
+        const payload = JSON.parse(execFileSync('python', ['-c', [
+            'import zipfile,sys,json,hashlib',
+            'with zipfile.ZipFile(sys.argv[1]) as z:',
+            ' print(json.dumps([json.loads(z.read("manifest.json"))["version"],',
+            '  [{"name":i.filename,"sha256":hashlib.sha256(z.read(i)).hexdigest()} for i in z.infolist() if not i.is_dir()]]))'
+        ].join('\n'), artifact]));
+        if (payload[0] !== version) throw new Error('Candidate version mismatch');
+        const entries = payload[1].sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0);
+        const fingerprint = sha256(JSON.stringify(entries));
+        if (fingerprint !== sourceFingerprint(root)) throw new Error('Candidate package differs from working-tree source');
+        return { extensionVersion: version, sourceFingerprint: fingerprint, packageSha256: sha256(fs.readFileSync(artifact)) };
+    }
     if (artifact && JSON.parse(execFileSync('unzip', ['-p', artifact, 'manifest.json'])).version !== version) throw new Error('Candidate version mismatch');
     if (!artifact) throw new Error('No candidate package');
     const names = execFileSync('unzip', ['-Z1', artifact], { encoding: 'utf8' }).trim().split('\n').filter(name => !name.endsWith('/')).sort();
@@ -68,7 +82,8 @@ function validateReports(identity, thunderbird, browserUi) {
         const automatic=thunderbird.some(r=>r.passed===true&&!r.error&&r.extensionVersion===identity.extensionVersion&&r.xpiSha256===identity.packageSha256&&r.automaticScans?.passed===true&&r.automaticScans.bothProvidersWithoutLinkClick===true&&r.automaticScans.popupClosedDuringRetry===true&&r.automaticScans.duplicateDisplayReused===true&&(r.automaticScans.noFullSubmission===true||r.automaticScans.unlisted===true)&&r.automaticScans.syntheticTransport===true&&r.providerResults?.passed===true&&r.providerResults.partialMaliciousBlocks===true&&r.providerResults.terminalUnknownRetainsFinding===true&&r.providerResults.brandDoesNotEscalate===true&&r.providerResults.refreshWithoutSubmission===true&&r.providerResults.bothViewsAgree===true);
         if(!automatic)throw new Error('Missing package-bound automatic scan acceptance');
         if((versionParts[0]>1||versionParts[1]>25||versionParts[2]>=2)&&!thunderbird.some(r=>r.passed===true&&!r.error&&r.extensionVersion===identity.extensionVersion&&r.xpiSha256===identity.packageSha256&&r.providerResults?.hybridExpertDetails===true))throw new Error('Missing package-bound Hybrid expert detail acceptance');
-        if((versionParts[0]>1||versionParts[1]>25||versionParts[2]>=3)&&!thunderbird.some(r=>r.passed===true&&!r.error&&r.extensionVersion===identity.extensionVersion&&r.xpiSha256===identity.packageSha256&&r.providerResults?.passed===true&&r.providerResults.actionScopedQuota===true&&r.providerResults.syntheticTransport===true))throw new Error('Missing package-bound urlscan action quota acceptance');
+        const providerWide = versionParts[0]>1 || versionParts[1]>27 || (versionParts[1]===27 && versionParts[2]>=2);
+        if((versionParts[0]>1||versionParts[1]>25||versionParts[2]>=3)&&!thunderbird.some(r=>r.passed===true&&!r.error&&r.extensionVersion===identity.extensionVersion&&r.xpiSha256===identity.packageSha256&&r.providerResults?.passed===true&&r.providerResults[providerWide?'providerWideQuota':'actionScopedQuota']===true&&r.providerResults.syntheticTransport===true))throw new Error(providerWide?'Missing package-bound provider-wide quota acceptance':'Missing package-bound urlscan action quota acceptance');
         if((versionParts[0]>1||versionParts[1]>25||versionParts[2]>=3)&&!thunderbird.some(r=>r.passed===true&&!r.error&&r.extensionVersion===identity.extensionVersion&&r.xpiSha256===identity.packageSha256&&r.scanCapacity?.passed===true&&r.scanCapacity.syntheticCoordinatorEnvironment===true&&r.scanCapacity.realThunderbirdEngine===true&&r.scanCapacity.retainedActive===200&&r.scanCapacity.deferredIsIncomplete===true&&r.scanCapacity.rejectedBeforePreparation===true&&r.scanCapacity.reuseAtCapacity===true&&r.scanCapacity.retryAfterCompletion===true))throw new Error('Missing package-bound scan capacity acceptance');
         if((versionParts[0]>1||versionParts[1]>25||versionParts[2]>=3)&&!thunderbird.some(r=>r.passed===true&&!r.error&&r.extensionVersion===identity.extensionVersion&&r.xpiSha256===identity.packageSha256&&r.inlineManualScan?.passed===true&&r.inlineManualScan.realThunderbirdAPIs===true&&r.inlineManualScan.syntheticTransport===true&&r.inlineManualScan.contextRenewed===true&&r.inlineManualScan.completed===true&&r.inlineManualScan.visibleCompletion===true&&inlineTransfer(r.inlineManualScan)&&r.inlineManualScan.historicalAuditUnchanged===true))throw new Error('Missing package-bound inline manual scan acceptance');
         if((versionParts[0]>1||versionParts[1]>25||versionParts[2]>=2)&&!thunderbird.some(r=>r.passed===true&&!r.error&&r.extensionVersion===identity.extensionVersion&&r.xpiSha256===identity.packageSha256&&r.administration?.passed===true&&r.administration.protectedDisplaySettings===true))throw new Error('Missing package-bound protected display settings acceptance');

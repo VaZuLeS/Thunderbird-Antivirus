@@ -1,4 +1,9 @@
 {
+  "queueTitle": {"message":"Cola de comprobaciones"},
+  "scanNoThreatYet": {"message": "No se han detectado amenazas hasta ahora"},
+  "scanNoAssessment": {"message": "No se puede evaluar"},
+  "scanResults": {"message": "Resultados"},
+  "scanMissing": {"message": "Resultados pendientes o ausentes"},
   "autoUrlTitle": {
     "message": "Enviar enlaces automáticamente"
   },

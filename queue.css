@@ -1,0 +1,25 @@
+#queue{max-width:1280px;margin:auto;padding:clamp(12px,3vw,48px);font:15px/1.5 system-ui;color:var(--text-color)}
+#queue header,#filters,#counts,#paging,.q-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+#queue header a{margin-inline-start:auto}
+#queue h1{font-size:1.75rem;margin:0;line-height:1.2}
+#queue header strong{color:var(--link-color)}
+#queue :is(button,select,input),#queueSettings :is(select,input[type=number]){border:1px solid var(--card-border,#aaa);border-radius:7px;background:var(--card-bg);color:inherit;font:inherit;padding:7px 10px}
+#queue button{cursor:pointer}
+#queue button:disabled{opacity:.55;cursor:default}
+#queue button:hover:not(:disabled),#queue button[aria-pressed=true]{border-color:var(--link-color);box-shadow:inset 0 0 0 1px var(--link-color)}
+#counts button{flex:1;text-align:start;padding:14px}
+#counts b{display:block;font-size:1.6rem}
+#filters{margin:22px 0;align-items:end}
+#filters label{display:grid;gap:4px;font-size:.88rem;flex:1}
+#list{overflow:auto}
+#queue table,#queueSettings table{width:100%;border-collapse:collapse;text-align:start}
+#queue :is(th,td),#queueSettings :is(th,td){padding:10px 8px;border-block-end:1px solid var(--card-border,#aaa);text-align:start}
+#queue th,#queue small{font-size:.84rem;opacity:.85}
+#queue details{padding:10px;background:var(--card-bg)}
+#queue summary{cursor:pointer;color:var(--link-color)}
+#locks p{padding:10px;border-inline-start:4px solid #d88a13;background:var(--card-bg)}
+#paging,.q-actions{margin-top:12px}
+#queueSettings{overflow:auto}
+#queueSettings input[type=number]{width:6em}
+#queueSettings input[type=checkbox]{display:inline-block}
+#queue [hidden]{display:none}

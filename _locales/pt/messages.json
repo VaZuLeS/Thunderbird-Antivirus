@@ -1,4 +1,9 @@
 {
+  "queueTitle": {"message":"Fila de verificações"},
+  "scanNoThreatYet": {"message": "Nenhuma ameaça detetada até agora"},
+  "scanNoAssessment": {"message": "Não foi possível avaliar"},
+  "scanResults": {"message": "Resultados"},
+  "scanMissing": {"message": "Resultados em falta"},
   "autoUrlTitle": {
     "message": "Enviar ligações automaticamente"
   },

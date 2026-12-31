@@ -1,4 +1,9 @@
 {
+  "queueTitle": {"message":"Prüfwarteschlange"},
+  "scanNoThreatYet": {"message": "Bisher keine Bedrohung erkannt"},
+  "scanNoAssessment": {"message": "Keine Bewertung möglich"},
+  "scanResults": {"message": "Ergebnisse"},
+  "scanMissing": {"message": "Ohne Ergebnis"},
   "autoUrlTitle": {
     "message": "Neue Links automatisch übermitteln"
   },
@@ -2388,13 +2393,13 @@
     "message": "Fachansicht"
   },
   "analysisSimpleNone": {
-    "message": "Keine Auffälligkeit erkannt"
+    "message": "Unauffällig"
   },
   "analysisSimpleCaution": {
-    "message": "Verdacht"
+    "message": "Verdächtig"
   },
   "analysisSimpleDanger": {
-    "message": "Bösartiger Befund"
+    "message": "Gefährlich"
   },
   "analysisSimpleIncomplete": {
     "message": "Prüfung unvollständig"

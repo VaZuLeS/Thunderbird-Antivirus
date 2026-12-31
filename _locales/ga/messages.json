@@ -1,4 +1,9 @@
 {
+  "queueTitle": {"message":"Ciú seiceálacha"},
+  "scanNoThreatYet": {"message": "Níor aimsíodh bagairtí go fóill"},
+  "scanNoAssessment": {"message": "Ní féidir measúnú a dhéanamh"},
+  "scanResults": {"message": "Torthaí"},
+  "scanMissing": {"message": "Torthaí ar iarraidh"},
   "autoUrlTitle": {
     "message": "Seol naisc go huathoibríoch"
   },

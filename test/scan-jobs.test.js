@@ -422,6 +422,8 @@ test('automatic and manual scans submit independently once per authorized servic
   const f=linkRuntime();
   await f.s.start(f.message,{tabId:7,manual});await f.s.settled(1);
   assert.deepEqual(f.sent.sort(),['ha','us']);
+  assert.equal(f.s.get(1).total,2);
+  assert.equal(f.s.get(1).completed,2);
   assert.equal(f.stored.fixture.links[0].urlscan.status,'CLEAN');
   assert.equal(f.stored.fixture.links[0].state,'KNOWN');
   await f.s.start(f.message,{tabId:7,manual:true});await f.s.settled(1);
@@ -534,4 +536,59 @@ test('a live-shaped Hybrid overview closes the URL receipt with a partial report
  assert.deepEqual(scopes,['report']);
  assert.ok(f.events.some(e=>e.provider==='hybridanalysis' && e.scope==='url' && e.phase==='assessment' && e.state==='incomplete'));
  assert.ok(!f.events.some(e=>e.scope==='hash'||e.scope==='file'));
+});
+
+test('three links with two providers yield six steps and one shared domain lookup',async()=>{
+ const f=runtime({scanMode:'manual',apikey:'',urlhausApikey:'synthetic-urlhaus'});
+ const urls=['a','b','c'].map(path=>'https://shared.example.invalid/'+path);
+ f.stored.fixture.links=urls.map((url,i)=>({url,urlscan:{status:'SUBMITTED',uuid:'job-'+i}}));
+ f.c.extractUrls=()=>urls;
+ const progress=[];
+ f.context.schedule=()=>{if(f.context.scanJob?.total)progress.push(f.context.scanJob);};
+ let calls=0;
+ f.c.checkURLhaus=async()=>{calls++;return false;};
+ await f.s.request({messageId:1,contextToken:'context'},{tab:{id:7}});
+ await f.s.settled(1);
+ const job=f.s.get(1);
+ assert.equal(calls,1);
+ assert.equal(f.calls.filter(call=>call.refresh).length,3);
+ assert.equal(job.total,6);
+ assert.equal(job.completed,6);
+ assert.ok(progress.length>1);
+ assert.ok(progress.every((x,i)=>x.total===6 && x.completed<7 && (!i || x.completed>=progress[i-1].completed)));
+ assert.equal(new Set(job.steps.map(step=>step.resource)).size,3);
+ assert.equal(job.steps.filter(step=>step.kind==='domain' && step.state==='checked').length,3);
+ assert.doesNotMatch(JSON.stringify(job.steps),/shared.example/);
+});
+
+test('two link services and a hash-only attachment service count three eligible pairs',async()=>{
+ const f=runtime({scanMode:'manual',apikey:'',virustotalApikey:'synthetic-vt',urlhausApikey:'synthetic-urlhaus'});
+ f.c.browser.messages.listAttachments=async()=>[{partName:'1.2',name:'fixture.txt',size:4}];
+ f.c.get_sha256_hash=async()=> 'a'.repeat(64);
+ f.c.checkVirusTotal=async()=>({malicious:0,suspicious:0});
+ f.c.checkURLhaus=async()=>false;
+ await f.s.request({messageId:1,contextToken:'context'},{tab:{id:7}});
+ await f.s.settled(1);
+ const job=f.s.get(1);
+ assert.equal(job.total,3);
+ assert.equal(job.completed,3);
+ assert.deepEqual(Array.from(job.steps,s=>s.kind).sort(),['domain','hash','url']);
+});
+
+test('queue retry refreshes only the original report and checks consent and target again',async()=>{
+ const f=runtime();
+ f.context.linkResource=()=> 'link:0';
+ f.context.linkTarget=()=>f.stored.fixture.links[0].url;
+ f.c.ThundyQueue={digest:async value=>JSON.stringify(value)};
+ const row={provider:'urlscan',kind:'report',id:'retry-one',refs:['link:0'],target:JSON.stringify([f.context.linkTarget()])};
+ const resume=()=>f.s.start(f.message,{retry:row,manual:false,refresh:true});
+ await resume();
+ await f.s.settled(1);
+ assert.deepEqual(f.calls,[{uuid:'urlscan-job',refresh:true,provider:'urlscan'}]);
+ f.settings.externalAnalysisConsent=false;
+ await assert.rejects(resume,/QUEUE_POLICY/);
+ f.settings.externalAnalysisConsent=true;
+ f.context.linkTarget=()=> 'https://other.invalid';
+ await assert.rejects(resume,/QUEUE_SOURCE/);
+ assert.equal(f.calls.length,1);
 });

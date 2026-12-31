@@ -1,4 +1,9 @@
 {
+  "queueTitle": {"message":"Check queue"},
+  "scanNoThreatYet": {"message": "No threats detected so far"},
+  "scanNoAssessment": {"message": "Unable to assess"},
+  "scanResults": {"message": "Results"},
+  "scanMissing": {"message": "Missing results"},
   "autoUrlTitle": {
     "message": "Automatically submit new links"
   },

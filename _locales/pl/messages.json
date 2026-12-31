@@ -1,4 +1,9 @@
 {
+  "queueTitle": {"message":"Kolejka kontroli"},
+  "scanNoThreatYet": {"message": "Dotąd nie wykryto zagrożeń"},
+  "scanNoAssessment": {"message": "Ocena niemożliwa"},
+  "scanResults": {"message": "Wyniki"},
+  "scanMissing": {"message": "Brakujące wyniki"},
   "autoUrlTitle": {
     "message": "Automatycznie wysyłaj linki"
   },

@@ -1,16 +1,24 @@
 # urlscan.io: Kontingente und nachvollziehbare Wartezeiten
 
-Ab 1.25.3 unterscheidet der gemeinsame Transport die Kontingente für Einreichungen, Ergebnisabrufe und Suche. Ein ausgeschöpftes Einreichungskontingent verhindert dadurch nicht den Abruf bereits bekannter Berichte. Hybrid Analysis wird davon nicht blockiert. Die vorhandenen Regeln für Einwilligung, Berechtigungen, Datenschutzstufe und Ressourcenbindung bleiben vor jedem Versand verbindlich.
+Thundy unterscheidet Einreichungen, Ergebnisabrufe und Suchanfragen im Verlauf. Meldet urlscan.io ein erschöpftes Kontingent, setzt Thundy alle drei Vorgangsarten für diesen Anbieter aus. Andere Anbieter können unabhängig weiterarbeiten. Die vorhandenen Regeln für Einwilligung, Berechtigungen, Datenschutzstufe und Ressourcenbindung bleiben vor jedem Versand verbindlich.
 
 ## Verarbeitung
 
 Das Anbieterregister beschreibt feste Aktionskennungen für öffentliche, nicht gelistete und private Einreichungen sowie Ergebnisabruf und Suche. Die tatsächlichen urlscan-Einreichungen der Erweiterung bleiben `unlisted`; die zusätzlichen Kennungen erlauben die korrekte Einordnung gemeldeter Kontingente und aktivieren keine weiteren Übertragungsarten. Die dokumentierten Aktionsheader dürfen eine Einreichung dem tatsächlich gemeldeten Sichtbarkeitskontingent zuordnen. Sie dürfen daraus kein Ergebnis- oder Suchkontingent machen.
 
-Der Transport berücksichtigt `Retry-After` und die dokumentierten `X-Rate-Limit-*`-Header: Action, Scope, Window, Limit, Remaining, Reset und Reset-After. Null verbleibende Anfragen sind ein gültiger Wert. Bei erschöpftem Kontingent werden gültige Warteangaben zusammengeführt und die längste Wartezeit verwendet. Ohne brauchbare Angabe gilt bei HTTP 429 eine Minute. urlscan-Wartezeiten sind lokal auf 24 Stunden begrenzt; ein weiterhin erschöpftes Kontingent wird bei einer späteren Antwort erneut übernommen. Andere Anbieter behalten die bisherige Begrenzung von einer Stunde.
+Der Transport berücksichtigt `Retry-After` und die dokumentierten `X-Rate-Limit-*`-Header: Action, Scope, Window, Limit, Remaining, Reset und Reset-After. Null verbleibende Anfragen sind ein gültiger Wert. Bei erschöpftem Kontingent werden gültige Warteangaben zusammengeführt und die längste Wartezeit verwendet. Ohne brauchbare Angabe gilt bei HTTP 429 zunächst eine Minute. Bei wiederholten Sperren verlängert Thundy die lokale Wartezeit. Gültige vom Anbieter gemeldete Fristen haben Vorrang, auch wenn sie länger als einen Tag dauern.
 
-Bereits wartende Anfragen prüfen das Kontingent nach Erhalt des Transportplatzes erneut. Alle Bedienwege teilen weiterhin höchstens eine gleichzeitige urlscan-POST-Einreichung. POST-Anfragen werden nicht automatisch wiederholt. Die vorhandenen, begrenzten GET-Wiederholungen gelten nur bei kurzer Wartezeit und weiterhin gültiger Freigabe. Die fünfminütige Scanauftragsgrenze bleibt unverändert; eine längere Kontingentsperre verlängert einen Auftrag nicht.
+## Prüfwarteschlange
 
-Bei einem Schlüsselwechsel werden ausschließlich ausdrücklich benutzerbezogene urlscan-Wartezeiten verworfen. IP-bezogene oder nicht näher zugeordnete Sperren bleiben bestehen. Gleichzeitig gemeldete Benutzer- und IP-Sperren werden unabhängig verwaltet. Schlüssel, Schlüsselabdrücke, URLs und Auftragskennungen sind kein Bestandteil der Kontingentschlüssel. Die Sperren liegen nur im Hintergrundspeicher; nach einem Neustart wird ein fortbestehendes Anbieterkontingent erst durch eine neue Antwort bekannt.
+Der gemeinsame Transport prüft die Sperre direkt vor dem Versand. Aufrufe für denselben Anbieter werden über die Fenster hinweg nacheinander bearbeitet. Eine bereits übermittelte Anfrage kann noch eine Antwort liefern. Die Kontingentsperre gilt auch nach einem Neustart, einem Schlüsselwechsel und dem Leeren des Analysespeichers.
+
+Öffne **Prüfwarteschlange** über die Thunderbird-Symbolleiste, die Thundy-Einstellungen oder das Prüfungsfenster. Die Zähler filtern nach Status. Die Zeiträume beziehen sich auf den lokalen Kalendertag der ersten Zurückstellung. Bei einer Kontingentsperre ist der angezeigte Zeitpunkt der früheste mögliche Versuch. Wenn Thunderbird geschlossen ist, wird der nächste Versuch erst nach dem Start geplant.
+
+Unter **Automatische Wiederaufnahme** lassen sich die Vorgangsarten und der Abstand zwischen Versuchen pro Anbieter einstellen. Standardmäßig sind Berichte, Hash-Abfragen und Suchen aktiviert. Einreichungen von URLs und Dateien erfordern standardmäßig eine erneute Bestätigung. Bestehende Regeln zur Freigabe und Quellenbindung gelten weiterhin. Bei einer unklaren Übermittlung zuerst das Ergebnis beim Anbieter prüfen. „Als geprüft abschließen“ beendet den Vorgang ohne erneuten Versand.
+
+Bei vorübergehenden Fehlern wächst der Zeitabstand. Nach drei fehlgeschlagenen automatischen Wiederholungen ist ein manueller Versuch nötig. Bei fehlender Einwilligung oder Berechtigung die Ursache beheben und die Nachricht erneut prüfen. Das Öffnen der ursprünglichen Nachricht unterliegt den regulären Scan-Einstellungen.
+
+Die lokale IndexedDB ThundyCheckQueue speichert Anbietersperren, Prüfaufträge und Versuche getrennt. Zur Zuordnung nutzt Thundy unter anderem die Nachrichtenkennung und einen Prüfwert für die Quelle. Die Datenbank enthält keine Kopien der Anhänge, API-Schlüssel oder Anfragetexte. Erledigte Einträge und ihr Verlauf werden standardmäßig nach 30 Tagen gelöscht. Die Aufbewahrungsfrist ist einstellbar. Offene Vorgänge und aktive Sperren bleiben erhalten.
 
 ## Darstellung und Export
 
