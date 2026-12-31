@@ -19,6 +19,6 @@ permalink: /documentation.html
 
 ## Downloads und Versionsnachweise / Downloads and release records
 
-- [Veröffentlichte Version / Published version 1.27.1](https://github.com/VaZuLeS/Thunderbird-Antivirus/releases/tag/v1.27.1) · [Versionshinweise / Release notes](releases/1.27.1.md)
+- [Veröffentlichte Version / Published version 1.27.2](https://github.com/VaZuLeS/Thunderbird-Antivirus/releases/tag/v1.27.2) · [Versionshinweise / Release notes](releases/1.27.2.md) · [Veröffentlichungsnachweis / Verification](VEROEFFENTLICHUNG_1_27_2.md) · [SHA-256](SHA256SUMS-1.27.2.txt)
 - [Aktueller Produktstand / Published product status](AKTUELLER_PRODUKTSTAND.md) · [Support und FAQ / Support and FAQ](support_faq.md)
 - [Entwicklungsumgebung / Developer setup (DE)](quickstart.md) · [Prüfungen / CI and verification (EN)](https://github.com/VaZuLeS/Thunderbird-Antivirus/blob/main/docs/ci/README.md)

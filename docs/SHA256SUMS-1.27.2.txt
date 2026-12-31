@@ -1,0 +1,4 @@
+f0c90a2fc1a01c0e8b65f11e4fd6a21213bd920e7e45c42d311ab5922bfeea81  acceptance-1.27.2.json
+3e48c167924b0e5ac6b63bf1c5babb8bb9b6a8b64f8bfd5d6d6298c4adbc762f  SHA256SUMS.txt
+ae994ee2224954bc629c55c2b9e14f50e9a4974f1d7ebf255c56a5d1995be25d  thundy-av-1.27.2.xpi
+9db05b36fa3c269cddc18ebb10b8a098600a22ca4fc43821864baea6ec2a900f  thundy-python-receiver-1.27.2.zip

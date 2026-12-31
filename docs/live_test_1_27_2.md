@@ -1,5 +1,7 @@
 # Abnahmeprotokoll 1.27.2
 
+Die [Release-CI](https://github.com/VaZuLeS/Thunderbird-Antivirus/actions/runs/52891785684) dokumentiert die Paketabnahme. [Geprüfte Release-Dateien](VEROEFFENTLICHUNG_1_27_2.md)
+
 Die lokalen Tests in `test/queue.test.js` verwenden eine echte IndexedDB mit synthetischen Anbieterantworten. `test/scan-jobs.test.js` prüft die erneute Zuordnung zur Quelle. Der Offline-Test in `tools/queue-smoke.dev.py` verwendet ein separates Profil mit Thunderbird 162.0 unter Windows.
 
 | ID | Prüffall | Status | Nachweis |

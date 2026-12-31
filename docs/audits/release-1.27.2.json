@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "kind": "thundy-published-release-verification",
+  "verified": true,
+  "releaseTag": "v1.27.2",
+  "releaseId": 504858546,
+  "releaseUrl": "https://github.com/VaZuLeS/Thunderbird-Antivirus/releases/tag/v1.27.2",
+  "githubImmutableRelease": false,
+  "publishedAt": "2026-12-31T03:27:09Z",
+  "verifiedAt": "2026-12-31T03:32:40.111Z",
+  "releaseRun": 52891785684,
+  "tagCommit": "508800f7649b6e113ba85b29be23275f52e43091",
+  "xpiSha256": "ae994ee2224954bc629c55c2b9e14f50e9a4974f1d7ebf255c56a5d1995be25d",
+  "sourceFingerprint": "3fd90228da5750a33a1ed7da5a2c9be46f00a43ba4bc6591d696949cfc67d8b9",
+  "assets": [
+    {
+      "name": "acceptance-1.27.2.json",
+      "bytes": 835745,
+      "sha256": "f0c90a2fc1a01c0e8b65f11e4fd6a21213bd920e7e45c42d311ab5922bfeea81",
+      "githubAssetId": 975687163
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "bytes": 87,
+      "sha256": "3e48c167924b0e5ac6b63bf1c5babb8bb9b6a8b64f8bfd5d6d6298c4adbc762f",
+      "githubAssetId": 975687162
+    },
+    {
+      "name": "thundy-av-1.27.2.xpi",
+      "bytes": 1079742,
+      "sha256": "ae994ee2224954bc629c55c2b9e14f50e9a4974f1d7ebf255c56a5d1995be25d",
+      "githubAssetId": 975687169
+    },
+    {
+      "name": "thundy-python-receiver-1.27.2.zip",
+      "bytes": 52605,
+      "sha256": "9db05b36fa3c269cddc18ebb10b8a098600a22ca4fc43821864baea6ec2a900f",
+      "githubAssetId": 975687166
+    }
+  ],
+  "upgradeAndRestoreCases": 12,
+  "clientTargets": [
+    {
+      "target": "current",
+      "version": "153.9.0",
+      "platform": "Linux CI"
+    },
+    {
+      "target": "minimum",
+      "version": "140.12.0",
+      "platform": "Linux CI"
+    }
+  ],
+  "browserLanguages": [
+    "de",
+    "en",
+    "es",
+    "fr",
+    "it",
+    "pl"
+  ],
+  "limits": {
+    "unsignedEvidence": true,
+    "syntheticProviderResponses": true,
+    "realProviderAccountsVerified": false,
+    "windowsVerified": false,
+    "macosVerified": false,
+    "screenReadersVerified": false,
+    "automaticUpdateChannelVerified": false
+  },
+  "verificationScope": "SHA-256 and size of all downloaded assets compared to GitHub metadata. XPI checksum and release acceptance verified."
+}
