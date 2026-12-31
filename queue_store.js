@@ -187,7 +187,10 @@ const ThundyQueue = (() => {
             if(source && !active){
                 const pending=(await read('jobs',s=>s.index('source').getAll(source.source))).find(row=>!row.finished);
                 if(pending){
-                    if(pending.reason==='unconfirmed'&&transfers.includes(kind))throw Error('TRANSFER_APPROVAL_REQUIRED');
+                    // Only the one-use transfer workflow can authorize a fresh file upload.
+                    const reviewed=kind==='file' && ctx.freshUploadApproval===true && !ctx.queueRetry &&
+                        typeof options.authorizeTransfer==='function';
+                    if(pending.reason==='unconfirmed'&&transfers.includes(kind)&&!reviewed)throw Error('TRANSFER_APPROVAL_REQUIRED');
                     if(ctx.queueRetry && ctx.queueKindExpected===kind && (pending.id!==ctx.queueRetry||pending.status!=='running'))throw Error('QUEUE_STALE');
                     if(!ctx.queueManual && ctx.queueRetry && !auto(await settings(),pending))throw Error('QUEUE_POLICY');
                     if(!ctx.queueRetry && ctx.queueBackground && (pending.status!=='waiting'||

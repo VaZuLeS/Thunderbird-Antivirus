@@ -146,5 +146,24 @@ test('real IndexedDB, cross-page gateway and queue UI', {skip:!process.env.THUND
         if(stopped.status!=='failed'||stopped.retries!==3||await q.claim(row.id,false,{}))throw Error('retry cap');
         if(!(await q.claim(row.id,true,{})))throw Error('manual retry unavailable');
     });
+    await c.evaluate(async()=>{
+        const q=ThundyQueue;
+        const url='https://hybrid-analysis.com/api/v2/quick-scan/file';
+        const ctx={messageId:99,queueRefs:['attachment:1.2']};
+        const file=await q.describe(ctx,'hybridanalysis','file');
+        const row=await q.record(file,'unconfirmed',{sent:true,status:201});
+        now+=86400000;
+        if(await q.claim(row.id,true,{})||await q.claim(row.id,false,{hybridanalysis:{file:true}}))throw Error('ambiguous retry');
+        let sends=0;
+        const run=analysisContext=>q.run(url,{analysisContext,method:'POST',authorizeTransfer(){}},async state=>{
+            sends++;state.sent=true;
+            return {status:201};
+        });
+        for(const candidate of [ctx,{...ctx,queueRetry:row.id,freshUploadApproval:true}]){
+            await run(candidate).then(()=>{throw Error('unexpected resend');},e=>{if(e.message!=='TRANSFER_APPROVAL_REQUIRED')throw e;});
+        }
+        await run({...ctx,freshUploadApproval:true});
+        if(sends!==1||(await q.get(row.id)).status!=='done')throw Error('new approval lost');
+    });
     assert.deepEqual(errors,[]);
 });

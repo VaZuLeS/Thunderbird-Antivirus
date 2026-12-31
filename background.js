@@ -3016,7 +3016,7 @@ async function submitProviderTransfer(id, sender) {
         providerTransfers.delete(id);
     };
     try {
-        if (kind === 'attachment') return await handleManualUpload(messageId,partName,target,digest,key,authorize);
+        if (kind === 'attachment') return await handleManualUpload(messageId,partName,target,digest,key,authorize,{freshUploadApproval:true,queueManual:true});
         let result;
         if (provider === 'hybridanalysis') {
             result = await handleUrlScan(target,key,context,authorize);
