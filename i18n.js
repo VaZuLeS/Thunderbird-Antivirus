@@ -2,6 +2,11 @@
 const ThundyI18n = (() => {
     const languages = Object.freeze({"bg":"Български","cs":"Čeština","da":"Dansk","de":"Deutsch","el":"Ελληνικά","en":"English","es":"Español","et":"Eesti","fi":"Suomi","fr":"Français","ga":"Gaeilge","hr":"Hrvatski","hu":"Magyar","it":"Italiano","lt":"Lietuvių","lv":"Latviešu","mt":"Malti","nl":"Nederlands","pl":"Polski","pt":"Português","ro":"Română","sk":"Slovenčina","sl":"Slovenščina","sv":"Svenska"});
     const fallback = {
+"queueTitle":{"message":"Check queue"},
+"scanNoThreatYet":{"message":"No threats detected so far"},
+"scanNoAssessment":{"message":"Unable to assess"},
+"scanResults":{"message":"Results"},
+"scanMissing":{"message":"Missing results"},
 "autoUrlTitle":{"message":"Automatically submit new links"},
 "autoUrlHelp":{"message":"I allow the selected services to receive complete URLs during automatic and manual message scans. Requires external analysis and Maximum privacy tier. Services may visit and store links. Filters can miss personal data and access codes. Detected sensitive links require individual approval."},
 "linkSensitive":{"message":"Sensitive link · individual approval required"},

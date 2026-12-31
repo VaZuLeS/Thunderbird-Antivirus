@@ -139,6 +139,11 @@ test('1.25.3 requires package-bound synthetic urlscan action quota acceptance',(
  assert.throws(()=>validateReports(identity,[report,{...quota,xpiSha256:'b'.repeat(64)}],[]),/urlscan action quota/);
  assert.throws(()=>validateReports(identity,[{...quota,providerResults:{...quota.providerResults,syntheticTransport:false}}],[]),/urlscan action quota/);
  assert.throws(()=>validateReports(identity,[quota],[]),/scan capacity/);
+ const current={...identity,extensionVersion:'1.27.2'};
+ const oldProof={...quota,extensionVersion:current.extensionVersion};
+ assert.throws(()=>validateReports(current,[oldProof],[]),/provider-wide quota/);
+ const updated={...oldProof,providerResults:{...report.providerResults,providerWideQuota:true,syntheticTransport:true}};
+ assert.throws(()=>validateReports(current,[updated],[]),/scan capacity/);
  const capacity={passed:true,syntheticCoordinatorEnvironment:true,realThunderbirdEngine:true,retainedActive:200,deferredIsIncomplete:true,rejectedBeforePreparation:true,reuseAtCapacity:true,retryAfterCompletion:true};
  assert.throws(()=>validateReports(identity,[quota,{...quota,xpiSha256:'b'.repeat(64),scanCapacity:capacity}],[]),/scan capacity/);
  const inline={passed:true,realThunderbirdAPIs:true,syntheticTransport:true,contextRenewed:true,completed:true,visibleCompletion:true,submissions:1,historicalAuditUnchanged:true};

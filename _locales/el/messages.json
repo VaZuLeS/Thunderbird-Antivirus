@@ -1,4 +1,9 @@
 {
+  "queueTitle": {"message":"Ουρά ελέγχων"},
+  "scanNoThreatYet": {"message": "Δεν εντοπίστηκαν απειλές μέχρι στιγμής"},
+  "scanNoAssessment": {"message": "Αδύνατη η αξιολόγηση"},
+  "scanResults": {"message": "Αποτελέσματα"},
+  "scanMissing": {"message": "Αποτελέσματα που λείπουν"},
   "autoUrlTitle": {
     "message": "Αυτόματη αποστολή συνδέσμων"
   },

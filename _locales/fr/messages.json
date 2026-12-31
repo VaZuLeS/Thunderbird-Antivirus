@@ -1,4 +1,9 @@
 {
+  "queueTitle": {"message":"File des vérifications"},
+  "scanNoThreatYet": {"message": "Aucune menace détectée à ce stade"},
+  "scanNoAssessment": {"message": "Évaluation impossible"},
+  "scanResults": {"message": "Résultats"},
+  "scanMissing": {"message": "Résultats manquants"},
   "autoUrlTitle": {
     "message": "Envoyer les liens automatiquement"
   },

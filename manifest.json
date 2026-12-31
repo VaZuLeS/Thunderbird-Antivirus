@@ -5,7 +5,7 @@
   "description": "__MSG_extensionDescription__",
   "default_locale": "en",
   "author": "Jan Bludau",
-  "version": "1.27.1",
+  "version": "1.27.2",
   "homepage_url": "https://vazules.github.io/Thunderbird-Antivirus/",
   "browser_specific_settings": {
     "gecko": {
@@ -64,6 +64,7 @@
       "message_ui.js",
       "db.js",
       "analysis_status.js",
+      "queue_store.js",
       "api_gateway.js",
       "managed_policy.js",
       "incident_reporting.js",
@@ -75,8 +76,13 @@
       "scan_jobs.js",
       "hybrid_report.js",
       "attachment_download.js",
-      "background.js"
+      "background.js",
+      "queue_worker.js"
     ]
+  },
+  "action": {
+    "default_icon": "img/icon-64px.png",
+    "default_title": "__MSG_queueTitle__"
   },
   "message_display_action": {
     "default_icon": "img/icon-64px.png",

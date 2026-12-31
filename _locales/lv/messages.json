@@ -1,4 +1,9 @@
 {
+  "queueTitle": {"message":"Pārbaužu rinda"},
+  "scanNoThreatYet": {"message": "Pagaidām draudi nav konstatēti"},
+  "scanNoAssessment": {"message": "Novērtēšana nav iespējama"},
+  "scanResults": {"message": "Rezultāti"},
+  "scanMissing": {"message": "Trūkstošie rezultāti"},
   "autoUrlTitle": {
     "message": "Automātiski sūtīt saites"
   },

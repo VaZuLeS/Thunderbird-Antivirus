@@ -1,4 +1,9 @@
 {
+  "queueTitle": {"message":"Fronta kontrol"},
+  "scanNoThreatYet": {"message": "Zatím nebyly zjištěny žádné hrozby"},
+  "scanNoAssessment": {"message": "Nelze vyhodnotit"},
+  "scanResults": {"message": "Výsledky"},
+  "scanMissing": {"message": "Chybějící výsledky"},
   "autoUrlTitle": {
     "message": "Automaticky odesílat odkazy"
   },

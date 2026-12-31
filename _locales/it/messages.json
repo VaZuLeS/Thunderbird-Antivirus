@@ -1,4 +1,9 @@
 {
+  "queueTitle": {"message":"Coda delle verifiche"},
+  "scanNoThreatYet": {"message": "Nessuna minaccia rilevata finora"},
+  "scanNoAssessment": {"message": "Valutazione impossibile"},
+  "scanResults": {"message": "Risultati"},
+  "scanMissing": {"message": "Risultati mancanti"},
   "autoUrlTitle": {
     "message": "Invia automaticamente i link"
   },

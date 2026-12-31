@@ -1,4 +1,9 @@
 {
+  "queueTitle": {"message":"Kontrolkø"},
+  "scanNoThreatYet": {"message": "Ingen trusler fundet indtil videre"},
+  "scanNoAssessment": {"message": "Kan ikke vurderes"},
+  "scanResults": {"message": "Resultater"},
+  "scanMissing": {"message": "Manglende resultater"},
   "autoUrlTitle": {
     "message": "Send links automatisk"
   },

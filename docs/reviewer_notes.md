@@ -1,10 +1,10 @@
-> Aktueller GitHub-Release-Stand **1.27.1** (unsignierte Distribution). ATN-Signierung und Review bleiben separat offen: [aktueller Stand](AKTUELLER_PRODUKTSTAND.md), [versionsgebundene Prüfung](live_test_1_27_1.md), [Datenmatrix](privacy_policy.md).
+> [Thundy AV 1.27.2](releases/1.27.2.md) · [Abnahmeprotokoll](live_test_1_27_2.md) · [Datenmatrix](privacy_policy.md). Das GitHub-Paket ist unsigniert. Die ATN-Prüfung steht separat aus.
 
 # Reviewer Notes — Thundy AV (Thunderbird Add-on)
 
 **Add-on name:** Thundy AV – Email Scanner for Thunderbird (short name: "Thundy AV")
 **Add-on ID:** thundy-av@bludau-it-services.de
-**Version:** 1.27.1
+**Version:** 1.27.2
 **Manifest:** MV3 (`manifest_version: 3`), `strict_min_version: 140.0`
 **License:** GNU GPL v3 (`GPL-3.0-only`)
 **Repository:** https://github.com/VaZuLeS/Thunderbird-Antivirus

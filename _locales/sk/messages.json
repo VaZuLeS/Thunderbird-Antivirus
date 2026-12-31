@@ -1,4 +1,9 @@
 {
+  "queueTitle": {"message":"Front kontrol"},
+  "scanNoThreatYet": {"message": "Zatiaľ sa nezistili žiadne hrozby"},
+  "scanNoAssessment": {"message": "Nie je možné vyhodnotiť"},
+  "scanResults": {"message": "Výsledky"},
+  "scanMissing": {"message": "Chýbajúce výsledky"},
   "autoUrlTitle": {
     "message": "Automaticky odosielať odkazy"
   },

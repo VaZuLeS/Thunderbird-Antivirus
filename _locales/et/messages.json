@@ -1,4 +1,9 @@
 {
+  "queueTitle": {"message":"Kontrollijärjekord"},
+  "scanNoThreatYet": {"message": "Seni pole ohte tuvastatud"},
+  "scanNoAssessment": {"message": "Hindamine pole võimalik"},
+  "scanResults": {"message": "Tulemused"},
+  "scanMissing": {"message": "Puuduvad tulemused"},
   "autoUrlTitle": {
     "message": "Saada lingid automaatselt"
   },

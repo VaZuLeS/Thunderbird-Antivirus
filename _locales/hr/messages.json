@@ -1,4 +1,9 @@
 {
+  "queueTitle": {"message":"Red provjera"},
+  "scanNoThreatYet": {"message": "Dosad nisu otkrivene prijetnje"},
+  "scanNoAssessment": {"message": "Procjena nije moguća"},
+  "scanResults": {"message": "Rezultati"},
+  "scanMissing": {"message": "Nedostajući rezultati"},
   "autoUrlTitle": {
     "message": "Automatski šalji poveznice"
   },

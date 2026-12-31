@@ -1,4 +1,9 @@
 {
+  "queueTitle": {"message":"Kju tal-verifiki"},
+  "scanNoThreatYet": {"message": "S’issa ma nstab ebda theddid"},
+  "scanNoAssessment": {"message": "Ma tistax issir valutazzjoni"},
+  "scanResults": {"message": "Riżultati"},
+  "scanMissing": {"message": "Riżultati neqsin"},
   "autoUrlTitle": {
     "message": "Ibgħat il-links awtomatikament"
   },

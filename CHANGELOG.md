@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.27.2 — 2026-12-30
+
+- Pause all API requests to a provider when its quota is exhausted. Keep the deadline across Thunderbird restarts and cache clears while other providers continue checking.
+- Track blocked and failed checks in a local IndexedDB queue. Open it from the toolbar, the scanner popup or settings. Filter by date, provider, operation, status, reason, technical severity and threat level.
+- Configure retries by provider and operation. Report, hash and search requests retry automatically by default. URL submissions and file uploads require confirmation by default.
+- Keep completed checks and their attempt history for 30 days by default. Adjust retention without removing pending checks or active quota restrictions.
+- [Release notes in German and English](docs/releases/1.27.2.md)
+
 ## 1.27.1 — 2026-12-30
 
 - Keep rescan controls and feedback attached to the correct unchanged MIME part when provider results refresh. Ignore stale replies from older report reads.

@@ -1,4 +1,9 @@
 {
+  "queueTitle": {"message":"Tarkistusjono"},
+  "scanNoThreatYet": {"message": "Uhkia ei ole vielä havaittu"},
+  "scanNoAssessment": {"message": "Arviointi ei onnistu"},
+  "scanResults": {"message": "Tulokset"},
+  "scanMissing": {"message": "Puuttuvat tulokset"},
   "autoUrlTitle": {
     "message": "Lähetä linkit automaattisesti"
   },

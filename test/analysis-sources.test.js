@@ -805,10 +805,11 @@ for(const fresh of [null,{success:false},{success:true,messageId:8,contextToken:
 for(const lang of ['en','de','fr','es','it','pl'])test('scan omissions and archive refusal remain visible in both views: '+lang,()=>{
  const a=model(),catalog=JSON.parse(fs.readFileSync('_locales/'+lang+'/messages.json')),dom=new JSDOM('<html><body></body></html>');
  try{
-  const data={messageId:7,local:{state:'checked'},rows:[],scanJob:{state:'completed',reason:'source_capacity',manualAllowed:true,coverage:{incomplete:true,attachments:{total:2,prepared:1,readFailed:1},urls:{total:101,selected:100,omitted:1}}}};
+  const data={messageId:7,local:{state:'checked'},rows:[],scanJob:{state:'completed',total:1,completed:1,reason:'source_capacity',manualAllowed:true,coverage:{incomplete:true,attachments:{total:2,prepared:1,readFailed:1},urls:{total:101,selected:100,omitted:1}}}};
   const c=vm.createContext({document:dom.window.document,URL,Date,data,labels:a.labels(k=>catalog[k]?.message),browser:{runtime:{sendMessage:async()=>({})}}});
   vm.runInContext('('+a.render.toString()+')(data,labels);',c);
   const root=dom.window.document.getElementById('thundy-analysis-status').shadowRoot;
+  assert.equal(dom.window.document.getElementById('thundy-scan-progress').shadowRoot.querySelector('.scan-state').textContent,catalog.scanState_incomplete.message);
   assert.ok(root.textContent.includes(catalog.scanCoverage_read_failed.message));assert.ok(root.textContent.includes(catalog.scanCoverage_resource_limit.message));
   assert.ok(root.textContent.includes(catalog.scanFailure_source_capacity.message));assert.ok(root.textContent.includes('1 / 2'));assert.ok(root.textContent.includes('100 / 101'));
   assert.equal([...root.querySelectorAll('h2')].some(el=>!el.closest('[hidden]')&&el.textContent===catalog.analysisSimpleNone.message),false);
@@ -1008,11 +1009,17 @@ test('partial verdict and archive status are independent in both provider orders
         const data = {local:{state:'checked'},rows:[
             {provider,scope:'url',source:'remote',responses:1,state:'checked',verdict:'malicious'},
             {provider:other,scope:'url',source:'remote',responses:1,state:'failed',errorCode:'rate_limited',httpStatus:429,verdict:'unknown'}
-        ],journal:{live:[{provider,at:1,phase:'response',httpStatus:200}],warning:'paused'}};
+        ],scanJob:{state:'running',completed:1,total:2},journal:{live:[{provider,at:1,phase:'response',httpStatus:200}],warning:'paused'}};
         const root = c.a.render(data,labels).shadowRoot;
         assert.match(root.textContent,/Vorläufige Gesamtbewertung/);
+        data.scanJob={state:'incomplete',completed:2,total:2};
+        c.a.render(data,labels);
+        assert.doesNotMatch(root.textContent,/Vorläufige Gesamtbewertung/);
+        assert.equal(root.querySelector('.finding-card h2').textContent,labels.analysisSimpleDanger);
+        assert.match(root.querySelector('.scan-results').textContent,/HTTP 429/);
         assert.match(root.textContent,/Archiv voll/);
         assert.match(root.querySelector('.journal').textContent,/HTTP 200/);
+        data.scanJob.state='completed';
         data.rows[1] = {...data.rows[0],provider:other};
         c.a.render(data,labels);
         assert.doesNotMatch(root.textContent,/Vorläufige Gesamtbewertung/);
@@ -1073,5 +1080,49 @@ test('link summary attributes a rejected submission only to its link and disting
   assert.doesNotMatch(items[1].textContent,/HTTP 429/);
   assert.match(items[1].textContent,/unvollständig.*clean_dns.*vipre/i);
   assert.doesNotMatch(root.querySelector('[data-key="link-checks-urlscan"]').textContent,/HTTP 429/);
+ } finally {dom.window.close();}
+});
+
+for (const inline of [false,true]) test('live partial results finish at 3/3 and reconcile a late report, inline='+inline,()=>{
+ const dom=new JSDOM('<html><body></body></html>');
+ try {
+  const document=dom.window.document;
+  const a=model(),catalog=JSON.parse(fs.readFileSync('_locales/de/messages.json'));
+  const labels=a.labels(key=>catalog[key]?.message);
+  const render=vm.runInContext('('+a.render.toString()+')',vm.createContext({document,URL,Date}));
+  const steps=[0,1,2].map(i=>({resource:'link:'+i,provider:'urlhaus',kind:'domain',state:i===2?'running':'checked'}));
+  const rows=steps.slice(0,2).map(step=>({...step,verdict:'none',scope:'domain',responses:1}));
+  const scanJob={state:'running',completed:2,total:3,steps};
+  const data={inlineProviderIds:['urlhaus'],local:{state:'checked',score:0},rows,scanJob};
+  const update=()=>render(data,labels,'',inline?{surface:'message'}:{}).shadowRoot;
+  const root=update(),progress=document.getElementById('thundy-scan-progress').shadowRoot;
+  const title=()=>root.querySelector('.finding-card h2').textContent;
+  const tone=()=>progress.querySelector('.finding-badge').dataset.finding;
+  assert.equal(root.querySelectorAll('.scan-result').length,3);
+  assert.equal(tone(),'partial');
+  if(!inline){
+    root.querySelector('.scan-results').open=true;
+    root.querySelector('.scan-results summary').focus();
+  }
+  Object.assign(scanJob,{state:'incomplete',completed:3});
+  Object.assign(steps[2],{state:'failed',error:'timeout'});
+  update();
+  assert.equal(progress.querySelector('.scan-state').textContent,labels.scanState_completed);
+  assert.match(progress.querySelector('.scan-count').textContent,/3 \/ 3/);
+  assert.equal(title(),labels.scanNoThreatYet);
+  assert.equal(tone(),'partial');
+  assert.doesNotMatch(root.textContent,/Vorläufige Gesamtbewertung/);
+  assert.match(root.querySelector('.scan-results').textContent,/Ergebnisse · 2.*Ohne Ergebnis · 1/);
+  assert.ok(root.querySelector('.scan-results').textContent.includes(labels.scanFailure_timeout));
+  if(!inline){
+    assert.ok(root.querySelector('.scan-results').open);
+    assert.equal(root.activeElement,root.querySelector('.scan-results summary'));
+  }
+  rows[0].verdict='suspicious';update();assert.equal(tone(),'suspicious');
+  rows[0].verdict='malicious';update();assert.equal(tone(),'malicious');
+  rows.length=0;update();assert.equal(title(),labels.scanNoAssessment);
+  rows.push(...steps.map(step=>({...step,state:'checked',verdict:'none',responses:1,scope:'domain'})));
+  scanJob.state='completed';update();assert.equal(tone(),'none');
+  assert.equal(progress.querySelector('[role=progressbar]').getAttribute('aria-valuenow'),'3');
  } finally {dom.window.close();}
 });

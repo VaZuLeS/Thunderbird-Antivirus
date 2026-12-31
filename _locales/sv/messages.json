@@ -1,4 +1,9 @@
 {
+  "queueTitle": {"message":"Kontrollkö"},
+  "scanNoThreatYet": {"message": "Inga hot har upptäckts hittills"},
+  "scanNoAssessment": {"message": "Bedömning är inte möjlig"},
+  "scanResults": {"message": "Resultat"},
+  "scanMissing": {"message": "Saknade resultat"},
   "autoUrlTitle": {
     "message": "Skicka länkar automatiskt"
   },
