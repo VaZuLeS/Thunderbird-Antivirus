@@ -27,15 +27,15 @@
         confirm:'Erneut an diesen Anbieter übermitteln?|Resend to this provider?',deleteConfirm:'Eintrag mit Verlauf löschen?|Delete entry and history?',
         unavailable:'Warteschlange nicht verfügbar. Lokalen Speicher prüfen.|Queue unavailable. Check local storage.'
     };
-    const t=k=>providers[k]?.name||words[k]?.split('|')[de()?0:1]||k;
+    const queueText=k=>providers[k]?.name||words[k]?.split('|')[de()?0:1]||k;
     function element(tag,text){
         const el=document.createElement(tag);
         if(text!=null)el.textContent=text;
         return el;
     }
-    const notice=key=>{byId('notice').textContent=t(key);};
+    const notice=key=>{byId('notice').textContent=queueText(key);};
     function button(key,handler){
-        const el=element('button',t(key));
+        const el=element('button',queueText(key));
         el.type='button';
         el.onclick=async()=>{
             el.disabled=true;
@@ -45,27 +45,28 @@
     }
     function select(values){
         const el=element('select');
-        for(const k of values)el.add(new Option(t(k),k));
+        for(const k of values)el.add(new Option(queueText(k),k));
         return el;
     }
     function label(key,control){
-        const el=element('label',t(key)+' ');
+        const el=element('label',queueText(key)+' ');
         el.append(control);return el;
     }
     const kinds=['report','hash','search','url','file'];
     async function options(){
         const root=byId('queueSettings'),prefs=await q.settings();
         const table=element('table'),head=table.createTHead().insertRow(),fields={};
-        for(const key of ['provider',...kinds,'delay'])head.append(element('th',t(key)));
+        for(const key of ['provider',...kinds,'delay'])head.append(element('th',queueText(key)));
         const body=table.createTBody();
         for(const [provider,config] of Object.entries(providers)){
             const row=body.insertRow(),controls=fields[provider]={};
             row.append(element('th',config.name));
             for(const kind of [...kinds,'delay']){
                 const cell=row.insertCell();
+                cell.dataset.label=queueText(kind);
                 if(kind!=='delay'&&!(kind in config.capabilities)&&!(kind==='search'&&('domain' in config.capabilities||'ip' in config.capabilities||provider==='urlscan'))){cell.textContent='—';continue;}
                 const input=controls[kind]=element('input');
-                input.setAttribute('aria-label',config.name+' · '+t(kind));
+                input.setAttribute('aria-label',config.name+' · '+queueText(kind));
                 if(kind==='delay'){
                     input.type='number';input.min=1;input.max=86400;input.required=true;
                     input.value=q.wait(prefs,provider)/1000;
@@ -85,7 +86,7 @@
             notice('saved');
         });
         const status=element('output');status.id='notice';
-        root.replaceChildren(element('legend',t('settings')),element('p',t('help')),table,label('days',days),save,status);
+        root.replaceChildren(element('legend',queueText('settings')),element('p',queueText('help')),table,label('days',days),save,status);
     }
     const statuses=['waiting','running','blocked','failed','done'];
     const filters={},size=40;
@@ -108,16 +109,16 @@
         if(queue==='retry'&&q.transfers.includes(row.kind)){
             const target=await browser.runtime.sendMessage({queue:'preview',id:row.id});
             if(!target)return notice('failure');
-            if(!confirm(t(row.kind)+' · '+t(row.provider)+'\n'+target+'\n'+t('confirm')))return;
+            if(!confirm(queueText(row.kind)+' · '+queueText(row.provider)+'\n'+target+'\n'+queueText('confirm')))return;
         }
-        if(queue==='reviewed'&&!confirm(t('reviewConfirm')))return;
-        if(queue==='remove'&&!confirm(t('deleteConfirm')))return;
+        if(queue==='reviewed'&&!confirm(queueText('reviewConfirm')))return;
+        if(queue==='remove'&&!confirm(queueText('deleteConfirm')))return;
         if(!await browser.runtime.sendMessage({queue,id:row.id}))notice('failure');
         await refresh();
     }
     function details(row,locked){
         const el=element('details'),body=element('div');
-        el.append(element('summary',t('history')),body);
+        el.append(element('summary',queueText('history')),body);
         el.ontoggle=async()=>{
             if(!el.open){if(expanded===row.id)expanded=null;return;}
             expanded=row.id;
@@ -130,7 +131,7 @@
             }
             body.replaceChildren(actions);
             for(const entry of (await q.history(row.id)).reverse())
-                body.append(element('p',[date(entry.time),t(entry.reason),entry.sent?entry.status||'API':t('local')].join(' · ')));
+                body.append(element('p',[date(entry.time),queueText(entry.reason),entry.sent?entry.status||'API':queueText('local')].join(' · ')));
         };
         el.open=expanded===row.id;
         return el;
@@ -138,7 +139,7 @@
     function render(){
         const now=new Date();
         const locks=blocks.filter(b=>b.until>now);
-        byId('locks').replaceChildren(...locks.map(b=>element('p',t(b.provider)+' · '+t('quota')+' · '+t('next')+' '+date(b.until)+(b.local?' ('+t('local')+')':''))));
+        byId('locks').replaceChildren(...locks.map(b=>element('p',queueText(b.provider)+' · '+queueText('quota')+' · '+queueText('next')+' '+date(b.until)+(b.local?' ('+queueText('local')+')':''))));
         for(const key of ['from','to'])filters[key].parentElement.hidden=filters.created.value!=='range';
         const found=rows.filter(row=>visible(row,now));
         const status=filters.status;
@@ -151,18 +152,18 @@
         const matches=found.filter(row=>status.value==='all'||row.status===status.value);
         page=Math.min(page,Math.max(0,Math.ceil(matches.length/size)-1));
         const table=element('table'),head=table.createTHead().insertRow();
-        for(const k of ['created','provider','kind','status','reason','severity','risk','next','history'])head.append(element('th',t(k)));
+        for(const k of ['created','provider','kind','status','reason','severity','risk','next','history'])head.append(element('th',queueText(k)));
         const body=table.createTBody();
         for(const row of matches.slice(page*size,(page+1)*size)){
             const tr=body.insertRow(),lock=locks.find(b=>b.provider===row.provider);
             tr.insertCell().textContent=date(row.created);
-            const provider=tr.insertCell();provider.append(element('strong',t(row.provider)),element('br'),element('small','#'+row.messageId+' · '+row.refs.join(', ').slice(0,35)));
-            for(const k of ['kind','status','reason','severity','risk'])tr.insertCell().textContent=t(row[k]);
-            if(row.status==='waiting'&&!q.auto(prefs,row))tr.cells[3].append(element('br'),element('small',t('manual')));
+            const provider=tr.insertCell();provider.append(element('strong',queueText(row.provider)),element('br'),element('small','#'+row.messageId+' · '+row.refs.join(', ').slice(0,35)));
+            for(const k of ['kind','status','reason','severity','risk'])tr.insertCell().textContent=queueText(row[k]);
+            if(row.status==='waiting'&&!q.auto(prefs,row))tr.cells[3].append(element('br'),element('small',queueText('manual')));
             tr.insertCell().textContent=row.finished?'—':date(Math.max(lock?.until||0,row.next||0));
             tr.insertCell().append(details(row,lock));
         }
-        byId('list').replaceChildren(matches.length?table:element('p',t('empty')));
+        byId('list').replaceChildren(matches.length?table:element('p',queueText('empty')));
         const prev=button('previous',()=>{page--;render();}),next=button('more',()=>{page++;render();});
         prev.disabled=!page;next.disabled=(page+1)*size>=matches.length;
         byId('paging').replaceChildren(prev,element('span',(page+1)+' / '+Math.max(1,Math.ceil(matches.length/size))+' · '+matches.length),next);

@@ -19,7 +19,17 @@
 #queue summary{cursor:pointer;color:var(--link-color)}
 #locks p{padding:10px;border-inline-start:4px solid #d88a13;background:var(--card-bg)}
 #paging,.q-actions{margin-top:12px}
-#queueSettings{overflow:auto}
+#queueSettings{min-inline-size:0;max-inline-size:100%;box-sizing:border-box;overflow:auto;container-type:inline-size}
+#queueSettings legend{max-width:100%;overflow-wrap:anywhere}
+#queueSettings label{display:block;margin-block:12px}
+#queueSettings :is(select,button){max-width:100%;box-sizing:border-box}
+@container (max-width: 46rem){
+  #queueSettings :is(table,tbody,tr,th){display:block}
+  #queueSettings thead{display:none}
+  #queueSettings tr{margin-block:12px}
+  #queueSettings td{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  #queueSettings td::before{content:attr(data-label);overflow-wrap:anywhere}
+}
 #queueSettings input[type=number]{width:6em}
 #queueSettings input[type=checkbox]{display:inline-block}
 #queue [hidden]{display:none}
